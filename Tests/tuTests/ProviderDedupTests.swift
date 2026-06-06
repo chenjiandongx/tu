@@ -1,0 +1,139 @@
+import Testing
+import Foundation
+@testable import tu
+
+private func makeTempDir() -> URL {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    return dir
+}
+
+private func writeFile(_ dir: URL, name: String, content: String) -> URL {
+    let url = dir.appendingPathComponent(name)
+    try! content.write(to: url, atomically: true, encoding: .utf8)
+    return url
+}
+
+// MARK: - Claude Code Dedup Tests
+
+@Test func testClaudeCodeSkipsSidechainReplay() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    let jsonl = """
+    {"type":"assistant","timestamp":"2026-06-05T12:00:00.000Z","sessionId":"s1","message":{"id":"msg_001","model":"claude-sonnet-4-20250514","stop_reason":"end_turn","usage":{"input_tokens":1000,"output_tokens":200,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}}
+    {"type":"assistant","timestamp":"2026-06-05T12:01:00.000Z","sessionId":"s1","isSidechain":true,"message":{"id":"msg_002","model":"claude-sonnet-4-20250514","stop_reason":"end_turn","usage":{"input_tokens":5000,"output_tokens":1000,"cache_creation_input_tokens":0,"cache_read_input_tokens":4000}}}
+    {"type":"assistant","timestamp":"2026-06-05T12:02:00.000Z","sessionId":"s1","message":{"id":"msg_003","model":"claude-sonnet-4-20250514","stop_reason":"end_turn","usage":{"input_tokens":500,"output_tokens":50,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}}
+    """
+
+    let fileURL = writeFile(dir, name: "session.jsonl", content: jsonl)
+    let provider = ClaudeCodeProvider(projectsBaseURL: dir)
+    // Manually parse via parseFiles to test full pipeline
+    let files = [(path: fileURL.path, mtime: 100)]
+    let messages = try await provider.parseFiles(files)
+
+    // Only msg_001 and msg_003 should be kept; msg_002 is sidechain replay
+    #expect(messages.count == 2)
+    let totalInput = messages.reduce(0) { $0 + $1.inputTokens }
+    #expect(totalInput == 1500) // 1000 + 500, not 6500
+}
+
+@Test func testClaudeCodeStrictStopReasonFilter() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    // Two chunks for the same message.id: one without stop_reason, one with
+    let jsonl = """
+    {"type":"assistant","timestamp":"2026-06-05T12:00:00.000Z","sessionId":"s1","message":{"id":"msg_001","model":"claude-sonnet-4-20250514","usage":{"input_tokens":500,"output_tokens":100,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}}
+    {"type":"assistant","timestamp":"2026-06-05T12:00:00.000Z","sessionId":"s1","message":{"id":"msg_001","model":"claude-sonnet-4-20250514","stop_reason":"end_turn","usage":{"input_tokens":1000,"output_tokens":200,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}}
+    {"type":"assistant","timestamp":"2026-06-05T12:01:00.000Z","sessionId":"s1","message":{"id":"msg_002","model":"claude-sonnet-4-20250514","usage":{"input_tokens":300,"output_tokens":50,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}}
+    """
+
+    let fileURL = writeFile(dir, name: "session.jsonl", content: jsonl)
+    let provider = ClaudeCodeProvider(projectsBaseURL: dir)
+    let messages = try await provider.parseFiles([(path: fileURL.path, mtime: 100)])
+
+    // msg_001: has stop_reason -> kept (1000 input)
+    // msg_002: no stop_reason -> dropped
+    #expect(messages.count == 1)
+    #expect(messages[0].inputTokens == 1000)
+}
+
+@Test func testClaudeCodeFiltersSyntheticModel() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    let jsonl = """
+    {"type":"assistant","timestamp":"2026-06-05T12:00:00.000Z","sessionId":"s1","message":{"id":"msg_001","model":"<synthetic>","stop_reason":"end_turn","usage":{"input_tokens":1000,"output_tokens":200,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}}
+    """
+
+    let fileURL = writeFile(dir, name: "session.jsonl", content: jsonl)
+    let provider = ClaudeCodeProvider(projectsBaseURL: dir)
+    let messages = try await provider.parseFiles([(path: fileURL.path, mtime: 100)])
+
+    #expect(messages.isEmpty)
+}
+
+// MARK: - Codex Cross-File Dedup Tests
+
+@Test func testCodexCrossFileDedup() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    // Parent session file
+    let parentContent = """
+    {"type":"session_meta","payload":{"id":"session-abc","cwd":"/project"}}
+    {"type":"event_msg","timestamp":"2026-06-05T10:00:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000,"cached_input_tokens":0,"output_tokens":200,"reasoning_output_tokens":0}}}}
+    {"type":"event_msg","timestamp":"2026-06-05T10:01:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":2000,"cached_input_tokens":500,"output_tokens":400,"reasoning_output_tokens":0}}}}
+    """
+
+    // Branched session file — copies parent history, then adds new events
+    let branchContent = """
+    {"type":"session_meta","payload":{"id":"session-abc","cwd":"/project"}}
+    {"type":"event_msg","timestamp":"2026-06-05T10:00:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000,"cached_input_tokens":0,"output_tokens":200,"reasoning_output_tokens":0}}}}
+    {"type":"event_msg","timestamp":"2026-06-05T10:01:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":2000,"cached_input_tokens":500,"output_tokens":400,"reasoning_output_tokens":0}}}}
+    {"type":"event_msg","timestamp":"2026-06-05T10:02:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":3000,"cached_input_tokens":500,"output_tokens":600,"reasoning_output_tokens":0}}}}
+    """
+
+    writeFile(dir, name: "parent.jsonl", content: parentContent)
+    writeFile(dir, name: "branch.jsonl", content: branchContent)
+
+    let provider = CodexProvider(sessionsBaseURL: dir)
+    let allFiles = provider.enumerateFiles()
+    let messages = try await provider.parseFiles(allFiles)
+
+    // Parent produces 2 events, branch produces 3 but first 2 are duplicates
+    // Expected: 3 unique events (same session, same timestamps)
+    #expect(messages.count == 3)
+
+    let totalInput = messages.reduce(0) { $0 + $1.inputTokens }
+    // Event 1: 1000 - 0 = 1000
+    // Event 2: (2000-1000) - (500-0) = 500
+    // Event 3: (3000-2000) - (500-500) = 1000
+    #expect(totalInput == 2500)
+}
+
+@Test func testCodexNoFalseDedupForDifferentSessions() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    // Two independent sessions with same timestamp but different session IDs
+    let session1 = """
+    {"type":"session_meta","payload":{"id":"session-aaa","cwd":"/a"}}
+    {"type":"event_msg","timestamp":"2026-06-05T10:00:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000,"cached_input_tokens":0,"output_tokens":200,"reasoning_output_tokens":0}}}}
+    """
+
+    let session2 = """
+    {"type":"session_meta","payload":{"id":"session-bbb","cwd":"/b"}}
+    {"type":"event_msg","timestamp":"2026-06-05T10:00:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":2000,"cached_input_tokens":0,"output_tokens":400,"reasoning_output_tokens":0}}}}
+    """
+
+    writeFile(dir, name: "session1.jsonl", content: session1)
+    writeFile(dir, name: "session2.jsonl", content: session2)
+
+    let provider = CodexProvider(sessionsBaseURL: dir)
+    let messages = try await provider.parseFiles(provider.enumerateFiles())
+
+    // Different session IDs -> no dedup
+    #expect(messages.count == 2)
+}
