@@ -2,7 +2,7 @@ import SwiftUI
 
 enum WallColors {
     static let levelColors: [Color] = [
-        Color(red: 0.917, green: 0.929, blue: 0.941),
+        Color(red: 0.812, green: 0.824, blue: 0.839),
         Color(red: 0.608, green: 0.914, blue: 0.659),
         Color(red: 0.251, green: 0.769, blue: 0.388),
         Color(red: 0.188, green: 0.631, blue: 0.306),
