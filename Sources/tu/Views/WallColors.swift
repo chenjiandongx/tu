@@ -6,7 +6,7 @@ enum WallColors {
         Color(red: 0.608, green: 0.914, blue: 0.659),
         Color(red: 0.251, green: 0.769, blue: 0.388),
         Color(red: 0.188, green: 0.631, blue: 0.306),
-        Color(red: 0.133, green: 0.431, blue: 0.224),
+        Color(red: 0.133, green: 0.431, blue: 0.224)
     ]
 
     static func formatCount(_ n: Int) -> String {

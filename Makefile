@@ -7,7 +7,7 @@ RESOURCES   := Resources
 SCREENSHOT  := /tmp/$(APP_NAME)-screenshot.png
 
 .PHONY: help build install dev reload test check clean \
-        kill restart status screenshot
+        lint format kill restart status screenshot
 
 help: ## Show available targets
 	@echo ""
@@ -55,6 +55,14 @@ test: ## Run tests
 
 check: ## Run tests + build (pre-push validation)
 check: test build
+
+# ── Lint ──
+
+lint: ## Check code style and violations
+	swiftlint
+
+format: ## Auto-fix style violations
+	swiftlint --fix --format
 
 # ── Operations ──
 

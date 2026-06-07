@@ -74,7 +74,7 @@ private enum CodexFileParser {
         var sessionId = fileURL.deletingPathExtension().lastPathComponent
         var projectPath = ""
         var events: [ParsedEvent] = []
-        var prevTotal: CumulativeTokens? = nil
+        var prevTotal: CumulativeTokens?
         var buffer = Data()
         let newline = UInt8(ascii: "\n")
 

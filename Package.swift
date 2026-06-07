@@ -12,6 +12,6 @@ let package = Package(
         .testTarget(
             name: "tuTests",
             dependencies: ["tu"]
-        ),
+        )
     ]
 )

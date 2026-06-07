@@ -29,7 +29,7 @@ import Testing
     let messages = [
         AssistantMessage(agent: .claudeCode, date: "2026-06-05", sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0),
         AssistantMessage(agent: .claudeCode, date: "2026-06-05", sessionId: "s2", projectPath: "/b", model: "m2", inputTokens: 200, outputTokens: 20, cacheCreationTokens: 5, cacheReadTokens: 0),
-        AssistantMessage(agent: .claudeCode, date: "2026-06-06", sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 10),
+        AssistantMessage(agent: .claudeCode, date: "2026-06-06", sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 10)
     ]
     let result = aggregator.aggregate(messages: messages)
 
