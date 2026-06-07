@@ -80,11 +80,11 @@ Rules:
 For each phase:
 
 1. **Implement** the changes described in the phase
-2. **Review** the changes — check for bugs, logic errors, and adherence to project conventions
-3. **Verify** the phase goal is met:
+2. **Verify** the phase goal is met:
    - All changes: `make test` then `make build` — both must pass
    - UI changes: additionally run `make dev-reload` and verify the UI renders correctly
    - If tests or build fail, fix before proceeding to the next phase
+3. **Review** the changes — check for bugs, logic errors, and adherence to project conventions
 4. **Commit** with a message following the Commit Conventions format
 
 ### 3. Post-Plan
