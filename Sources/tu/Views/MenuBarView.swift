@@ -93,7 +93,6 @@ struct MenuBarView: View {
                        let day = data.days.first(where: { $0.date == selected }) {
                         dayDetail(day)
                     }
-
                 } else if let error = vm.errorMessage {
                     Text(error)
                         .font(.caption)
