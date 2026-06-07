@@ -48,7 +48,19 @@ All commits must use `Conventional Commits` prefixes. Select the type based on t
 | `chore`    | Maintenance, tooling, or miscellaneous         |
 | `revert`   | Revert a previous commit                       |
 
-Format: `<type>: <imperative summary>` — e.g. `feat: add special config filter to agent details`.
+Format:
+```
+<type>[optional scope]: <description>
+
+[optional body]
+
+[optional footer(s)]
+```
+
+- `<description>` is a short imperative summary, e.g. `feat: add config filter to agent details`
+- `[optional scope]` narrows the change area, e.g. `fix(provider): handle missing timestamp`
+- `[optional body]` provides additional context (wrap at 72 chars)
+- `[optional footer(s)]` for breaking changes (`BREAKING CHANGE:`) or issue references (`Closes #12`)
 
 PR titles must follow the same `<type>: <summary>` format.
 
