@@ -9,9 +9,14 @@ opt_in_rules:
   - unneeded_parentheses_in_closure_argument
   - vertical_whitespace_closing_braces
 
+disabled_rules:
+  - trailing_comma
+  - type_body_length
+
 identifier_name:
   min_length:
     warning: 1
 
-trailing_comma:
-  disabled: true
+line_length:
+  warning: 160
+  error: 200
