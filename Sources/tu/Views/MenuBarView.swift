@@ -124,7 +124,7 @@ struct MenuBarView: View {
             base = "\(WallColors.formatCount(summary.totalTokens)) tokens in \(summary.activeDays) active days"
         }
         guard summary.currentStreak > 0 else { return base }
-        return base + "  ·  Streak \(summary.currentStreak)d (best \(summary.longestStreak)d)"
+        return base + "  ·  Streak \(summary.currentStreak)d (Best \(summary.longestStreak)d)"
     }
 
     // MARK: - Month Labels
