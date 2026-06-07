@@ -111,8 +111,13 @@ final class CacheStore: @unchecked Sendable {
         createSchema()
         // Copy Claude Code data with agent = 'claude_code'
         exec("""
-        INSERT INTO daily_usage (date, agent, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens, session_count, sessions_json, models_json, projects_json)
-        SELECT date, 'claude_code', input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens, session_count, sessions_json, models_json, projects_json
+        INSERT INTO daily_usage (
+            date, agent, input_tokens, output_tokens, cache_creation_tokens,
+            cache_read_tokens, session_count, sessions_json, models_json, projects_json
+        )
+        SELECT
+            date, 'claude_code', input_tokens, output_tokens, cache_creation_tokens,
+            cache_read_tokens, session_count, sessions_json, models_json, projects_json
         FROM daily_usage_v1_backup
         """)
         exec("DROP TABLE daily_usage_v1_backup")
@@ -268,7 +273,11 @@ final class CacheStore: @unchecked Sendable {
             var existing = [String: StoredDailyUsage]()
 
             var selectStmt: OpaquePointer?
-            let selectSQL = "SELECT date, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens, session_count, sessions_json, models_json, projects_json FROM daily_usage WHERE date IN (\(placeholders)) AND agent = ?"
+            let selectSQL = """
+                SELECT date, input_tokens, output_tokens, cache_creation_tokens,
+                       cache_read_tokens, session_count, sessions_json, models_json, projects_json
+                FROM daily_usage WHERE date IN (\(placeholders)) AND agent = ?
+                """
             guard sqlite3_prepare_v2(db, selectSQL, -1, &selectStmt, nil) == SQLITE_OK else { return }
             defer { sqlite3_finalize(selectStmt) }
             for (i, date) in dates.enumerated() {
@@ -291,7 +300,12 @@ final class CacheStore: @unchecked Sendable {
             }
 
             var upsertStmt: OpaquePointer?
-            let upsertSQL = "INSERT OR REPLACE INTO daily_usage (date, agent, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens, session_count, sessions_json, models_json, projects_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            let upsertSQL = """
+                INSERT OR REPLACE INTO daily_usage (
+                    date, agent, input_tokens, output_tokens, cache_creation_tokens,
+                    cache_read_tokens, session_count, sessions_json, models_json, projects_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """
             guard sqlite3_prepare_v2(db, upsertSQL, -1, &upsertStmt, nil) == SQLITE_OK else { return }
             defer { sqlite3_finalize(upsertStmt) }
 
@@ -357,7 +371,11 @@ final class CacheStore: @unchecked Sendable {
             var result = [String: DailyUsage]()
 
             var stmt: OpaquePointer?
-            let sql = "SELECT date, agent, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens, session_count, models_json, projects_json FROM daily_usage ORDER BY date"
+            let sql = """
+                SELECT date, agent, input_tokens, output_tokens, cache_creation_tokens,
+                       cache_read_tokens, session_count, models_json, projects_json
+                FROM daily_usage ORDER BY date
+                """
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [:] }
             defer { sqlite3_finalize(stmt) }
 
@@ -428,7 +446,11 @@ final class CacheStore: @unchecked Sendable {
             var result = [String: DailyUsage]()
 
             var stmt: OpaquePointer?
-            let sql = "SELECT date, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens, session_count, models_json, projects_json FROM daily_usage WHERE agent = ? ORDER BY date"
+            let sql = """
+                SELECT date, input_tokens, output_tokens, cache_creation_tokens,
+                       cache_read_tokens, session_count, models_json, projects_json
+                FROM daily_usage WHERE agent = ? ORDER BY date
+                """
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [:] }
             defer { sqlite3_finalize(stmt) }
             sqlite3_bind_text(stmt, 1, agent.rawValue, -1, transient)
@@ -480,7 +502,11 @@ final class CacheStore: @unchecked Sendable {
             var existing = [String: StoredProjectUsage]()
 
             var selectStmt: OpaquePointer?
-            let selectSQL = "SELECT project_path, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens, session_count, sessions_json FROM project_usage WHERE project_path IN (\(placeholders)) AND agent = ?"
+            let selectSQL = """
+                SELECT project_path, input_tokens, output_tokens, cache_creation_tokens,
+                       cache_read_tokens, session_count, sessions_json
+                FROM project_usage WHERE project_path IN (\(placeholders)) AND agent = ?
+                """
             guard sqlite3_prepare_v2(db, selectSQL, -1, &selectStmt, nil) == SQLITE_OK else { return }
             defer { sqlite3_finalize(selectStmt) }
             for (i, path) in paths.enumerated() {
@@ -501,7 +527,12 @@ final class CacheStore: @unchecked Sendable {
             }
 
             var upsertStmt: OpaquePointer?
-            let upsertSQL = "INSERT OR REPLACE INTO project_usage (project_path, agent, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens, session_count, sessions_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+            let upsertSQL = """
+                INSERT OR REPLACE INTO project_usage (
+                    project_path, agent, input_tokens, output_tokens, cache_creation_tokens,
+                    cache_read_tokens, session_count, sessions_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """
             guard sqlite3_prepare_v2(db, upsertSQL, -1, &upsertStmt, nil) == SQLITE_OK else { return }
             defer { sqlite3_finalize(upsertStmt) }
 
@@ -545,21 +576,31 @@ final class CacheStore: @unchecked Sendable {
             if let agent {
                 var result = [ProjectUsage]()
                 var stmt: OpaquePointer?
-                let sql = "SELECT project_path, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens, session_count, sessions_json FROM project_usage WHERE agent = ?"
+                let sql = """
+                    SELECT project_path, input_tokens, output_tokens, cache_creation_tokens,
+                           cache_read_tokens, session_count, sessions_json
+                    FROM project_usage WHERE agent = ?
+                    """
                 guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
                 defer { sqlite3_finalize(stmt) }
                 sqlite3_bind_text(stmt, 1, agent.rawValue, -1, transient)
 
                 while sqlite3_step(stmt) == SQLITE_ROW {
                     let path = String(cString: sqlite3_column_text(stmt, 0))
-                    let sessions: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 6)).utf8))) ?? []
+                    let sessions: Set<String> = (try? JSONDecoder().decode(
+                        Set<String>.self,
+                        from: Data(String(cString: sqlite3_column_text(stmt, 6)).utf8)
+                    )) ?? []
                     result.append(ProjectUsage(
                         projectPath: path,
                         inputTokens: Int(sqlite3_column_int64(stmt, 1)),
                         outputTokens: Int(sqlite3_column_int64(stmt, 2)),
                         cacheCreationTokens: Int(sqlite3_column_int64(stmt, 3)),
                         cacheReadTokens: Int(sqlite3_column_int64(stmt, 4)),
-                        totalTokens: Int(sqlite3_column_int64(stmt, 1)) + Int(sqlite3_column_int64(stmt, 2)) + Int(sqlite3_column_int64(stmt, 3)) + Int(sqlite3_column_int64(stmt, 4)),
+                        totalTokens: Int(sqlite3_column_int64(stmt, 1))
+                            + Int(sqlite3_column_int64(stmt, 2))
+                            + Int(sqlite3_column_int64(stmt, 3))
+                            + Int(sqlite3_column_int64(stmt, 4)),
                         sessionCount: Int(sqlite3_column_int64(stmt, 5)),
                         sessions: sessions
                     ))
@@ -570,7 +611,11 @@ final class CacheStore: @unchecked Sendable {
 
             var grouped = [String: ProjectUsage]()
             var stmt: OpaquePointer?
-            let sql = "SELECT project_path, agent, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens, session_count, sessions_json FROM project_usage ORDER BY project_path"
+            let sql = """
+                SELECT project_path, agent, input_tokens, output_tokens,
+                       cache_creation_tokens, cache_read_tokens, session_count, sessions_json
+                FROM project_usage ORDER BY project_path
+                """
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
             defer { sqlite3_finalize(stmt) }
 
