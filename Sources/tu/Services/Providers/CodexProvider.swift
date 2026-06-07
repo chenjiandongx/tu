@@ -18,11 +18,9 @@ struct CodexProvider: AgentProvider {
         guard let enumerator = fm.enumerator(at: sessionsBaseURL, includingPropertiesForKeys: [.contentModificationDateKey]) else { return [] }
 
         var allFiles: [(path: String, mtime: Int)] = []
-        for case let url as URL in enumerator {
-            if url.pathExtension == "jsonl" {
-                let mtime = Int((try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate?.timeIntervalSince1970 ?? 0)
-                allFiles.append((path: url.path, mtime: mtime))
-            }
+        for case let url as URL in enumerator where url.pathExtension == "jsonl" {
+            let mtime = Int((try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate?.timeIntervalSince1970 ?? 0)
+            allFiles.append((path: url.path, mtime: mtime))
         }
         return allFiles
     }

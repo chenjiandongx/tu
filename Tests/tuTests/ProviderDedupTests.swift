@@ -8,9 +8,9 @@ private func makeTempDir() -> URL {
     return dir
 }
 
-private func writeFile(_ dir: URL, name: String, content: String) -> URL {
+private func writeFile(_ dir: URL, name: String, content: String) throws -> URL {
     let url = dir.appendingPathComponent(name)
-    try! content.write(to: url, atomically: true, encoding: .utf8)
+    try content.write(to: url, atomically: true, encoding: .utf8)
     return url
 }
 
@@ -26,9 +26,8 @@ private func writeFile(_ dir: URL, name: String, content: String) -> URL {
     {"type":"assistant","timestamp":"2026-06-05T12:02:00.000Z","sessionId":"s1","message":{"id":"msg_003","model":"claude-sonnet-4-20250514","stop_reason":"end_turn","usage":{"input_tokens":500,"output_tokens":50,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}}
     """
 
-    let fileURL = writeFile(dir, name: "session.jsonl", content: jsonl)
+    let fileURL = try writeFile(dir, name: "session.jsonl", content: jsonl)
     let provider = ClaudeCodeProvider(projectsBaseURL: dir)
-    // Manually parse via parseFiles to test full pipeline
     let files = [(path: fileURL.path, mtime: 100)]
     let messages = try await provider.parseFiles(files)
 
@@ -49,11 +48,9 @@ private func writeFile(_ dir: URL, name: String, content: String) -> URL {
     {"type":"assistant","timestamp":"2026-06-05T12:01:00.000Z","sessionId":"s1","message":{"id":"msg_002","model":"claude-sonnet-4-20250514","usage":{"input_tokens":300,"output_tokens":50,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}}
     """
 
-    let fileURL = writeFile(dir, name: "session.jsonl", content: jsonl)
+    let fileURL = try writeFile(dir, name: "session.jsonl", content: jsonl)
     let provider = ClaudeCodeProvider(projectsBaseURL: dir)
     let messages = try await provider.parseFiles([(path: fileURL.path, mtime: 100)])
-
-    // msg_001: has stop_reason -> kept (1000 input)
     // msg_002: no stop_reason -> dropped
     #expect(messages.count == 1)
     #expect(messages[0].inputTokens == 1000)
@@ -67,7 +64,7 @@ private func writeFile(_ dir: URL, name: String, content: String) -> URL {
     {"type":"assistant","timestamp":"2026-06-05T12:00:00.000Z","sessionId":"s1","message":{"id":"msg_001","model":"<synthetic>","stop_reason":"end_turn","usage":{"input_tokens":1000,"output_tokens":200,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}}
     """
 
-    let fileURL = writeFile(dir, name: "session.jsonl", content: jsonl)
+    let fileURL = try writeFile(dir, name: "session.jsonl", content: jsonl)
     let provider = ClaudeCodeProvider(projectsBaseURL: dir)
     let messages = try await provider.parseFiles([(path: fileURL.path, mtime: 100)])
 
@@ -95,8 +92,8 @@ private func writeFile(_ dir: URL, name: String, content: String) -> URL {
     {"type":"event_msg","timestamp":"2026-06-05T10:02:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":3000,"cached_input_tokens":500,"output_tokens":600,"reasoning_output_tokens":0}}}}
     """
 
-    writeFile(dir, name: "parent.jsonl", content: parentContent)
-    writeFile(dir, name: "branch.jsonl", content: branchContent)
+    try writeFile(dir, name: "parent.jsonl", content: parentContent)
+    try writeFile(dir, name: "branch.jsonl", content: branchContent)
 
     let provider = CodexProvider(sessionsBaseURL: dir)
     let allFiles = provider.enumerateFiles()
@@ -128,8 +125,8 @@ private func writeFile(_ dir: URL, name: String, content: String) -> URL {
     {"type":"event_msg","timestamp":"2026-06-05T10:00:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":2000,"cached_input_tokens":0,"output_tokens":400,"reasoning_output_tokens":0}}}}
     """
 
-    writeFile(dir, name: "session1.jsonl", content: session1)
-    writeFile(dir, name: "session2.jsonl", content: session2)
+    try writeFile(dir, name: "session1.jsonl", content: session1)
+    try writeFile(dir, name: "session2.jsonl", content: session2)
 
     let provider = CodexProvider(sessionsBaseURL: dir)
     let messages = try await provider.parseFiles(provider.enumerateFiles())
