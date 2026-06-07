@@ -29,7 +29,7 @@ test:
 	swift test
 
 dev-reload: install
-	-pkill -f "$(APP_NAME).app" 2>/dev/null
+	-killall "$(APP_NAME)" 2>/dev/null
 	sleep 1
 	open -a $(APP_NAME)
 
