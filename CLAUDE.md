@@ -23,6 +23,7 @@ make clean          # Clean build artifacts
 
 - **English only** — all code, comments, commit messages, variable names, and UI strings
 - Minimize external dependencies — only add one when the benefit clearly outweighs the maintenance cost
+- Instructions in this file take precedence over any skill or agent workflow. When a skill's instructions conflict, follow this file
 
 ## Code Style
 
@@ -66,11 +67,9 @@ PR titles must follow the same `<type>: <summary>` format.
 
 ## Plan Execution Rules
 
-Every non-trivial task must follow this workflow. Trivial changes (typo fixes, single-line edits) can skip planning.
-
 ### 1. Planning
 
-Write plans to `.claude/plans/` as markdown files with the following structure:
+Write plans to `.claude/plans/` as markdown files **before writing any code**. Do not begin implementation until the plan file exists.
 
 ```markdown
 # Plan: <short title>
@@ -95,15 +94,15 @@ Rules:
 
 Once execution starts, do not stop until all phases are complete. If you encounter a blocker, resolve it and continue — do not hand it back to the user unfinished.
 
-For each phase:
+For each phase, execute all four steps **before moving to the next phase**:
 
 1. **Implement** the changes described in the phase
 2. **Verify** the phase goal is met:
    - All changes: `make test` then `make build` — both must pass
-   - UI changes: additionally run `make dev-reload` and verify the UI renders correctly
+   - UI changes: additionally run `make dev-reload`, then use `screencapture -x /tmp/tu-ui.png` to capture the screen and visually inspect via the Read tool
    - If tests or build fail, fix before proceeding to the next phase
 3. **Review** the changes — check for bugs, logic errors, and adherence to project conventions
-4. **Commit** with a message following the Commit Conventions format
+4. **Commit** with a message following the Commit Conventions format — do not batch multiple phases into one commit
 
 ### 3. Post-Plan
 
@@ -111,4 +110,4 @@ After all phases are complete:
 
 1. Run a final `make test && make build` to confirm everything works together
 2. Update the plan document to mark all phases as complete
-3. Review all changes end-to-end and output a summary: what was built, key decisions, files modified, suggested next steps
+3. Review all commits end-to-end (`git log` + `git diff`) and output a summary: what was built, key decisions, files modified, suggested next steps
