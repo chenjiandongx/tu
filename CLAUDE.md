@@ -19,8 +19,6 @@ make test           # Run tests
 make clean          # Clean build artifacts
 ```
 
-For programmatic access: `osascript -e 'tell application "System Events" to tell process "tu" to perform action "AXPress" of menu bar item 1 of menu bar 2'`.
-
 ## Code Style
 
 - **English only** — all code, comments, commit messages, variable names, and UI strings
