@@ -93,6 +93,8 @@ Rules:
 
 ### 2. Execution
 
+Once execution starts, do not stop until all phases are complete. If you encounter a blocker, resolve it and continue — do not hand it back to the user unfinished.
+
 For each phase:
 
 1. **Implement** the changes described in the phase
