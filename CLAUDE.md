@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-tu is a macOS menu bar app that renders a GitHub-style contribution heatmap of token usage for AI coding agent CLIs (Claude Code, Codex, OpenCode). The app lives entirely in the menu bar (`LSUIElement = true`, no Dock icon).
+tu is a macOS menu bar app that renders a GitHub-style contribution heatmap of token usage for AI coding agent CLIs (Claude Code, Codex, OpenCode). Menu bar only (`LSUIElement = true`, no Dock icon).
 
 **Stack:** Swift 6.1 · SwiftUI · SQLite (C API) · zero external dependencies
 **Platform:** macOS 14 (Sonoma)+
@@ -19,7 +19,7 @@ swift test          # Run tests
 swift build         # Debug build only
 ```
 
-To verify UI changes: `make dev-reload`, then click the menu bar icon. For programmatic access: `osascript -e 'tell application "System Events" to tell process "tu" to perform action "AXPress" of menu bar item 1 of menu bar 2'`.
+For programmatic access: `osascript -e 'tell application "System Events" to tell process "tu" to perform action "AXPress" of menu bar item 1 of menu bar 2'`.
 
 ## Architecture
 
@@ -58,18 +58,12 @@ Agent Providers → parseFiles() → [AssistantMessage]
   → WallViewModel → MenuBarView
 ```
 
-**Key design decisions:**
-- `AgentProvider` is a value-type protocol (`Sendable`); adding a new agent requires only a new struct
-- SQLite via raw C API — no ORM wrapper, no third-party dependencies
-- Incremental file scanning via mtime comparison; full rescan if cached data is empty
-- `WallDataBuilder` receives an optional `dateRange` to produce consistent heatmap width across agent filters
-
 ## Project Layout
 
 ```
 Sources/tu/
 ├── App/TUApp.swift                  # @main entry point, MenuBarExtra
-├── Models/                          # Data types (all value types, Codable where needed)
+├── Models/                          # Data types
 ├── Services/
 │   ├── AgentProvider.swift           # Protocol definition
 │   ├── CacheStore.swift              # SQLite cache + scan log
@@ -83,44 +77,36 @@ Sources/tu/
     └── WallColors.swift              # Color palette + number formatting
 
 Tests/tuTests/                        # Swift Testing (import Testing, @Test)
-.claude/
-├── knowledge/                        # Token counting docs per agent
-└── plans/                            # Implementation plan documents
 ```
 
-## Swift & SwiftUI Best Practices
+## Code Style
 
-### Concurrency
-- Use `@MainActor @Observable` for view models (modern Observation framework, not `ObservableObject`/`@Published`)
-- Inject via `@Environment(ViewModel.self)` in views, not `@StateObject`/`@ObservedObject`
-- Provider types must be `Sendable`; mark `@unchecked Sendable` only when manually synchronized (e.g. `CacheStore` with `DispatchQueue`)
-- Use `async/await` and `TaskGroup` for concurrent file parsing; never dispatch queues for new code
-
-### SwiftUI Views
-- Use `Canvas` for high-frequency custom drawing (heatmap cells, month labels) — avoids per-cell View allocation overhead
-- Prefer computed `var body` over nested `ViewBuilder` methods for simple view composition
-- Use `.scrollClipDisabled()` when overlay content (tooltips) must extend beyond scroll bounds
-- `GeometryReader` only when measuring dynamic sizes (tooltip width); avoid it for layout
-
-### Models
-- Prefer value types (`struct`/`enum`) over reference types (`class`)
-- Models should be `Codable + Sendable + Equatable` by default; add `Identifiable` only when used in `ForEach`
-- Keep models immutable; use `mutating func` or factory methods for transformations
-- Use `enum` with associated values for closed taxonomies (e.g. `AgentFilter`, `Metric`)
-
-### SQLite (C API)
-- Bind all parameters via `sqlite3_bind_*`; never interpolate strings into SQL
-- Use `SQLITE_TRANSIENT` for string/data blobs whose memory is not managed by the caller
-- Wrap database access behind a serial `DispatchQueue` for thread safety
-- Use prepared statements (`sqlite3_prepare_v2`) for repeated queries; finalize in `defer`
-
-### Code Style
-- **English only** — all code, comments, commit messages, plan documents, variable names, and UI strings must be in English. No exceptions.
-- No external dependencies unless absolutely necessary — prefer system frameworks
-- No comments unless the *why* is non-obvious (hidden constraint, subtle invariant, workaround)
-- Use `enum` (no cases) as namespacing for pure static utility types (e.g. `WallColors`, `UsageAggregator`)
+- **English only** — all code, comments, commit messages, variable names, and UI strings
+- No external dependencies — prefer system frameworks
+- No comments unless the *why* is non-obvious
 - File organization: one primary type per file, name matches type name
-- Access control: default to `internal`; use `private` for implementation details, `public` only if needed for tests
+
+## Commit Conventions
+
+All commits must use `Conventional Commits` prefixes. Select the type based on the actual change scope:
+
+| Type       | When to use                                    |
+| ---------- | ---------------------------------------------- |
+| `feat`     | New user-facing feature or capability          |
+| `fix`      | Bug fix or correctness correction              |
+| `docs`     | Documentation-only changes                     |
+| `style`    | Formatting, whitespace, or CSS (no logic)      |
+| `refactor` | Code restructure with no feature/behavior change |
+| `perf`     | Performance improvement                        |
+| `test`     | Add or update tests                            |
+| `build`    | Build system or dependency changes             |
+| `ci`       | CI/CD pipeline or config changes               |
+| `chore`    | Maintenance, tooling, or miscellaneous         |
+| `revert`   | Revert a previous commit                       |
+
+Format: `<type>: <imperative summary>` — e.g. `feat: add special config filter to agent details`.
+
+PR titles must follow the same `<type>: <summary>` format.
 
 ## Plan Execution Rules
 
