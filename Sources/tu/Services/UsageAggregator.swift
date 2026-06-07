@@ -55,4 +55,18 @@ struct UsageAggregator {
 
         return result
     }
+
+    func aggregateByProject(messages: [AssistantMessage]) -> [String: ProjectUsage] {
+        var result = [String: ProjectUsage]()
+
+        for msg in messages {
+            guard !msg.projectPath.isEmpty else { continue }
+            if result[msg.projectPath] == nil {
+                result[msg.projectPath] = .empty(path: msg.projectPath)
+            }
+            result[msg.projectPath]?.merge(msg)
+        }
+
+        return result
+    }
 }

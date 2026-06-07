@@ -11,6 +11,8 @@ final class WallViewModel {
     var selectedMetric: Metric = .totalTokens
     var selectedAgent: AgentFilter = .all
     var availableAgents: [Agent] = []
+    var selectedTab: DisplayTab = .token
+    var projectStats: [ProjectUsage] = []
     private var overallDateRange: (first: String, last: String)?
 
     private let providers: [any AgentProvider]
@@ -42,6 +44,8 @@ final class WallViewModel {
                     let messages = try await provider.parseFiles(filesToScan)
                     let aggregated = aggregator.aggregate(messages: messages)
                     cache.mergeDailyUsage(aggregated, agent: provider.agent)
+                    let projectAggregated = aggregator.aggregateByProject(messages: messages)
+                    cache.mergeProjectUsage(projectAggregated, agent: provider.agent)
                     cache.markFilesScanned(filesToScan, agent: provider.agent)
                 }
             }
@@ -60,6 +64,16 @@ final class WallViewModel {
     func changeAgent(_ filter: AgentFilter) {
         selectedAgent = filter
         rebuildWallData()
+        if selectedTab == .project {
+            rebuildProjectData()
+        }
+    }
+
+    func changeTab(_ tab: DisplayTab) {
+        selectedTab = tab
+        if tab == .project {
+            rebuildProjectData()
+        }
     }
 
     private func rebuildWallData() {
@@ -82,6 +96,15 @@ final class WallViewModel {
         wallData = builder.build(dailyUsage: dailyUsage, metric: selectedMetric, dateRange: overallDateRange)
         if selectedDate == nil {
             selectedDate = wallData?.days.last(where: { $0.value > 0 })?.date
+        }
+    }
+
+    private func rebuildProjectData() {
+        switch selectedAgent {
+        case .all:
+            projectStats = cache.getProjectUsage(agent: nil)
+        case .agent(let agent):
+            projectStats = cache.getProjectUsage(agent: agent)
         }
     }
 }

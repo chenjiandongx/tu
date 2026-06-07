@@ -55,6 +55,19 @@ final class CacheStore: @unchecked Sendable {
         )
         """)
         exec("""
+        CREATE TABLE IF NOT EXISTS project_usage (
+            project_path TEXT NOT NULL,
+            agent TEXT NOT NULL,
+            input_tokens INTEGER NOT NULL DEFAULT 0,
+            output_tokens INTEGER NOT NULL DEFAULT 0,
+            cache_creation_tokens INTEGER NOT NULL DEFAULT 0,
+            cache_read_tokens INTEGER NOT NULL DEFAULT 0,
+            session_count INTEGER NOT NULL DEFAULT 0,
+            sessions_json TEXT NOT NULL DEFAULT '{}',
+            PRIMARY KEY (project_path, agent)
+        )
+        """)
+        exec("""
         CREATE TABLE IF NOT EXISTS meta (
             key TEXT PRIMARY KEY,
             value TEXT NOT NULL
@@ -80,12 +93,12 @@ final class CacheStore: @unchecked Sendable {
                 )
                 """)
             }
-            setMeta("schema_version", "3")
-        } else if version != "3" {
-            // Force full rescan with fixed providers
+            setMeta("schema_version", "4")
+        } else if version != "4" {
             exec("DELETE FROM daily_usage")
+            exec("DELETE FROM project_usage")
             exec("DELETE FROM file_scan_log")
-            setMeta("schema_version", "3")
+            setMeta("schema_version", "4")
         }
     }
 
@@ -180,6 +193,7 @@ final class CacheStore: @unchecked Sendable {
             if hasChanges {
                 // Clear stale data and rescan all files to avoid double counting
                 exec("DELETE FROM daily_usage WHERE agent = '\(agent.rawValue)'")
+                exec("DELETE FROM project_usage WHERE agent = '\(agent.rawValue)'")
                 exec("DELETE FROM file_scan_log WHERE agent = '\(agent.rawValue)'")
                 return allFiles
             }
@@ -451,7 +465,147 @@ final class CacheStore: @unchecked Sendable {
         queue.sync {
             guard let db else { return }
             exec("DELETE FROM daily_usage")
+            exec("DELETE FROM project_usage")
             exec("DELETE FROM file_scan_log")
+        }
+    }
+
+    // MARK: - Project usage CRUD
+
+    func mergeProjectUsage(_ newUsage: [String: ProjectUsage], agent: Agent) {
+        guard let db, !newUsage.isEmpty else { return }
+        queue.sync {
+            let paths = newUsage.keys.sorted()
+            let placeholders = paths.map { _ in "?" }.joined(separator: ",")
+            var existing = [String: StoredProjectUsage]()
+
+            var selectStmt: OpaquePointer?
+            let selectSQL = "SELECT project_path, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens, session_count, sessions_json FROM project_usage WHERE project_path IN (\(placeholders)) AND agent = ?"
+            guard sqlite3_prepare_v2(db, selectSQL, -1, &selectStmt, nil) == SQLITE_OK else { return }
+            defer { sqlite3_finalize(selectStmt) }
+            for (i, path) in paths.enumerated() {
+                sqlite3_bind_text(selectStmt, Int32(i + 1), path, -1, transient)
+            }
+            sqlite3_bind_text(selectStmt, Int32(paths.count + 1), agent.rawValue, -1, transient)
+
+            while sqlite3_step(selectStmt) == SQLITE_ROW {
+                let path = String(cString: sqlite3_column_text(selectStmt, 0))
+                existing[path] = StoredProjectUsage(
+                    inputTokens: Int(sqlite3_column_int64(selectStmt, 1)),
+                    outputTokens: Int(sqlite3_column_int64(selectStmt, 2)),
+                    cacheCreationTokens: Int(sqlite3_column_int64(selectStmt, 3)),
+                    cacheReadTokens: Int(sqlite3_column_int64(selectStmt, 4)),
+                    sessionCount: Int(sqlite3_column_int64(selectStmt, 5)),
+                    sessionsJson: String(cString: sqlite3_column_text(selectStmt, 6))
+                )
+            }
+
+            var upsertStmt: OpaquePointer?
+            let upsertSQL = "INSERT OR REPLACE INTO project_usage (project_path, agent, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens, session_count, sessions_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+            guard sqlite3_prepare_v2(db, upsertSQL, -1, &upsertStmt, nil) == SQLITE_OK else { return }
+            defer { sqlite3_finalize(upsertStmt) }
+
+            for (path, usage) in newUsage {
+                let existingSessions: Set<String>
+                if let old = existing[path] {
+                    existingSessions = (try? JSONDecoder().decode(Set<String>.self, from: Data(old.sessionsJson.utf8))) ?? []
+                } else {
+                    existingSessions = []
+                }
+
+                let mergedSessions = existingSessions.union(usage.sessions)
+                let inputTokens = (existing[path]?.inputTokens ?? 0) + usage.inputTokens
+                let outputTokens = (existing[path]?.outputTokens ?? 0) + usage.outputTokens
+                let cacheCreation = (existing[path]?.cacheCreationTokens ?? 0) + usage.cacheCreationTokens
+                let cacheRead = (existing[path]?.cacheReadTokens ?? 0) + usage.cacheReadTokens
+                let sessionCount = mergedSessions.count
+
+                sqlite3_bind_text(upsertStmt, 1, path, -1, transient)
+                sqlite3_bind_text(upsertStmt, 2, agent.rawValue, -1, transient)
+                sqlite3_bind_int64(upsertStmt, 3, Int64(inputTokens))
+                sqlite3_bind_int64(upsertStmt, 4, Int64(outputTokens))
+                sqlite3_bind_int64(upsertStmt, 5, Int64(cacheCreation))
+                sqlite3_bind_int64(upsertStmt, 6, Int64(cacheRead))
+                sqlite3_bind_int64(upsertStmt, 7, Int64(sessionCount))
+                let sessionsData = (try? JSONEncoder().encode(mergedSessions)) ?? Data("[]".utf8)
+                sessionsData.withUnsafeBytes { buf in
+                    sqlite3_bind_text(upsertStmt, 8, buf.baseAddress!.assumingMemoryBound(to: CChar.self), Int32(sessionsData.count), transient)
+                }
+
+                sqlite3_step(upsertStmt)
+                sqlite3_reset(upsertStmt)
+            }
+        }
+    }
+
+    func getProjectUsage(agent: Agent?) -> [ProjectUsage] {
+        queue.sync {
+            guard let db else { return [] }
+
+            if let agent {
+                var result = [ProjectUsage]()
+                var stmt: OpaquePointer?
+                let sql = "SELECT project_path, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens, session_count, sessions_json FROM project_usage WHERE agent = ?"
+                guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
+                defer { sqlite3_finalize(stmt) }
+                sqlite3_bind_text(stmt, 1, agent.rawValue, -1, transient)
+
+                while sqlite3_step(stmt) == SQLITE_ROW {
+                    let path = String(cString: sqlite3_column_text(stmt, 0))
+                    let sessions: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 6)).utf8))) ?? []
+                    result.append(ProjectUsage(
+                        projectPath: path,
+                        inputTokens: Int(sqlite3_column_int64(stmt, 1)),
+                        outputTokens: Int(sqlite3_column_int64(stmt, 2)),
+                        cacheCreationTokens: Int(sqlite3_column_int64(stmt, 3)),
+                        cacheReadTokens: Int(sqlite3_column_int64(stmt, 4)),
+                        totalTokens: Int(sqlite3_column_int64(stmt, 1)) + Int(sqlite3_column_int64(stmt, 2)) + Int(sqlite3_column_int64(stmt, 3)) + Int(sqlite3_column_int64(stmt, 4)),
+                        sessionCount: Int(sqlite3_column_int64(stmt, 5)),
+                        sessions: sessions
+                    ))
+                }
+
+                return result.sorted { $0.totalTokens > $1.totalTokens }
+            }
+
+            var grouped = [String: ProjectUsage]()
+            var stmt: OpaquePointer?
+            let sql = "SELECT project_path, agent, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens, session_count, sessions_json FROM project_usage ORDER BY project_path"
+            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
+            defer { sqlite3_finalize(stmt) }
+
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                let path = String(cString: sqlite3_column_text(stmt, 0))
+                let inputTokens = Int(sqlite3_column_int64(stmt, 2))
+                let outputTokens = Int(sqlite3_column_int64(stmt, 3))
+                let cacheCreationTokens = Int(sqlite3_column_int64(stmt, 4))
+                let cacheReadTokens = Int(sqlite3_column_int64(stmt, 5))
+                let sessions: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 7)).utf8))) ?? []
+
+                if var existing = grouped[path] {
+                    existing.inputTokens += inputTokens
+                    existing.outputTokens += outputTokens
+                    existing.cacheCreationTokens += cacheCreationTokens
+                    existing.cacheReadTokens += cacheReadTokens
+                    existing.totalTokens += inputTokens + outputTokens + cacheCreationTokens + cacheReadTokens
+                    existing.sessionCount += Int(sqlite3_column_int64(stmt, 6))
+                    existing.sessions.formUnion(sessions)
+                    grouped[path] = existing
+                } else {
+                    grouped[path] = ProjectUsage(
+                        projectPath: path,
+                        inputTokens: inputTokens,
+                        outputTokens: outputTokens,
+                        cacheCreationTokens: cacheCreationTokens,
+                        cacheReadTokens: cacheReadTokens,
+                        totalTokens: inputTokens + outputTokens + cacheCreationTokens + cacheReadTokens,
+                        sessionCount: Int(sqlite3_column_int64(stmt, 6)),
+                        sessions: sessions
+                    )
+                }
+            }
+
+            return grouped.values.sorted { $0.totalTokens > $1.totalTokens }
         }
     }
 
@@ -475,4 +629,13 @@ private struct StoredDailyUsage {
     let sessionsJson: String
     let modelsJson: String
     let projectsJson: String
+}
+
+private struct StoredProjectUsage {
+    let inputTokens: Int
+    let outputTokens: Int
+    let cacheCreationTokens: Int
+    let cacheReadTokens: Int
+    let sessionCount: Int
+    let sessionsJson: String
 }
