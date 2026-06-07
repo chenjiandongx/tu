@@ -64,6 +64,18 @@ struct OpenCodeProvider: AgentProvider {
         guard sqlite3_open_v2(dbURL.path, &db, flags, nil) == SQLITE_OK, let db else { return [] }
         defer { sqlite3_close(db) }
 
+        var sessionDirs = [String: String]()
+        var dirStmt: OpaquePointer?
+        let dirSQL = "SELECT id, directory FROM session"
+        if sqlite3_prepare_v2(db, dirSQL, -1, &dirStmt, nil) == SQLITE_OK {
+            defer { sqlite3_finalize(dirStmt) }
+            while sqlite3_step(dirStmt) == SQLITE_ROW {
+                if let id = sqlite3_column_text(dirStmt, 0), let dir = sqlite3_column_text(dirStmt, 1) {
+                    sessionDirs[String(cString: id)] = String(cString: dir)
+                }
+            }
+        }
+
         var messages: [ParsedMessage] = []
         var stmt: OpaquePointer?
         let sql = "SELECT id, session_id, data FROM message"
@@ -101,7 +113,7 @@ struct OpenCodeProvider: AgentProvider {
                     agent: .openCode,
                     date: dateStr,
                     sessionId: sessionId,
-                    projectPath: "",
+                    projectPath: sessionDirs[sessionId] ?? "",
                     model: model,
                     inputTokens: inputTokens,
                     outputTokens: outputTokens,
