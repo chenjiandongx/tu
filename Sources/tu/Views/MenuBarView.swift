@@ -20,38 +20,30 @@ struct MenuBarView: View {
             // Controls row: agent segmented + metric picker + refresh (always visible)
             HStack {
                 if vm.availableAgents.count > 1 {
-                    Picker("Agent", selection: Binding(
-                        get: { vm.selectedAgent },
-                        set: { vm.changeAgent($0) }
-                    )) {
-                        Label("All", systemImage: "square.grid.2x2").tag(AgentFilter.all)
-                        ForEach(vm.availableAgents) { agent in
-                            Label {
-                                Text(agent.displayName)
-                            } icon: {
-                                AgentIconView(agent: agent, size: 14)
-                            }
-                            .tag(AgentFilter.agent(agent))
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
+                    Text("Agents:")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                    AgentPicker(
+                        agents: vm.availableAgents,
+                        selection: Binding(
+                            get: { vm.selectedAgent },
+                            set: { vm.changeAgent($0) }
+                        )
+                    )
                 }
 
                 Spacer()
 
                 if vm.selectedTab == .token {
-                    Picker("Metric", selection: Binding(
-                        get: { vm.selectedMetric },
-                        set: { vm.changeMetric($0) }
-                    )) {
-                        ForEach(Metric.allCases) { m in
-                            Text(m.displayName).tag(m)
-                        }
-                    }
-                    .labelsHidden()
-                    .buttonStyle(.plain)
-                    .frame(width: 120)
+                    Text("Metric:")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                    MetricPicker(
+                        selection: Binding(
+                            get: { vm.selectedMetric },
+                            set: { vm.changeMetric($0) }
+                        )
+                    )
                 }
 
                 Button {

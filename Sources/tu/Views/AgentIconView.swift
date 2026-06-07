@@ -1,25 +1,20 @@
-import SwiftUI
+import AppKit
 
-struct AgentIconView: View {
-    let agent: Agent
-    let size: CGFloat
-
-    var body: some View {
-        if let nsImage = loadSVG(name: agent.iconName, size: size) {
-            Image(nsImage: nsImage)
-                .frame(width: size, height: size)
-        } else {
-            Image(systemName: agent.icon)
-                .frame(width: size, height: size)
+enum AgentIcon {
+    static let images: [Agent: NSImage] = {
+        var cache: [Agent: NSImage] = [:]
+        for agent in Agent.allCases {
+            if let img = loadSVG(name: agent.iconName) {
+                cache[agent] = img
+            }
         }
-    }
-}
+        return cache
+    }()
 
-private func loadSVG(name: String, size: CGFloat) -> NSImage? {
-    guard let url = Bundle.main.url(forResource: name, withExtension: "svg", subdirectory: "Icons") else {
-        return nil
+    private static func loadSVG(name: String) -> NSImage? {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "svg", subdirectory: "Icons"),
+              let image = NSImage(contentsOf: url) else { return nil }
+        image.size = NSSize(width: 14, height: 14)
+        return image
     }
-    let image = NSImage(contentsOf: url)
-    image?.size = NSSize(width: size, height: size)
-    return image
 }
