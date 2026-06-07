@@ -5,6 +5,18 @@ struct MenuBarView: View {
 
     var body: some View {
         VStack(spacing: 8) {
+            // Tab picker
+            Picker("Tab", selection: Binding(
+                get: { vm.selectedTab },
+                set: { vm.changeTab($0) }
+            )) {
+                ForEach(DisplayTab.allCases) { tab in
+                    Text(tab.displayName).tag(tab)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+
             // Controls row: agent segmented + metric picker + refresh (always visible)
             HStack {
                 if vm.availableAgents.count > 1 {
@@ -23,17 +35,19 @@ struct MenuBarView: View {
 
                 Spacer()
 
-                Picker("Metric", selection: Binding(
-                    get: { vm.selectedMetric },
-                    set: { vm.changeMetric($0) }
-                )) {
-                    ForEach(Metric.allCases) { m in
-                        Text(m.displayName).tag(m)
+                if vm.selectedTab == .token {
+                    Picker("Metric", selection: Binding(
+                        get: { vm.selectedMetric },
+                        set: { vm.changeMetric($0) }
+                    )) {
+                        ForEach(Metric.allCases) { m in
+                            Text(m.displayName).tag(m)
+                        }
                     }
+                    .labelsHidden()
+                    .buttonStyle(.plain)
+                    .frame(width: 120)
                 }
-                .labelsHidden()
-                .buttonStyle(.plain)
-                .frame(width: 120)
 
                 Button {
                     Task { await vm.refresh() }
@@ -48,51 +62,53 @@ struct MenuBarView: View {
                 .buttonStyle(.plain)
             }
 
-            if let data = vm.wallData, !data.days.isEmpty {
-                // Summary line (GitHub-style)
-                Text(summaryText(data.summary))
-                    .font(.system(size: 12))
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            if vm.selectedTab == .token {
+                if let data = vm.wallData, !data.days.isEmpty {
+                    Text(summaryText(data.summary))
+                        .font(.system(size: 12))
+                        .frame(maxWidth: .infinity, alignment: .leading)
 
-                // Month labels + Day of week labels + Heatmap
-                ScrollView(.horizontal, showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        monthLabels(days: data.days)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            monthLabels(days: data.days)
 
-                        HStack(alignment: .top, spacing: 4) {
-                            VStack(alignment: .trailing, spacing: 2) {
-                                Text("").frame(height: 15)
-                                Text("Mon").font(.system(size: 9)).foregroundStyle(.secondary)
-                                Text("").frame(height: 15)
-                                Text("Wed").font(.system(size: 9)).foregroundStyle(.secondary)
-                                Text("").frame(height: 15)
-                                Text("Fri").font(.system(size: 9)).foregroundStyle(.secondary)
-                                Text("").frame(height: 15)
+                            HStack(alignment: .top, spacing: 4) {
+                                VStack(alignment: .trailing, spacing: 2) {
+                                    Text("").frame(height: 15)
+                                    Text("Mon").font(.system(size: 9)).foregroundStyle(.secondary)
+                                    Text("").frame(height: 15)
+                                    Text("Wed").font(.system(size: 9)).foregroundStyle(.secondary)
+                                    Text("").frame(height: 15)
+                                    Text("Fri").font(.system(size: 9)).foregroundStyle(.secondary)
+                                    Text("").frame(height: 15)
+                                }
+                                .frame(width: 24)
+
+                                HeatmapView(days: data.days, selectedDate: Binding(
+                                    get: { vm.selectedDate },
+                                    set: { vm.selectedDate = $0 }
+                                ))
                             }
-                            .frame(width: 24)
-
-                            HeatmapView(days: data.days, selectedDate: Binding(
-                                get: { vm.selectedDate },
-                                set: { vm.selectedDate = $0 }
-                            ))
                         }
                     }
-                }
-                .scrollClipDisabled()
-                if let selected = vm.selectedDate,
-                   let day = data.days.first(where: { $0.date == selected }) {
-                    dayDetail(day)
-                }
+                    .scrollClipDisabled()
+                    if let selected = vm.selectedDate,
+                       let day = data.days.first(where: { $0.date == selected }) {
+                        dayDetail(day)
+                    }
 
-            } else if let error = vm.errorMessage {
-                Text(error)
-                    .font(.caption)
-                    .foregroundStyle(.red)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else if !vm.isLoading {
-                Text("No usage data found.\nSupported: Claude Code, Codex, OpenCode.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                } else if let error = vm.errorMessage {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else if !vm.isLoading {
+                    Text("No usage data found.\nSupported: Claude Code, Codex, OpenCode.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                ProjectListView(stats: vm.projectStats)
             }
         }
         .padding(16)
