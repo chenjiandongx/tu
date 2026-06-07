@@ -20,11 +20,9 @@ struct ClaudeCodeProvider: AgentProvider {
         var allFiles: [(path: String, mtime: Int)] = []
         for dir in projectDirs where dir.hasDirectoryPath {
             guard let enumerator = fm.enumerator(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { continue }
-            for case let url as URL in enumerator {
-                if url.pathExtension == "jsonl" {
-                    let mtime = Int((try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate?.timeIntervalSince1970 ?? 0)
-                    allFiles.append((path: url.path, mtime: mtime))
-                }
+            for case let url as URL in enumerator where url.pathExtension == "jsonl" {
+                let mtime = Int((try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate?.timeIntervalSince1970 ?? 0)
+                allFiles.append((path: url.path, mtime: mtime))
             }
         }
         return allFiles
