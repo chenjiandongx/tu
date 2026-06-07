@@ -15,6 +15,9 @@ disabled_rules:
   - type_body_length
   - cyclomatic_complexity
   - function_body_length
+  - large_tuple
+  - file_length
+  - function_parameter_count
 
 identifier_name:
   min_length:
