@@ -6,7 +6,8 @@ let package = Package(
     platforms: [.macOS(.v14)],
     targets: [
         .executableTarget(
-            name: "tu"
+            name: "tu",
+            resources: [.copy("Resources/Icons")]
         ),
         .testTarget(
             name: "tuTests",

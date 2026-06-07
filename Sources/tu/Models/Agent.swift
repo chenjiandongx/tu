@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 
 enum Agent: String, CaseIterable, Identifiable, Codable, Sendable {
     case claudeCode = "claude_code"
@@ -12,6 +13,14 @@ enum Agent: String, CaseIterable, Identifiable, Codable, Sendable {
         case .claudeCode: "ClaudeCode"
         case .codex: "Codex"
         case .openCode: "OpenCode"
+        }
+    }
+
+    var iconName: String {
+        switch self {
+        case .claudeCode: "claude"
+        case .codex: "openai"
+        case .openCode: "opencode-logo-light"
         }
     }
 
