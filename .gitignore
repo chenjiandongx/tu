@@ -42,6 +42,8 @@ Package.resolved
 # Logs
 *.log
 
-# Claude Code
+# dev tools
 .claude/
 .vscode/
+.playwright-mcp/
+.idea/
