@@ -50,15 +50,46 @@ PR titles must follow the same `<type>: <summary>` format.
 
 ## Plan Execution Rules
 
-### Planning
-1. Break every plan into **at least 4 phases**. Each phase must have a verifiable goal, specific files, and a validation method.
-2. Write plans to `.claude/plans/` as markdown files.
+Every non-trivial task must follow this workflow. Trivial changes (typo fixes, single-line edits) can skip planning.
 
-### Execution
-3. Complete all phases in one session without pausing between phases.
-4. After each phase: code review → `swift test` → `make build` → commit.
-5. For UI changes: `make dev-reload` → visual verification → report findings.
+### 1. Planning
 
-### Post-Plan
-6. Update plan document to reflect actual changes. Mark phases complete.
-7. Final cross-file code review. Commit updated plan.
+Write plans to `.claude/plans/` as markdown files with the following structure:
+
+```markdown
+# Plan: <short title>
+
+## Context
+Why this change is needed — the problem, motivation, or intended outcome.
+
+## Phase N: <phase title>
+**Files:** list specific files to create or modify
+**Goal:** verifiable outcome (what must be true when this phase is done)
+**Validation:** how to verify — test command, build check, or manual test
+
+## Phase N+1: ...
+```
+
+Rules:
+- Break work into phases where each phase produces a self-contained, testable increment
+- Every phase must list **concrete file paths** and a **validation method** (`make test`, `make build`, `make dev-reload`, or manual check)
+- Scope phases to minimize rollback cost — prefer small verified steps over large batch changes
+
+### 2. Execution
+
+For each phase:
+
+1. **Implement** the changes described in the phase
+2. **Verify** the phase goal is met:
+   - All changes: `make test` then `make build` — both must pass
+   - UI changes: additionally run `make dev-reload` and verify the UI renders correctly
+   - If tests or build fail, fix before proceeding to the next phase
+3. **Commit** with a message following the Commit Conventions format
+
+### 3. Post-Plan
+
+After all phases are complete:
+
+1. Run a final `make test && make build` to confirm everything works together
+2. Update the plan document to mark all phases as complete
+3. Commit the updated plan
