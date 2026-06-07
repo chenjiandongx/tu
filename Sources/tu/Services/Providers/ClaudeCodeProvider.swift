@@ -71,7 +71,7 @@ private enum FileParser {
                         let (messageId, msg, outputTokens, hasStopReason) = parsed
                         if let existing = dedup[messageId] {
                             if (hasStopReason && !existing.hasStopReason) ||
-                               (hasStopReason == existing.hasStopReason && outputTokens > existing.outputTokens) {
+                                (hasStopReason == existing.hasStopReason && outputTokens > existing.outputTokens) {
                                 dedup[messageId] = (msg, outputTokens, hasStopReason)
                             }
                         } else {
@@ -89,7 +89,7 @@ private enum FileParser {
                 let (messageId, msg, outputTokens, hasStopReason) = parsed
                 if let existing = dedup[messageId] {
                     if (hasStopReason && !existing.hasStopReason) ||
-                       (hasStopReason == existing.hasStopReason && outputTokens > existing.outputTokens) {
+                        (hasStopReason == existing.hasStopReason && outputTokens > existing.outputTokens) {
                         dedup[messageId] = (msg, outputTokens, hasStopReason)
                     }
                 } else {

@@ -6,7 +6,7 @@ import Testing
     cache.fullRebuild()
 
     let usage1: [String: DailyUsage] = [
-        "2026-06-05": DailyUsage(date: "2026-06-05", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, totalTokens: 110, sessionCount: 2, sessions: ["s1", "s2"], models: ["m1"], projects: ["/a"], perAgentBreakdown: [:]),
+        "2026-06-05": DailyUsage(date: "2026-06-05", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, totalTokens: 110, sessionCount: 2, sessions: ["s1", "s2"], models: ["m1"], projects: ["/a"], perAgentBreakdown: [:])
     ]
     cache.mergeDailyUsage(usage1)
 
@@ -16,7 +16,7 @@ import Testing
 
     // Merge additional data for same date
     let usage2: [String: DailyUsage] = [
-        "2026-06-05": DailyUsage(date: "2026-06-05", inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0, totalTokens: 55, sessionCount: 1, sessions: ["s3"], models: ["m2"], projects: ["/b"], perAgentBreakdown: [:]),
+        "2026-06-05": DailyUsage(date: "2026-06-05", inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0, totalTokens: 55, sessionCount: 1, sessions: ["s3"], models: ["m2"], projects: ["/b"], perAgentBreakdown: [:])
     ]
     cache.mergeDailyUsage(usage2)
 
@@ -33,7 +33,7 @@ import Testing
 
     let files = [
         (path: "/tmp/test1.jsonl", mtime: 1000),
-        (path: "/tmp/test2.jsonl", mtime: 2000),
+        (path: "/tmp/test2.jsonl", mtime: 2000)
     ]
 
     // First time: all files need scanning
@@ -50,7 +50,7 @@ import Testing
     // Modified file: triggers full rescan (returns all files)
     let modifiedFiles = [
         (path: "/tmp/test1.jsonl", mtime: 1000),
-        (path: "/tmp/test2.jsonl", mtime: 2001), // changed
+        (path: "/tmp/test2.jsonl", mtime: 2001) // changed
     ]
     let toScan3 = cache.getFilesToScan(allFiles: modifiedFiles)
     #expect(toScan3.count == 2)

@@ -24,7 +24,7 @@ final class WallViewModel {
         self.providers = [
             ClaudeCodeProvider(),
             CodexProvider(),
-            OpenCodeProvider(),
+            OpenCodeProvider()
         ]
     }
 
