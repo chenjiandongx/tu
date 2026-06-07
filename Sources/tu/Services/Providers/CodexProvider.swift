@@ -41,7 +41,11 @@ struct CodexProvider: AgentProvider {
         var seen = Set<String>()
         var deduped: [AssistantMessage] = []
         for event in allEvents {
-            let key = "\(event.sessionId)|\(event.rawTimestamp)|\(event.msg.model)|\(event.msg.inputTokens)|\(event.msg.outputTokens)|\(event.msg.cacheReadTokens)"
+            let key = [
+                event.sessionId, event.rawTimestamp, event.msg.model,
+                String(event.msg.inputTokens), String(event.msg.outputTokens),
+                String(event.msg.cacheReadTokens)
+            ].joined(separator: "|")
             if seen.insert(key).inserted {
                 deduped.append(event.msg)
             }
@@ -149,7 +153,11 @@ private enum CodexFileParser {
                 let deltaOutput = max(0, current.output - prev.output) + max(0, current.reasoningOutput - prev.reasoningOutput)
 
                 if deltaInput > 0 || deltaOutput > 0 {
-                    if let msg = makeMessage(date: rawTimestamp, sessionId: sessionId, projectPath: projectPath, model: model, inputTokens: max(0, deltaInput - deltaCached), outputTokens: deltaOutput, cacheCreation: 0, cacheRead: deltaCached) {
+                    if let msg = makeMessage(
+                        date: rawTimestamp, sessionId: sessionId, projectPath: projectPath,
+                        model: model, inputTokens: max(0, deltaInput - deltaCached),
+                        outputTokens: deltaOutput, cacheCreation: 0, cacheRead: deltaCached
+                    ) {
                         events.append(ParsedEvent(rawTimestamp: rawTimestamp, sessionId: sessionId, msg: msg))
                     }
                 }
@@ -157,7 +165,12 @@ private enum CodexFileParser {
                 // First event: emit tokens as-is
                 if current.input > 0 || current.output > 0 {
                     let fresh = max(0, current.input - current.cachedInput)
-                    if let msg = makeMessage(date: rawTimestamp, sessionId: sessionId, projectPath: projectPath, model: model, inputTokens: fresh, outputTokens: current.output + current.reasoningOutput, cacheCreation: 0, cacheRead: current.cachedInput) {
+                    if let msg = makeMessage(
+                        date: rawTimestamp, sessionId: sessionId, projectPath: projectPath,
+                        model: model, inputTokens: fresh,
+                        outputTokens: current.output + current.reasoningOutput,
+                        cacheCreation: 0, cacheRead: current.cachedInput
+                    ) {
                         events.append(ParsedEvent(rawTimestamp: rawTimestamp, sessionId: sessionId, msg: msg))
                     }
                 }
@@ -170,7 +183,11 @@ private enum CodexFileParser {
             let cachedRead = lastUsage["cached_input_tokens"] as? Int ?? lastUsage["cache_read_input_tokens"] as? Int ?? 0
 
             if rawInput > 0 || output > 0 {
-                if let msg = makeMessage(date: rawTimestamp, sessionId: sessionId, projectPath: projectPath, model: model, inputTokens: max(0, rawInput - cachedRead), outputTokens: output, cacheCreation: 0, cacheRead: cachedRead) {
+                if let msg = makeMessage(
+                    date: rawTimestamp, sessionId: sessionId, projectPath: projectPath,
+                    model: model, inputTokens: max(0, rawInput - cachedRead),
+                    outputTokens: output, cacheCreation: 0, cacheRead: cachedRead
+                ) {
                     events.append(ParsedEvent(rawTimestamp: rawTimestamp, sessionId: sessionId, msg: msg))
                 }
             }
@@ -186,7 +203,10 @@ private enum CodexFileParser {
         return "unknown"
     }
 
-    private static func makeMessage(date: String, sessionId: String, projectPath: String, model: String, inputTokens: Int, outputTokens: Int, cacheCreation: Int, cacheRead: Int) -> AssistantMessage? {
+    private static func makeMessage(
+        date: String, sessionId: String, projectPath: String, model: String,
+        inputTokens: Int, outputTokens: Int, cacheCreation: Int, cacheRead: Int
+    ) -> AssistantMessage? {
         let dateStr: String
         let fmt = ISO8601DateFormatter()
         fmt.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
