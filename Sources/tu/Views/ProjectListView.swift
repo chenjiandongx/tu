@@ -29,7 +29,7 @@ struct ProjectListView: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 14)
 
-            Text(project.displayName)
+            Text(project.disambiguatedName)
                 .font(.system(size: 12, weight: .medium))
                 .lineLimit(1)
                 .truncationMode(.middle)
