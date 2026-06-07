@@ -35,7 +35,7 @@ struct MenuBarView: View {
                 Spacer()
 
                 if vm.selectedTab == .token {
-                    Text("Metric:")
+                    Text("View:")
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                     MetricPicker(
