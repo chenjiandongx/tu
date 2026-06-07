@@ -19,12 +19,16 @@ make test           # Run tests
 make clean          # Clean build artifacts
 ```
 
-## Code Style
+## Project Constraints
 
 - **English only** — all code, comments, commit messages, variable names, and UI strings
-- No external dependencies — prefer system frameworks
-- No comments unless the *why* is non-obvious
-- File organization: one primary type per file, name matches type name
+- Minimize external dependencies — only add one when the benefit clearly outweighs the maintenance cost
+
+## Code Style
+
+- No comments unless the *why* is non-obvious (hidden constraint, subtle invariant, workaround)
+- One primary type per file, filename matches type name
+- Default to `internal` access; use `private` for implementation details, `public` only when needed for tests
 
 ## Commit Conventions
 
