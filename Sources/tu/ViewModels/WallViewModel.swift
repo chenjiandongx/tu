@@ -51,6 +51,9 @@ final class WallViewModel {
             }
 
             rebuildWallData()
+            if selectedTab == .project {
+                rebuildProjectData()
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
