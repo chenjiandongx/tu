@@ -17,7 +17,6 @@ make dev            # Debug build + run
 make reload         # Kill → rebuild → install → relaunch
 make test           # Run tests
 make check          # Test + build (pre-push validation)
-make lint           # Check code style and violations
 make format         # Auto-fix style violations
 make clean          # Remove build artifacts
 make screenshot     # Open popover + capture screenshot to /tmp
