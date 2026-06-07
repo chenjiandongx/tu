@@ -1,12 +1,25 @@
-APP_NAME = tu
-BUNDLE_ID = com.tu.app
-BUNDLE = $(APP_NAME).app
-BUILD_DIR = .build/release
-INSTALL_DIR = /Applications
-RESOURCES = Resources
+APP_NAME    := tu
+BUNDLE_ID   := com.tu.app
+BUNDLE      := $(APP_NAME).app
+BUILD_DIR   := .build/release
+INSTALL_DIR := /Applications
+RESOURCES   := Resources
+SCREENSHOT  := /tmp/$(APP_NAME)-screenshot.png
 
-.PHONY: build install dev dev-reload test clean bundle
+.PHONY: help build install dev dev-reload test check clean \
+        kill restart status screenshot
 
+help: ## Show available targets
+	@echo ""
+	@echo "  $(APP_NAME) — available targets:"
+	@echo ""
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | \
+		awk 'BEGIN {FS = ":.*?## "}; {printf "    %-14s %s\n", $$1, $$2}'
+	@echo ""
+
+# ── Build ──
+
+build: ## Release build → .app bundle
 build: bundle
 
 bundle:
@@ -17,23 +30,55 @@ bundle:
 	cp $(RESOURCES)/Info.plist $(BUILD_DIR)/$(BUNDLE)/Contents/Info.plist
 	@printf 'APPL????' > $(BUILD_DIR)/$(BUNDLE)/Contents/PkgInfo
 	cp Sources/tu/Resources/Icons/*.svg $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/Icons/
-	@echo "Built: $(BUILD_DIR)/$(BUNDLE)"
 
+install: ## Build and copy to /Applications
 install: build
 	cp -R $(BUILD_DIR)/$(BUNDLE) $(INSTALL_DIR)/
-	@echo "Installed to $(INSTALL_DIR)/$(BUNDLE)"
 
-dev:
+dev: ## Debug build and run
 	swift build && ./.build/debug/$(APP_NAME)
 
-test:
-	swift test
-
+dev-reload: ## Kill → rebuild → install → relaunch
 dev-reload: install
-	-killall "$(APP_NAME)" 2>/dev/null
-	sleep 1
-	open -a $(APP_NAME)
+	-killall "$(APP_NAME)" 2>/dev/null || true
+	@sleep 1
+	@open -a $(APP_NAME)
 
-clean:
+clean: ## Remove build artifacts
 	swift package clean
 	rm -rf .build
+
+# ── Test ──
+
+test: ## Run tests
+	swift test
+
+check: ## Run tests + build (pre-push validation)
+check: test build
+
+# ── Operations ──
+
+kill: ## Kill the running app
+	@killall "$(APP_NAME)" 2>/dev/null && echo "Killed $(APP_NAME)" || echo "$(APP_NAME) not running"
+
+restart: ## Restart the app
+	@killall "$(APP_NAME)" 2>/dev/null || true
+	@sleep 1
+	@open -a $(APP_NAME)
+
+status: ## Check if the app is running
+	@pgrep -x "$(APP_NAME)" > /dev/null 2>&1 \
+		&& echo "● $(APP_NAME) running (PID $$(pgrep -x "$(APP_NAME)"))" \
+		|| echo "○ $(APP_NAME) not running"
+
+# ── UI Testing ──
+
+screenshot: ## Open popover and capture screenshot
+	@pgrep -x "$(APP_NAME)" > /dev/null 2>&1 || { open -a $(APP_NAME); sleep 3; }
+	@BOUNDS=$$(osascript -e 'tell application "System Events" to tell process "$(APP_NAME)"' \
+		-e 'click menu bar item 1 of menu bar 2' \
+		-e 'delay 0.5' \
+		-e 'set p to position of window 1' \
+		-e 'set s to size of window 1' \
+		-e 'return (item 1 of p as text) & "," & (item 2 of p as text) & "," & (item 1 of s as text) & "," & (item 2 of s as text)' \
+		-e 'end tell') && screencapture -R "$$BOUNDS" -x $(SCREENSHOT) && echo "Screenshot: $(SCREENSHOT)"
