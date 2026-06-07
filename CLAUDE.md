@@ -14,9 +14,14 @@ tu is a macOS menu bar app that renders a GitHub-style contribution heatmap of t
 make build          # Release build → .build/release/tu.app
 make install        # Build + copy to /Applications
 make dev            # Debug build + run
-make dev-reload     # Kill → install → open (rapid iteration)
+make dev-reload     # Kill → rebuild → install → relaunch
 make test           # Run tests
-make clean          # Clean build artifacts
+make check          # Test + build (pre-push validation)
+make clean          # Remove build artifacts
+make screenshot     # Open popover + capture screenshot to /tmp
+make status         # Check if app is running
+make kill           # Kill running app
+make restart        # Restart the app
 ```
 
 ## Project Constraints
@@ -99,7 +104,7 @@ For each phase, execute all four steps **before moving to the next phase**:
 1. **Implement** the changes described in the phase
 2. **Verify** the phase goal is met:
    - All changes: `make test` then `make build` — both must pass
-   - UI changes: additionally run `make dev-reload`, wait for data to load with `sleep 5`, open the popover with `osascript -e 'tell application "System Events" to tell process "tu" to click menu bar item 1 of menu bar 2'`, then `screencapture -x /tmp/tu-ui.png` and inspect via the Read tool
+   - UI changes: additionally run `make dev-reload`, wait 5s for data to load, then `make screenshot` and inspect `/tmp/tu-screenshot.png` via the Read tool
    - If tests or build fail, fix before proceeding to the next phase
 3. **Review** the changes — check for bugs, logic errors, and adherence to project conventions
 4. **Commit** with a message following the Commit Conventions format — do not batch multiple phases into one commit
