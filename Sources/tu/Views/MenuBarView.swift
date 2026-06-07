@@ -117,10 +117,14 @@ struct MenuBarView: View {
     // MARK: - Summary
 
     private func summaryText(_ summary: UsageSummary) -> String {
+        let base: String
         if vm.selectedMetric == .sessionCount {
-            return "\(summary.totalSessions) sessions in \(summary.activeDays) active days"
+            base = "\(summary.totalSessions) sessions in \(summary.activeDays) active days"
+        } else {
+            base = "\(WallColors.formatCount(summary.totalTokens)) tokens in \(summary.activeDays) active days"
         }
-        return "\(WallColors.formatCount(summary.totalTokens)) tokens in \(summary.activeDays) active days"
+        guard summary.currentStreak > 0 else { return base }
+        return base + "  ·  Streak \(summary.currentStreak)d (best \(summary.longestStreak)d)"
     }
 
     // MARK: - Month Labels
