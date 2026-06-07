@@ -93,4 +93,4 @@ After all phases are complete:
 
 1. Run a final `make test && make build` to confirm everything works together
 2. Update the plan document to mark all phases as complete
-3. Commit the updated plan
+3. Review all changes end-to-end and output a summary: what was built, key decisions, files modified, suggested next steps
