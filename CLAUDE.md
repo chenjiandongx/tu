@@ -15,8 +15,8 @@ make build          # Release build → .build/release/tu.app
 make install        # Build + copy to /Applications
 make dev            # Debug build + run
 make dev-reload     # Kill → install → open (rapid iteration)
-swift test          # Run tests
-swift build         # Debug build only
+make test           # Run tests
+make clean          # Clean build artifacts
 ```
 
 For programmatic access: `osascript -e 'tell application "System Events" to tell process "tu" to perform action "AXPress" of menu bar item 1 of menu bar 2'`.

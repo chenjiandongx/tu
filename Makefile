@@ -5,7 +5,7 @@ BUILD_DIR = .build/release
 INSTALL_DIR = /Applications
 RESOURCES = Resources
 
-.PHONY: build install dev dev-reload clean bundle
+.PHONY: build install dev dev-reload test clean bundle
 
 build: bundle
 
@@ -24,6 +24,9 @@ install: build
 
 dev:
 	swift build && ./.build/debug/$(APP_NAME)
+
+test:
+	swift test
 
 dev-reload: install
 	-pkill -f "$(APP_NAME).app" 2>/dev/null
