@@ -24,13 +24,18 @@ struct MenuBarView: View {
                         get: { vm.selectedAgent },
                         set: { vm.changeAgent($0) }
                     )) {
-                        Text("All").tag(AgentFilter.all)
+                        Label("All", systemImage: "square.grid.2x2").tag(AgentFilter.all)
                         ForEach(vm.availableAgents) { agent in
-                            Text(agent.displayName).tag(AgentFilter.agent(agent))
+                            Label {
+                                Text(agent.displayName)
+                            } icon: {
+                                AgentIconView(agent: agent, size: 14)
+                            }
+                            .tag(AgentFilter.agent(agent))
                         }
                     }
                     .labelsHidden()
-                    .pickerStyle(.segmented)
+                    .pickerStyle(.menu)
                 }
 
                 Spacer()
