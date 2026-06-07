@@ -6,7 +6,7 @@ INSTALL_DIR := /Applications
 RESOURCES   := Resources
 SCREENSHOT  := /tmp/$(APP_NAME)-screenshot.png
 
-.PHONY: help build install dev dev-reload test check clean \
+.PHONY: help build install dev reload test check clean \
         kill restart status screenshot
 
 help: ## Show available targets
@@ -38,8 +38,8 @@ install: build
 dev: ## Debug build and run
 	swift build && ./.build/debug/$(APP_NAME)
 
-dev-reload: ## Kill → rebuild → install → relaunch
-dev-reload: install
+reload: ## Kill → rebuild → install → relaunch
+reload: install
 	-killall "$(APP_NAME)" 2>/dev/null || true
 	@sleep 1
 	@open -a $(APP_NAME)
