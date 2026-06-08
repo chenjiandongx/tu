@@ -10,4 +10,6 @@ struct AssistantMessage {
     let outputTokens: Int
     let cacheCreationTokens: Int
     let cacheReadTokens: Int
+    let dedupKey: String
+    let filePath: String
 }

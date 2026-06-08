@@ -118,7 +118,9 @@ struct OpenCodeProvider: AgentProvider {
                     inputTokens: inputTokens,
                     outputTokens: outputTokens,
                     cacheCreationTokens: cacheCreation,
-                    cacheReadTokens: cacheRead
+                    cacheReadTokens: cacheRead,
+                    dedupKey: messageId,
+                    filePath: dbURL.path
                 )
             ))
         }

@@ -50,8 +50,8 @@ private enum FileParser {
     static func parseFile(_ fileURL: URL) throws -> [AssistantMessage] {
         let handle = try FileHandle(forReadingFrom: fileURL)
         defer { try? handle.close() }
+        let filePath = fileURL.path
 
-        // Dedup by message.id: prefer entries with stop_reason and higher output_tokens
         var dedup: [String: (msg: AssistantMessage, outputTokens: Int, hasStopReason: Bool)] = [:]
         var buffer = Data()
         let newline = UInt8(ascii: "\n")
@@ -65,7 +65,7 @@ private enum FileParser {
                 let lineData = buffer[..<newlineIndex]
                 buffer = buffer[(newlineIndex + 1)...]
                 if !lineData.isEmpty {
-                    if let parsed = parseLineWithMeta(lineData) {
+                    if let parsed = parseLineWithMeta(lineData, filePath: filePath) {
                         let (messageId, msg, outputTokens, hasStopReason) = parsed
                         if let existing = dedup[messageId] {
                             if (hasStopReason && !existing.hasStopReason) ||
@@ -83,7 +83,7 @@ private enum FileParser {
         }
 
         if !buffer.isEmpty {
-            if let parsed = parseLineWithMeta(buffer) {
+            if let parsed = parseLineWithMeta(buffer, filePath: filePath) {
                 let (messageId, msg, outputTokens, hasStopReason) = parsed
                 if let existing = dedup[messageId] {
                     if (hasStopReason && !existing.hasStopReason) ||
@@ -99,7 +99,7 @@ private enum FileParser {
         return dedup.values.filter(\.hasStopReason).map(\.msg)
     }
 
-    private static func parseLineWithMeta(_ lineData: Data) -> (messageId: String, msg: AssistantMessage, outputTokens: Int, hasStopReason: Bool)? {
+    private static func parseLineWithMeta(_ lineData: Data, filePath: String) -> (messageId: String, msg: AssistantMessage, outputTokens: Int, hasStopReason: Bool)? {
         guard lineData.count > 30 else { return nil }
 
         guard let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
@@ -159,7 +159,9 @@ private enum FileParser {
             inputTokens: inputTokens,
             outputTokens: outputTokens,
             cacheCreationTokens: cacheCreation,
-            cacheReadTokens: cacheRead
+            cacheReadTokens: cacheRead,
+            dedupKey: messageId,
+            filePath: filePath
         )
         return (messageId, msg, outputTokens, hasStopReason)
     }

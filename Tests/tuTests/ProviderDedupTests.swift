@@ -99,15 +99,14 @@ private func writeFile(_ dir: URL, name: String, content: String) throws -> URL 
     let allFiles = provider.enumerateFiles()
     let messages = try await provider.parseFiles(allFiles)
 
-    // Parent produces 2 events, branch produces 3 but first 2 are duplicates
-    // Expected: 3 unique events (same session, same timestamps)
-    #expect(messages.count == 3)
+    // Parent produces 2 events, branch produces 3 (including 2 overlapping with parent)
+    // Dedup now happens at the parsed_messages table level, not in the provider
+    #expect(messages.count == 5)
 
     let totalInput = messages.reduce(0) { $0 + $1.inputTokens }
-    // Event 1: 1000 - 0 = 1000
-    // Event 2: (2000-1000) - (500-0) = 500
-    // Event 3: (3000-2000) - (500-500) = 1000
-    #expect(totalInput == 2500)
+    // Parent: event1=1000, event2=500
+    // Branch: event1=1000, event2=500, event3=1000
+    #expect(totalInput == 4000)
 }
 
 @Test func testCodexNoFalseDedupForDifferentSessions() async throws {

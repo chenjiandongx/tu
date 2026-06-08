@@ -68,6 +68,24 @@ final class CacheStore: @unchecked Sendable {
         )
         """)
         exec("""
+        CREATE TABLE IF NOT EXISTS parsed_messages (
+            dedup_key TEXT NOT NULL,
+            agent TEXT NOT NULL,
+            file_path TEXT NOT NULL,
+            date TEXT NOT NULL,
+            session_id TEXT NOT NULL DEFAULT '',
+            project_path TEXT NOT NULL DEFAULT '',
+            model TEXT NOT NULL DEFAULT '',
+            input_tokens INTEGER NOT NULL DEFAULT 0,
+            output_tokens INTEGER NOT NULL DEFAULT 0,
+            cache_creation_tokens INTEGER NOT NULL DEFAULT 0,
+            cache_read_tokens INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (dedup_key, agent)
+        )
+        """)
+        exec("CREATE INDEX IF NOT EXISTS idx_parsed_messages_file ON parsed_messages (file_path, agent)")
+        exec("CREATE INDEX IF NOT EXISTS idx_parsed_messages_date ON parsed_messages (date, agent)")
+        exec("""
         CREATE TABLE IF NOT EXISTS meta (
             key TEXT PRIMARY KEY,
             value TEXT NOT NULL
@@ -93,12 +111,15 @@ final class CacheStore: @unchecked Sendable {
                 )
                 """)
             }
-            setMeta("schema_version", "4")
-        } else if version != "4" {
+            setMeta("schema_version", "5")
+        } else if version == "4" {
+            migrateV4ToV5()
+        } else if version != "5" {
             exec("DELETE FROM daily_usage")
             exec("DELETE FROM project_usage")
             exec("DELETE FROM file_scan_log")
-            setMeta("schema_version", "4")
+            exec("DELETE FROM parsed_messages")
+            setMeta("schema_version", "5")
         }
     }
 
@@ -121,6 +142,29 @@ final class CacheStore: @unchecked Sendable {
         FROM daily_usage_v1_backup
         """)
         exec("DROP TABLE daily_usage_v1_backup")
+    }
+
+    private func migrateV4ToV5() {
+        exec("""
+        CREATE TABLE IF NOT EXISTS parsed_messages (
+            dedup_key TEXT NOT NULL,
+            agent TEXT NOT NULL,
+            file_path TEXT NOT NULL,
+            date TEXT NOT NULL,
+            session_id TEXT NOT NULL DEFAULT '',
+            project_path TEXT NOT NULL DEFAULT '',
+            model TEXT NOT NULL DEFAULT '',
+            input_tokens INTEGER NOT NULL DEFAULT 0,
+            output_tokens INTEGER NOT NULL DEFAULT 0,
+            cache_creation_tokens INTEGER NOT NULL DEFAULT 0,
+            cache_read_tokens INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (dedup_key, agent)
+        )
+        """)
+        exec("CREATE INDEX IF NOT EXISTS idx_parsed_messages_file ON parsed_messages (file_path, agent)")
+        exec("CREATE INDEX IF NOT EXISTS idx_parsed_messages_date ON parsed_messages (date, agent)")
+        exec("DELETE FROM file_scan_log")
+        setMeta("schema_version", "5")
     }
 
     private func hasTable(_ name: String) -> Bool {
@@ -489,6 +533,7 @@ final class CacheStore: @unchecked Sendable {
             exec("DELETE FROM daily_usage")
             exec("DELETE FROM project_usage")
             exec("DELETE FROM file_scan_log")
+            exec("DELETE FROM parsed_messages")
         }
     }
 
