@@ -340,16 +340,27 @@ final class CacheStore: @unchecked Sendable {
 
     func rebuildAggregates(agent: Agent) {
         guard let db else { return }
-        exec("DELETE FROM daily_usage WHERE agent = '\(agent.rawValue)'")
-        exec("DELETE FROM project_usage WHERE agent = '\(agent.rawValue)'")
+        var delStmt: OpaquePointer?
+        let delSQL = "DELETE FROM daily_usage WHERE agent = ?"
+        if sqlite3_prepare_v2(db, delSQL, -1, &delStmt, nil) == SQLITE_OK {
+            defer { sqlite3_finalize(delStmt) }
+            sqlite3_bind_text(delStmt, 1, agent.rawValue, -1, transient)
+            sqlite3_step(delStmt)
+        }
+        var delStmt2: OpaquePointer?
+        let delSQL2 = "DELETE FROM project_usage WHERE agent = ?"
+        if sqlite3_prepare_v2(db, delSQL2, -1, &delStmt2, nil) == SQLITE_OK {
+            defer { sqlite3_finalize(delStmt2) }
+            sqlite3_bind_text(delStmt2, 1, agent.rawValue, -1, transient)
+            sqlite3_step(delStmt2)
+        }
 
         // Daily usage
         var dailyStmt: OpaquePointer?
         let dailySQL = """
             SELECT date,
                    SUM(input_tokens), SUM(output_tokens),
-                   SUM(cache_creation_tokens), SUM(cache_read_tokens),
-                   COUNT(DISTINCT session_id)
+                   SUM(cache_creation_tokens), SUM(cache_read_tokens)
             FROM parsed_messages WHERE agent = ? GROUP BY date
             """
         guard sqlite3_prepare_v2(db, dailySQL, -1, &dailyStmt, nil) == SQLITE_OK else { return }
@@ -372,7 +383,6 @@ final class CacheStore: @unchecked Sendable {
             let outputTokens = Int(sqlite3_column_int64(dailyStmt, 2))
             let cacheCreation = Int(sqlite3_column_int64(dailyStmt, 3))
             let cacheRead = Int(sqlite3_column_int64(dailyStmt, 4))
-            let sessionCount = Int(sqlite3_column_int64(dailyStmt, 5))
 
             let sessions = collectDistinct("SELECT DISTINCT session_id FROM parsed_messages WHERE date = ? AND agent = ? AND session_id != ''", date: date, agent: agent)
             let models = collectDistinct("SELECT DISTINCT model FROM parsed_messages WHERE date = ? AND agent = ?", date: date, agent: agent)
@@ -384,7 +394,7 @@ final class CacheStore: @unchecked Sendable {
             sqlite3_bind_int64(upsertStmt, 4, Int64(outputTokens))
             sqlite3_bind_int64(upsertStmt, 5, Int64(cacheCreation))
             sqlite3_bind_int64(upsertStmt, 6, Int64(cacheRead))
-            sqlite3_bind_int64(upsertStmt, 7, Int64(sessionCount))
+            sqlite3_bind_int64(upsertStmt, 7, Int64(sessions.count))
             bindJSONSet(upsertStmt, index: 8, set: sessions)
             bindJSONSet(upsertStmt, index: 9, set: models)
             bindJSONSet(upsertStmt, index: 10, set: projects)
@@ -397,8 +407,7 @@ final class CacheStore: @unchecked Sendable {
         let projSQL = """
             SELECT project_path,
                    SUM(input_tokens), SUM(output_tokens),
-                   SUM(cache_creation_tokens), SUM(cache_read_tokens),
-                   COUNT(DISTINCT session_id)
+                   SUM(cache_creation_tokens), SUM(cache_read_tokens)
             FROM parsed_messages WHERE agent = ? AND project_path != '' GROUP BY project_path
             """
         guard sqlite3_prepare_v2(db, projSQL, -1, &projStmt, nil) == SQLITE_OK else { return }
@@ -421,7 +430,6 @@ final class CacheStore: @unchecked Sendable {
             let outputTokens = Int(sqlite3_column_int64(projStmt, 2))
             let cacheCreation = Int(sqlite3_column_int64(projStmt, 3))
             let cacheRead = Int(sqlite3_column_int64(projStmt, 4))
-            let sessionCount = Int(sqlite3_column_int64(projStmt, 5))
 
             let sessions = collectDistinct("SELECT DISTINCT session_id FROM parsed_messages WHERE project_path = ? AND agent = ? AND session_id != ''", path: projectPath, agent: agent)
 
@@ -431,7 +439,7 @@ final class CacheStore: @unchecked Sendable {
             sqlite3_bind_int64(projUpsertStmt, 4, Int64(outputTokens))
             sqlite3_bind_int64(projUpsertStmt, 5, Int64(cacheCreation))
             sqlite3_bind_int64(projUpsertStmt, 6, Int64(cacheRead))
-            sqlite3_bind_int64(projUpsertStmt, 7, Int64(sessionCount))
+            sqlite3_bind_int64(projUpsertStmt, 7, Int64(sessions.count))
             bindJSONSet(projUpsertStmt, index: 8, set: sessions)
             sqlite3_step(projUpsertStmt)
             sqlite3_reset(projUpsertStmt)
@@ -463,6 +471,19 @@ final class CacheStore: @unchecked Sendable {
             defer { exec("COMMIT") }
 
             deleteMessages(files: deletedFiles, agent: agent)
+            if !deletedFiles.isEmpty {
+                let delPlaceholders = deletedFiles.map { _ in "?" }.joined(separator: ",")
+                var delStmt: OpaquePointer?
+                let delSQL = "DELETE FROM file_scan_log WHERE path IN (\(delPlaceholders)) AND agent = ?"
+                if sqlite3_prepare_v2(db, delSQL, -1, &delStmt, nil) == SQLITE_OK {
+                    defer { sqlite3_finalize(delStmt) }
+                    for (i, path) in deletedFiles.enumerated() {
+                        sqlite3_bind_text(delStmt, Int32(i + 1), path, -1, transient)
+                    }
+                    sqlite3_bind_text(delStmt, Int32(deletedFiles.count + 1), agent.rawValue, -1, transient)
+                    sqlite3_step(delStmt)
+                }
+            }
 
             if fullReplace {
                 let changedPaths = changedFiles.map(\.path)

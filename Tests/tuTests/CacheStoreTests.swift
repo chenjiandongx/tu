@@ -66,4 +66,11 @@ import Testing
     ]
     let deleted = cache.getDeletedFiles(allFiles: remainingFiles, agent: .claudeCode)
     #expect(deleted == ["/tmp/test2.jsonl"])
+
+    // Process deletion — scan log entry should be cleaned up
+    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: deleted, newMessages: [], agent: .claudeCode, fullReplace: true)
+
+    // After cleanup, deleted files should not be reported again
+    let deletedAgain = cache.getDeletedFiles(allFiles: remainingFiles, agent: .claudeCode)
+    #expect(deletedAgain.isEmpty)
 }
