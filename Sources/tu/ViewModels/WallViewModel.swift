@@ -42,13 +42,24 @@ final class WallViewModel {
 
                 if changedFiles.isEmpty && deletedFiles.isEmpty { continue }
 
-                let messages = try await provider.parseFiles(changedFiles)
+                let messages: [AssistantMessage]
+                let fullReplace: Bool
+
+                if let openCodeProvider = provider as? OpenCodeProvider,
+                   let lastTime = cache.getLastScanTime(agent: .openCode) {
+                    messages = try openCodeProvider.parseIncremental(since: lastTime)
+                    fullReplace = false
+                } else {
+                    messages = try await provider.parseFiles(changedFiles)
+                    fullReplace = true
+                }
+
                 cache.applyIncrementalUpdate(
                     changedFiles: changedFiles,
                     deletedFiles: deletedFiles,
                     newMessages: messages,
                     agent: provider.agent,
-                    fullReplace: true
+                    fullReplace: fullReplace
                 )
             }
 

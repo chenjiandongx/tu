@@ -35,20 +35,22 @@ struct OpenCodeProvider: AgentProvider {
 
     func parseFiles(_ files: [(path: String, mtime: Int)]) async throws -> [AssistantMessage] {
         var results: [AssistantMessage] = []
-        var seenIds = Set<String>()
 
         for file in files {
             let url = URL(fileURLWithPath: file.path)
             if url.pathExtension == "db" {
                 for parsed in parseSQLite(url) {
-                    if !parsed.messageId.isEmpty, seenIds.insert(parsed.messageId).inserted {
-                        results.append(parsed.msg)
-                    }
+                    results.append(parsed.msg)
                 }
             }
         }
 
         return results
+    }
+
+    func parseIncremental(since: Int) throws -> [AssistantMessage] {
+        let dbURL = dataBaseURL.appendingPathComponent("opencode.db")
+        return parseSQLite(dbURL, since: since).map(\.msg)
     }
 
     // MARK: - SQLite Parsing
@@ -58,7 +60,7 @@ struct OpenCodeProvider: AgentProvider {
         let msg: AssistantMessage
     }
 
-    private func parseSQLite(_ dbURL: URL) -> [ParsedMessage] {
+    private func parseSQLite(_ dbURL: URL, since: Int? = nil) -> [ParsedMessage] {
         var db: OpaquePointer?
         let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX
         guard sqlite3_open_v2(dbURL.path, &db, flags, nil) == SQLITE_OK, let db else { return [] }
@@ -78,7 +80,12 @@ struct OpenCodeProvider: AgentProvider {
 
         var messages: [ParsedMessage] = []
         var stmt: OpaquePointer?
-        let sql = "SELECT id, session_id, data FROM message"
+        let sql: String
+        if let since {
+            sql = "SELECT id, session_id, data FROM message WHERE updated_at > \(since)"
+        } else {
+            sql = "SELECT id, session_id, data FROM message"
+        }
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return messages }
         defer { sqlite3_finalize(stmt) }
 
