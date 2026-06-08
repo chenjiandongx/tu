@@ -24,15 +24,19 @@ import Testing
     #expect(result[8] == 4) // 80 > q3
 }
 
-@Test func testAggregateBasic() {
-    let aggregator = UsageAggregator()
+@Test func testAggregateViaCacheStore() {
+    let cache = CacheStore()
+    cache.fullRebuild()
+
     let messages = [
         AssistantMessage(agent: .claudeCode, date: "2026-06-05", sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "d1", filePath: "/f1"),
         AssistantMessage(agent: .claudeCode, date: "2026-06-05", sessionId: "s2", projectPath: "/b", model: "m2", inputTokens: 200, outputTokens: 20, cacheCreationTokens: 5, cacheReadTokens: 0, dedupKey: "d2", filePath: "/f1"),
         AssistantMessage(agent: .claudeCode, date: "2026-06-06", sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 10, dedupKey: "d3", filePath: "/f1")
     ]
-    let result = aggregator.aggregate(messages: messages)
+    cache.insertMessages(messages)
+    cache.rebuildAggregates(agent: .claudeCode)
 
+    let result = cache.getDailyUsage(agent: .claudeCode)
     #expect(result["2026-06-05"]?.inputTokens == 300)
     #expect(result["2026-06-05"]?.outputTokens == 30)
     #expect(result["2026-06-05"]?.cacheCreationTokens == 5)
