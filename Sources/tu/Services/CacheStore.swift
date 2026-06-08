@@ -216,95 +216,283 @@ final class CacheStore: @unchecked Sendable {
 
     // MARK: - Incremental scan support
 
-    func getFilesToScan(allFiles: [(path: String, mtime: Int)], agent: Agent) -> [(path: String, mtime: Int)] {
+    func getChangedFiles(allFiles: [(path: String, mtime: Int)], agent: Agent) -> [(path: String, mtime: Int)] {
         queue.sync {
             guard let db else { return allFiles }
-            var hasChanges = false
+            var changed: [(path: String, mtime: Int)] = []
+
+            var stmt: OpaquePointer?
+            let sql = "SELECT mtime FROM file_scan_log WHERE path = ? AND agent = ?"
+            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return allFiles }
+            defer { sqlite3_finalize(stmt) }
 
             for file in allFiles {
-                var stmt: OpaquePointer?
-                let sql = "SELECT mtime FROM file_scan_log WHERE path = ? AND agent = ?"
-                guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { continue }
-                defer { sqlite3_finalize(stmt) }
                 sqlite3_bind_text(stmt, 1, file.path, -1, transient)
                 sqlite3_bind_text(stmt, 2, agent.rawValue, -1, transient)
-
                 if sqlite3_step(stmt) == SQLITE_ROW {
-                    let storedMtime = sqlite3_column_int64(stmt, 0)
-                    if Int(storedMtime) == file.mtime {
+                    let storedMtime = Int(sqlite3_column_int64(stmt, 0))
+                    if storedMtime == file.mtime {
+                        sqlite3_reset(stmt)
                         continue
                     }
                 }
-                hasChanges = true
-                break
+                changed.append(file)
+                sqlite3_reset(stmt)
             }
 
-            if hasChanges {
-                // Clear stale data and rescan all files to avoid double counting
-                exec("DELETE FROM daily_usage WHERE agent = '\(agent.rawValue)'")
-                exec("DELETE FROM project_usage WHERE agent = '\(agent.rawValue)'")
-                exec("DELETE FROM file_scan_log WHERE agent = '\(agent.rawValue)'")
-                return allFiles
-            }
-
-            // Files unchanged, but check if agent has no data (previous scan may have failed silently)
-            if !allFiles.isEmpty && hasScanLogEntries(agent: agent) && !hasDailyUsageRows(agent: agent) {
-                exec("DELETE FROM file_scan_log WHERE agent = '\(agent.rawValue)'")
-                return allFiles
-            }
-
-            return []
+            return changed
         }
     }
 
-    private func hasScanLogEntries(agent: Agent) -> Bool {
-        guard let db else { return false }
-        var stmt: OpaquePointer?
-        let sql = "SELECT 1 FROM file_scan_log WHERE agent = ? LIMIT 1"
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return false }
-        defer { sqlite3_finalize(stmt) }
-        sqlite3_bind_text(stmt, 1, agent.rawValue, -1, transient)
-        return sqlite3_step(stmt) == SQLITE_ROW
+    func getDeletedFiles(allFiles: [(path: String, mtime: Int)], agent: Agent) -> [String] {
+        queue.sync {
+            guard let db else { return [] }
+            let currentPaths = Set(allFiles.map(\.path))
+
+            var stmt: OpaquePointer?
+            let sql = "SELECT path FROM file_scan_log WHERE agent = ?"
+            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
+            defer { sqlite3_finalize(stmt) }
+            sqlite3_bind_text(stmt, 1, agent.rawValue, -1, transient)
+
+            var deleted: [String] = []
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                let path = String(cString: sqlite3_column_text(stmt, 0))
+                if !currentPaths.contains(path) {
+                    deleted.append(path)
+                }
+            }
+            return deleted
+        }
     }
 
-    private func hasDailyUsageRows(agent: Agent) -> Bool {
-        guard let db else { return false }
+    func deleteMessages(files: [String], agent: Agent) {
+        guard let db, !files.isEmpty else { return }
+        let placeholders = files.map { _ in "?" }.joined(separator: ",")
         var stmt: OpaquePointer?
-        let sql = "SELECT 1 FROM daily_usage WHERE agent = ? LIMIT 1"
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return false }
+        let sql = "DELETE FROM parsed_messages WHERE file_path IN (\(placeholders)) AND agent = ?"
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return }
         defer { sqlite3_finalize(stmt) }
-        sqlite3_bind_text(stmt, 1, agent.rawValue, -1, transient)
-        return sqlite3_step(stmt) == SQLITE_ROW
+        for (i, path) in files.enumerated() {
+            sqlite3_bind_text(stmt, Int32(i + 1), path, -1, transient)
+        }
+        sqlite3_bind_text(stmt, Int32(files.count + 1), agent.rawValue, -1, transient)
+        sqlite3_step(stmt)
     }
 
-    // Backward-compatible overload (for tests)
-    func getFilesToScan(allFiles: [(path: String, mtime: Int)]) -> [(path: String, mtime: Int)] {
-        getFilesToScan(allFiles: allFiles, agent: .claudeCode)
+    func insertMessages(_ messages: [AssistantMessage]) {
+        guard let db, !messages.isEmpty else { return }
+        var stmt: OpaquePointer?
+        let sql = """
+            INSERT OR IGNORE INTO parsed_messages (
+                dedup_key, agent, file_path, date, session_id, project_path,
+                model, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return }
+        defer { sqlite3_finalize(stmt) }
+
+        for msg in messages {
+            sqlite3_bind_text(stmt, 1, msg.dedupKey, -1, transient)
+            sqlite3_bind_text(stmt, 2, msg.agent.rawValue, -1, transient)
+            sqlite3_bind_text(stmt, 3, msg.filePath, -1, transient)
+            sqlite3_bind_text(stmt, 4, msg.date, -1, transient)
+            sqlite3_bind_text(stmt, 5, msg.sessionId, -1, transient)
+            sqlite3_bind_text(stmt, 6, msg.projectPath, -1, transient)
+            sqlite3_bind_text(stmt, 7, msg.model, -1, transient)
+            sqlite3_bind_int64(stmt, 8, Int64(msg.inputTokens))
+            sqlite3_bind_int64(stmt, 9, Int64(msg.outputTokens))
+            sqlite3_bind_int64(stmt, 10, Int64(msg.cacheCreationTokens))
+            sqlite3_bind_int64(stmt, 11, Int64(msg.cacheReadTokens))
+            sqlite3_step(stmt)
+            sqlite3_reset(stmt)
+        }
+    }
+
+    func upsertMessages(_ messages: [AssistantMessage]) {
+        guard let db, !messages.isEmpty else { return }
+        var stmt: OpaquePointer?
+        let sql = """
+            INSERT OR REPLACE INTO parsed_messages (
+                dedup_key, agent, file_path, date, session_id, project_path,
+                model, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return }
+        defer { sqlite3_finalize(stmt) }
+
+        for msg in messages {
+            sqlite3_bind_text(stmt, 1, msg.dedupKey, -1, transient)
+            sqlite3_bind_text(stmt, 2, msg.agent.rawValue, -1, transient)
+            sqlite3_bind_text(stmt, 3, msg.filePath, -1, transient)
+            sqlite3_bind_text(stmt, 4, msg.date, -1, transient)
+            sqlite3_bind_text(stmt, 5, msg.sessionId, -1, transient)
+            sqlite3_bind_text(stmt, 6, msg.projectPath, -1, transient)
+            sqlite3_bind_text(stmt, 7, msg.model, -1, transient)
+            sqlite3_bind_int64(stmt, 8, Int64(msg.inputTokens))
+            sqlite3_bind_int64(stmt, 9, Int64(msg.outputTokens))
+            sqlite3_bind_int64(stmt, 10, Int64(msg.cacheCreationTokens))
+            sqlite3_bind_int64(stmt, 11, Int64(msg.cacheReadTokens))
+            sqlite3_step(stmt)
+            sqlite3_reset(stmt)
+        }
+    }
+
+    func rebuildAggregates(agent: Agent) {
+        guard let db else { return }
+        exec("DELETE FROM daily_usage WHERE agent = '\(agent.rawValue)'")
+        exec("DELETE FROM project_usage WHERE agent = '\(agent.rawValue)'")
+
+        // Daily usage
+        var dailyStmt: OpaquePointer?
+        let dailySQL = """
+            SELECT date,
+                   SUM(input_tokens), SUM(output_tokens),
+                   SUM(cache_creation_tokens), SUM(cache_read_tokens),
+                   COUNT(DISTINCT session_id)
+            FROM parsed_messages WHERE agent = ? GROUP BY date
+            """
+        guard sqlite3_prepare_v2(db, dailySQL, -1, &dailyStmt, nil) == SQLITE_OK else { return }
+        defer { sqlite3_finalize(dailyStmt) }
+        sqlite3_bind_text(dailyStmt, 1, agent.rawValue, -1, transient)
+
+        var upsertStmt: OpaquePointer?
+        let upsertSQL = """
+            INSERT OR REPLACE INTO daily_usage (
+                date, agent, input_tokens, output_tokens, cache_creation_tokens,
+                cache_read_tokens, session_count, sessions_json, models_json, projects_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """
+        guard sqlite3_prepare_v2(db, upsertSQL, -1, &upsertStmt, nil) == SQLITE_OK else { return }
+        defer { sqlite3_finalize(upsertStmt) }
+
+        while sqlite3_step(dailyStmt) == SQLITE_ROW {
+            let date = String(cString: sqlite3_column_text(dailyStmt, 0))
+            let inputTokens = Int(sqlite3_column_int64(dailyStmt, 1))
+            let outputTokens = Int(sqlite3_column_int64(dailyStmt, 2))
+            let cacheCreation = Int(sqlite3_column_int64(dailyStmt, 3))
+            let cacheRead = Int(sqlite3_column_int64(dailyStmt, 4))
+            let sessionCount = Int(sqlite3_column_int64(dailyStmt, 5))
+
+            let sessions = collectDistinct("SELECT DISTINCT session_id FROM parsed_messages WHERE date = ? AND agent = ? AND session_id != ''", date: date, agent: agent)
+            let models = collectDistinct("SELECT DISTINCT model FROM parsed_messages WHERE date = ? AND agent = ?", date: date, agent: agent)
+            let projects = collectDistinct("SELECT DISTINCT project_path FROM parsed_messages WHERE date = ? AND agent = ? AND project_path != ''", date: date, agent: agent)
+
+            sqlite3_bind_text(upsertStmt, 1, date, -1, transient)
+            sqlite3_bind_text(upsertStmt, 2, agent.rawValue, -1, transient)
+            sqlite3_bind_int64(upsertStmt, 3, Int64(inputTokens))
+            sqlite3_bind_int64(upsertStmt, 4, Int64(outputTokens))
+            sqlite3_bind_int64(upsertStmt, 5, Int64(cacheCreation))
+            sqlite3_bind_int64(upsertStmt, 6, Int64(cacheRead))
+            sqlite3_bind_int64(upsertStmt, 7, Int64(sessionCount))
+            bindJSONSet(upsertStmt, index: 8, set: sessions)
+            bindJSONSet(upsertStmt, index: 9, set: models)
+            bindJSONSet(upsertStmt, index: 10, set: projects)
+            sqlite3_step(upsertStmt)
+            sqlite3_reset(upsertStmt)
+        }
+
+        // Project usage
+        var projStmt: OpaquePointer?
+        let projSQL = """
+            SELECT project_path,
+                   SUM(input_tokens), SUM(output_tokens),
+                   SUM(cache_creation_tokens), SUM(cache_read_tokens),
+                   COUNT(DISTINCT session_id)
+            FROM parsed_messages WHERE agent = ? AND project_path != '' GROUP BY project_path
+            """
+        guard sqlite3_prepare_v2(db, projSQL, -1, &projStmt, nil) == SQLITE_OK else { return }
+        defer { sqlite3_finalize(projStmt) }
+        sqlite3_bind_text(projStmt, 1, agent.rawValue, -1, transient)
+
+        var projUpsertStmt: OpaquePointer?
+        let projUpsertSQL = """
+            INSERT OR REPLACE INTO project_usage (
+                project_path, agent, input_tokens, output_tokens, cache_creation_tokens,
+                cache_read_tokens, session_count, sessions_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """
+        guard sqlite3_prepare_v2(db, projUpsertSQL, -1, &projUpsertStmt, nil) == SQLITE_OK else { return }
+        defer { sqlite3_finalize(projUpsertStmt) }
+
+        while sqlite3_step(projStmt) == SQLITE_ROW {
+            let projectPath = String(cString: sqlite3_column_text(projStmt, 0))
+            let inputTokens = Int(sqlite3_column_int64(projStmt, 1))
+            let outputTokens = Int(sqlite3_column_int64(projStmt, 2))
+            let cacheCreation = Int(sqlite3_column_int64(projStmt, 3))
+            let cacheRead = Int(sqlite3_column_int64(projStmt, 4))
+            let sessionCount = Int(sqlite3_column_int64(projStmt, 5))
+
+            let sessions = collectDistinct("SELECT DISTINCT session_id FROM parsed_messages WHERE project_path = ? AND agent = ? AND session_id != ''", path: projectPath, agent: agent)
+
+            sqlite3_bind_text(projUpsertStmt, 1, projectPath, -1, transient)
+            sqlite3_bind_text(projUpsertStmt, 2, agent.rawValue, -1, transient)
+            sqlite3_bind_int64(projUpsertStmt, 3, Int64(inputTokens))
+            sqlite3_bind_int64(projUpsertStmt, 4, Int64(outputTokens))
+            sqlite3_bind_int64(projUpsertStmt, 5, Int64(cacheCreation))
+            sqlite3_bind_int64(projUpsertStmt, 6, Int64(cacheRead))
+            sqlite3_bind_int64(projUpsertStmt, 7, Int64(sessionCount))
+            bindJSONSet(projUpsertStmt, index: 8, set: sessions)
+            sqlite3_step(projUpsertStmt)
+            sqlite3_reset(projUpsertStmt)
+        }
+    }
+
+    func getLastScanTime(agent: Agent) -> Int? {
+        guard let db else { return nil }
+        var stmt: OpaquePointer?
+        let sql = "SELECT MAX(scanned_at) FROM file_scan_log WHERE agent = ?"
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
+        defer { sqlite3_finalize(stmt) }
+        sqlite3_bind_text(stmt, 1, agent.rawValue, -1, transient)
+        guard sqlite3_step(stmt) == SQLITE_ROW else { return nil }
+        let val = sqlite3_column_int64(stmt, 0)
+        return val > 0 ? Int(val) : nil
+    }
+
+    func applyIncrementalUpdate(
+        changedFiles: [(path: String, mtime: Int)],
+        deletedFiles: [String],
+        newMessages: [AssistantMessage],
+        agent: Agent,
+        fullReplace: Bool
+    ) {
+        queue.sync {
+            guard let db else { return }
+            exec("BEGIN IMMEDIATE")
+            defer { exec("COMMIT") }
+
+            deleteMessages(files: deletedFiles, agent: agent)
+
+            if fullReplace {
+                let changedPaths = changedFiles.map(\.path)
+                deleteMessages(files: changedPaths, agent: agent)
+                insertMessages(newMessages)
+            } else {
+                upsertMessages(newMessages)
+            }
+
+            rebuildAggregates(agent: agent)
+            markFilesScanned(changedFiles, agent: agent)
+        }
     }
 
     func markFilesScanned(_ files: [(path: String, mtime: Int)], agent: Agent) {
-        queue.sync {
-            guard let db else { return }
-            var stmt: OpaquePointer?
-            let sql = "INSERT OR REPLACE INTO file_scan_log (path, agent, mtime, scanned_at) VALUES (?, ?, ?, ?)"
-            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return }
-            defer { sqlite3_finalize(stmt) }
-            let now = Int(Date().timeIntervalSince1970)
+        guard let db else { return }
+        var stmt: OpaquePointer?
+        let sql = "INSERT OR REPLACE INTO file_scan_log (path, agent, mtime, scanned_at) VALUES (?, ?, ?, ?)"
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return }
+        defer { sqlite3_finalize(stmt) }
+        let now = Int(Date().timeIntervalSince1970)
 
-            for file in files {
-                sqlite3_bind_text(stmt, 1, file.path, -1, transient)
-                sqlite3_bind_text(stmt, 2, agent.rawValue, -1, transient)
-                sqlite3_bind_int64(stmt, 3, Int64(file.mtime))
-                sqlite3_bind_int64(stmt, 4, Int64(now))
-                sqlite3_step(stmt)
-                sqlite3_reset(stmt)
-            }
+        for file in files {
+            sqlite3_bind_text(stmt, 1, file.path, -1, transient)
+            sqlite3_bind_text(stmt, 2, agent.rawValue, -1, transient)
+            sqlite3_bind_int64(stmt, 3, Int64(file.mtime))
+            sqlite3_bind_int64(stmt, 4, Int64(now))
+            sqlite3_step(stmt)
+            sqlite3_reset(stmt)
         }
-    }
-
-    // Backward-compatible overload
-    func markFilesScanned(_ files: [(path: String, mtime: Int)]) {
-        markFilesScanned(files, agent: .claudeCode)
     }
 
     // MARK: - Daily usage CRUD
@@ -707,6 +895,41 @@ final class CacheStore: @unchecked Sendable {
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return }
         sqlite3_step(stmt)
         sqlite3_finalize(stmt)
+    }
+
+    private func collectDistinct(_ sql: String, date: String, agent: Agent) -> Set<String> {
+        guard let db else { return [] }
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
+        defer { sqlite3_finalize(stmt) }
+        sqlite3_bind_text(stmt, 1, date, -1, transient)
+        sqlite3_bind_text(stmt, 2, agent.rawValue, -1, transient)
+        var result = Set<String>()
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            result.insert(String(cString: sqlite3_column_text(stmt, 0)))
+        }
+        return result
+    }
+
+    private func collectDistinct(_ sql: String, path: String, agent: Agent) -> Set<String> {
+        guard let db else { return [] }
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
+        defer { sqlite3_finalize(stmt) }
+        sqlite3_bind_text(stmt, 1, path, -1, transient)
+        sqlite3_bind_text(stmt, 2, agent.rawValue, -1, transient)
+        var result = Set<String>()
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            result.insert(String(cString: sqlite3_column_text(stmt, 0)))
+        }
+        return result
+    }
+
+    private func bindJSONSet(_ stmt: OpaquePointer?, index: Int32, set: Set<String>) {
+        let data = (try? JSONEncoder().encode(set)) ?? Data("[]".utf8)
+        data.withUnsafeBytes { buf in
+            sqlite3_bind_text(stmt, index, buf.baseAddress!.assumingMemoryBound(to: CChar.self), Int32(data.count), transient)
+        }
     }
 }
 

@@ -5,23 +5,25 @@ import Testing
     let cache = CacheStore()
     cache.fullRebuild()
 
-    let usage1: [String: DailyUsage] = [
-        "2026-06-05": DailyUsage(date: "2026-06-05", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, totalTokens: 110, sessionCount: 2, sessions: ["s1", "s2"], models: ["m1"], projects: ["/a"], perAgentBreakdown: [:])
+    let msgs1 = [
+        AssistantMessage(agent: .claudeCode, date: "2026-06-05", sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "d1", filePath: "/f1"),
+        AssistantMessage(agent: .claudeCode, date: "2026-06-05", sessionId: "s2", projectPath: "/a", model: "m1", inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "d2", filePath: "/f1")
     ]
-    cache.mergeDailyUsage(usage1)
+    cache.insertMessages(msgs1)
+    cache.rebuildAggregates(agent: .claudeCode)
 
     let result1 = cache.getDailyUsage()
-    #expect(result1["2026-06-05"]?.inputTokens == 100)
+    #expect(result1["2026-06-05"]?.inputTokens == 150)
     #expect(result1["2026-06-05"]?.sessionCount == 2)
 
-    // Merge additional data for same date
-    let usage2: [String: DailyUsage] = [
-        "2026-06-05": DailyUsage(date: "2026-06-05", inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0, totalTokens: 55, sessionCount: 1, sessions: ["s3"], models: ["m2"], projects: ["/b"], perAgentBreakdown: [:])
+    let msgs2 = [
+        AssistantMessage(agent: .claudeCode, date: "2026-06-05", sessionId: "s3", projectPath: "/b", model: "m2", inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "d3", filePath: "/f2")
     ]
-    cache.mergeDailyUsage(usage2)
+    cache.insertMessages(msgs2)
+    cache.rebuildAggregates(agent: .claudeCode)
 
     let result2 = cache.getDailyUsage()
-    #expect(result2["2026-06-05"]?.inputTokens == 150)
+    #expect(result2["2026-06-05"]?.inputTokens == 200)
     #expect(result2["2026-06-05"]?.models.contains("m1") == true)
     #expect(result2["2026-06-05"]?.models.contains("m2") == true)
     #expect(result2["2026-06-05"]?.sessionCount == 3)
@@ -36,22 +38,32 @@ import Testing
         (path: "/tmp/test2.jsonl", mtime: 2000)
     ]
 
-    // First time: all files need scanning
-    let toScan1 = cache.getFilesToScan(allFiles: files)
-    #expect(toScan1.count == 2)
+    // First time: all files are changed (nothing in scan log)
+    let changed1 = cache.getChangedFiles(allFiles: files, agent: .claudeCode)
+    #expect(changed1.count == 2)
 
-    cache.markFilesScanned(files)
-    cache.mergeDailyUsage(["2026-06-05": DailyUsage(date: "2026-06-05", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, totalTokens: 110, sessionCount: 1, sessions: [], models: [], projects: [], perAgentBreakdown: [:])])
+    let msgs = [
+        AssistantMessage(agent: .claudeCode, date: "2026-06-05", sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "d1", filePath: "/tmp/test1.jsonl")
+    ]
+    cache.applyIncrementalUpdate(changedFiles: files, deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
 
-    // Second time: nothing needs scanning (files unchanged + data exists)
-    let toScan2 = cache.getFilesToScan(allFiles: files)
-    #expect(toScan2.isEmpty)
+    // Second time: nothing changed
+    let changed2 = cache.getChangedFiles(allFiles: files, agent: .claudeCode)
+    #expect(changed2.isEmpty)
 
-    // Modified file: triggers full rescan (returns all files)
+    // Modified file: only the changed file is returned
     let modifiedFiles = [
         (path: "/tmp/test1.jsonl", mtime: 1000),
-        (path: "/tmp/test2.jsonl", mtime: 2001) // changed
+        (path: "/tmp/test2.jsonl", mtime: 2001)
     ]
-    let toScan3 = cache.getFilesToScan(allFiles: modifiedFiles)
-    #expect(toScan3.count == 2)
+    let changed3 = cache.getChangedFiles(allFiles: modifiedFiles, agent: .claudeCode)
+    #expect(changed3.count == 1)
+    #expect(changed3[0].path == "/tmp/test2.jsonl")
+
+    // Deleted file: only the removed file is returned
+    let remainingFiles = [
+        (path: "/tmp/test1.jsonl", mtime: 1000)
+    ]
+    let deleted = cache.getDeletedFiles(allFiles: remainingFiles, agent: .claudeCode)
+    #expect(deleted == ["/tmp/test2.jsonl"])
 }
