@@ -75,7 +75,7 @@ PR titles must follow the same `<type>: <summary>` format.
 
 ### 1. Planning
 
-Write plans to `.claude/plans/` as markdown files **before writing any code**. Do not begin implementation until the plan file exists.
+Write plans to `.claude/plans/` as markdown files **before writing any code**. Do not begin implementation until the plan file exists. File name format: `$date-$name.md` (e.g., `2026-06-08-makefile-overhaul.md`).
 
 ```markdown
 # Plan: <short title>
