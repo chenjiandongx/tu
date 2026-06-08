@@ -33,20 +33,6 @@ struct DailyUsage: Sendable {
         )
     }
 
-    mutating func merge(_ other: AssistantMessage) {
-        inputTokens += other.inputTokens
-        outputTokens += other.outputTokens
-        cacheCreationTokens += other.cacheCreationTokens
-        cacheReadTokens += other.cacheReadTokens
-        totalTokens += other.inputTokens + other.outputTokens + other.cacheCreationTokens + other.cacheReadTokens
-        sessions.insert(other.sessionId)
-        sessionCount = sessions.count
-        models.insert(other.model)
-        if !other.projectPath.isEmpty {
-            projects.insert(other.projectPath)
-        }
-    }
-
     struct AgentDayUsage: Sendable {
         var inputTokens: Int
         var outputTokens: Int

@@ -32,14 +32,4 @@ struct ProjectUsage: Sendable {
             sessions: []
         )
     }
-
-    mutating func merge(_ msg: AssistantMessage) {
-        inputTokens += msg.inputTokens
-        outputTokens += msg.outputTokens
-        cacheCreationTokens += msg.cacheCreationTokens
-        cacheReadTokens += msg.cacheReadTokens
-        totalTokens += msg.inputTokens + msg.outputTokens + msg.cacheCreationTokens + msg.cacheReadTokens
-        sessions.insert(msg.sessionId)
-        sessionCount = sessions.count
-    }
 }
