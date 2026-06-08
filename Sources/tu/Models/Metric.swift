@@ -28,4 +28,14 @@ enum Metric: String, CaseIterable, Identifiable, Codable {
         case .sessionCount: usage.sessionCount
         }
     }
+
+    func value(for usage: DailyUsage.AgentDayUsage) -> Int {
+        switch self {
+        case .totalTokens: usage.totalTokens
+        case .inputTokens: usage.inputTokens
+        case .outputTokens: usage.outputTokens
+        case .cacheTokens: usage.cacheCreationTokens + usage.cacheReadTokens
+        case .sessionCount: usage.sessionCount
+        }
+    }
 }

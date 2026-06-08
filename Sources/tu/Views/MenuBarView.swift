@@ -190,7 +190,7 @@ struct MenuBarView: View {
                                 .font(.system(size: 9))
                                 .foregroundStyle(.secondary)
                             Spacer()
-                            Text(WallColors.formatCount(agentUsage.totalTokens))
+                            Text(WallColors.formatCount(vm.selectedMetric.value(for: agentUsage)))
                                 .font(.system(size: 9, weight: .medium, design: .monospaced))
                         }
                     }
