@@ -25,6 +25,7 @@ final class WallViewModel {
             CodexProvider(),
             OpenCodeProvider()
         ]
+        self.availableAgents = providers.filter { $0.isAvailable }.map(\.agent).sorted { $0.rawValue < $1.rawValue }
     }
 
     func refresh() async {
