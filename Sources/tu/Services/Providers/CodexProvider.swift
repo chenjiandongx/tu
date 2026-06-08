@@ -38,19 +38,26 @@ struct CodexProvider: AgentProvider {
             }
         }
 
-        var seen = Set<String>()
-        var deduped: [AssistantMessage] = []
-        for event in allEvents {
+        return allEvents.map { event in
             let key = [
                 event.sessionId, event.rawTimestamp, event.msg.model,
                 String(event.msg.inputTokens), String(event.msg.outputTokens),
                 String(event.msg.cacheReadTokens)
             ].joined(separator: "|")
-            if seen.insert(key).inserted {
-                deduped.append(event.msg)
-            }
+            return AssistantMessage(
+                agent: event.msg.agent,
+                date: event.msg.date,
+                sessionId: event.msg.sessionId,
+                projectPath: event.msg.projectPath,
+                model: event.msg.model,
+                inputTokens: event.msg.inputTokens,
+                outputTokens: event.msg.outputTokens,
+                cacheCreationTokens: event.msg.cacheCreationTokens,
+                cacheReadTokens: event.msg.cacheReadTokens,
+                dedupKey: key,
+                filePath: event.filePath
+            )
         }
-        return deduped
     }
 }
 
@@ -59,6 +66,7 @@ private enum CodexFileParser {
     struct ParsedEvent {
         let rawTimestamp: String
         let sessionId: String
+        let filePath: String
         let msg: AssistantMessage
     }
 
@@ -72,6 +80,7 @@ private enum CodexFileParser {
     static func parseFile(_ fileURL: URL) throws -> [ParsedEvent] {
         let handle = try FileHandle(forReadingFrom: fileURL)
         defer { try? handle.close() }
+        let filePath = fileURL.path
 
         var sessionId = fileURL.deletingPathExtension().lastPathComponent
         var projectPath = ""
@@ -89,7 +98,7 @@ private enum CodexFileParser {
                 let lineData = buffer[..<newlineIndex]
                 buffer = buffer[(newlineIndex + 1)...]
                 if !lineData.isEmpty, let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] {
-                    processLine(json, sessionId: &sessionId, projectPath: &projectPath, prevTotal: &prevTotal, events: &events)
+                    processLine(json, filePath: filePath, sessionId: &sessionId, projectPath: &projectPath, prevTotal: &prevTotal, events: &events)
                 }
             }
 
@@ -97,7 +106,7 @@ private enum CodexFileParser {
         }
 
         if !buffer.isEmpty, let json = try? JSONSerialization.jsonObject(with: buffer) as? [String: Any] {
-            processLine(json, sessionId: &sessionId, projectPath: &projectPath, prevTotal: &prevTotal, events: &events)
+            processLine(json, filePath: filePath, sessionId: &sessionId, projectPath: &projectPath, prevTotal: &prevTotal, events: &events)
         }
 
         return events
@@ -105,6 +114,7 @@ private enum CodexFileParser {
 
     private static func processLine(
         _ json: [String: Any],
+        filePath: String,
         sessionId: inout String,
         projectPath: inout String,
         prevTotal: inout CumulativeTokens?,
@@ -158,7 +168,7 @@ private enum CodexFileParser {
                         model: model, inputTokens: max(0, deltaInput - deltaCached),
                         outputTokens: deltaOutput, cacheCreation: 0, cacheRead: deltaCached
                     ) {
-                        events.append(ParsedEvent(rawTimestamp: rawTimestamp, sessionId: sessionId, msg: msg))
+                        events.append(ParsedEvent(rawTimestamp: rawTimestamp, sessionId: sessionId, filePath: filePath, msg: msg))
                     }
                 }
             } else {
@@ -171,7 +181,7 @@ private enum CodexFileParser {
                         outputTokens: current.output + current.reasoningOutput,
                         cacheCreation: 0, cacheRead: current.cachedInput
                     ) {
-                        events.append(ParsedEvent(rawTimestamp: rawTimestamp, sessionId: sessionId, msg: msg))
+                        events.append(ParsedEvent(rawTimestamp: rawTimestamp, sessionId: sessionId, filePath: filePath, msg: msg))
                     }
                 }
             }
@@ -188,7 +198,7 @@ private enum CodexFileParser {
                     model: model, inputTokens: max(0, rawInput - cachedRead),
                     outputTokens: output, cacheCreation: 0, cacheRead: cachedRead
                 ) {
-                    events.append(ParsedEvent(rawTimestamp: rawTimestamp, sessionId: sessionId, msg: msg))
+                    events.append(ParsedEvent(rawTimestamp: rawTimestamp, sessionId: sessionId, filePath: filePath, msg: msg))
                 }
             }
         }
@@ -229,7 +239,9 @@ private enum CodexFileParser {
             inputTokens: inputTokens,
             outputTokens: outputTokens,
             cacheCreationTokens: cacheCreation,
-            cacheReadTokens: cacheRead
+            cacheReadTokens: cacheRead,
+            dedupKey: "",
+            filePath: ""
         )
     }
 

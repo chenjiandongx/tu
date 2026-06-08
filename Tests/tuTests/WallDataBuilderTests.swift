@@ -27,9 +27,9 @@ import Testing
 @Test func testAggregateBasic() {
     let aggregator = UsageAggregator()
     let messages = [
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0),
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", sessionId: "s2", projectPath: "/b", model: "m2", inputTokens: 200, outputTokens: 20, cacheCreationTokens: 5, cacheReadTokens: 0),
-        AssistantMessage(agent: .claudeCode, date: "2026-06-06", sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 10)
+        AssistantMessage(agent: .claudeCode, date: "2026-06-05", sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "d1", filePath: "/f1"),
+        AssistantMessage(agent: .claudeCode, date: "2026-06-05", sessionId: "s2", projectPath: "/b", model: "m2", inputTokens: 200, outputTokens: 20, cacheCreationTokens: 5, cacheReadTokens: 0, dedupKey: "d2", filePath: "/f1"),
+        AssistantMessage(agent: .claudeCode, date: "2026-06-06", sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 10, dedupKey: "d3", filePath: "/f1")
     ]
     let result = aggregator.aggregate(messages: messages)
 
