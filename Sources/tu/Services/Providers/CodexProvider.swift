@@ -26,49 +26,22 @@ struct CodexProvider: AgentProvider {
     }
 
     func parseFiles(_ files: [(path: String, mtime: Int)]) async throws -> [AssistantMessage] {
-        var allEvents: [CodexFileParser.ParsedEvent] = []
-        await withTaskGroup(of: [CodexFileParser.ParsedEvent].self) { group in
+        var allMessages: [AssistantMessage] = []
+        await withTaskGroup(of: [AssistantMessage].self) { group in
             for file in files {
                 group.addTask {
                     (try? CodexFileParser.parseFile(URL(fileURLWithPath: file.path))) ?? []
                 }
             }
-            for await events in group {
-                allEvents.append(contentsOf: events)
+            for await messages in group {
+                allMessages.append(contentsOf: messages)
             }
         }
-
-        return allEvents.map { event in
-            let key = [
-                event.sessionId, event.rawTimestamp, event.msg.model,
-                String(event.msg.inputTokens), String(event.msg.outputTokens),
-                String(event.msg.cacheReadTokens)
-            ].joined(separator: "|")
-            return AssistantMessage(
-                agent: event.msg.agent,
-                date: event.msg.date,
-                sessionId: event.msg.sessionId,
-                projectPath: event.msg.projectPath,
-                model: event.msg.model,
-                inputTokens: event.msg.inputTokens,
-                outputTokens: event.msg.outputTokens,
-                cacheCreationTokens: event.msg.cacheCreationTokens,
-                cacheReadTokens: event.msg.cacheReadTokens,
-                dedupKey: key,
-                filePath: event.filePath
-            )
-        }
+        return allMessages
     }
 }
 
 private enum CodexFileParser {
-
-    struct ParsedEvent {
-        let rawTimestamp: String
-        let sessionId: String
-        let filePath: String
-        let msg: AssistantMessage
-    }
 
     struct CumulativeTokens {
         var input: Int = 0
@@ -77,14 +50,14 @@ private enum CodexFileParser {
         var reasoningOutput: Int = 0
     }
 
-    static func parseFile(_ fileURL: URL) throws -> [ParsedEvent] {
+    static func parseFile(_ fileURL: URL) throws -> [AssistantMessage] {
         let handle = try FileHandle(forReadingFrom: fileURL)
         defer { try? handle.close() }
         let filePath = fileURL.path
 
         var sessionId = fileURL.deletingPathExtension().lastPathComponent
         var projectPath = ""
-        var events: [ParsedEvent] = []
+        var messages: [AssistantMessage] = []
         var prevTotal: CumulativeTokens?
         var buffer = Data()
         let newline = UInt8(ascii: "\n")
@@ -98,7 +71,7 @@ private enum CodexFileParser {
                 let lineData = buffer[..<newlineIndex]
                 buffer = buffer[(newlineIndex + 1)...]
                 if !lineData.isEmpty, let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] {
-                    processLine(json, filePath: filePath, sessionId: &sessionId, projectPath: &projectPath, prevTotal: &prevTotal, events: &events)
+                    processLine(json, filePath: filePath, sessionId: &sessionId, projectPath: &projectPath, prevTotal: &prevTotal, messages: &messages)
                 }
             }
 
@@ -106,10 +79,10 @@ private enum CodexFileParser {
         }
 
         if !buffer.isEmpty, let json = try? JSONSerialization.jsonObject(with: buffer) as? [String: Any] {
-            processLine(json, filePath: filePath, sessionId: &sessionId, projectPath: &projectPath, prevTotal: &prevTotal, events: &events)
+            processLine(json, filePath: filePath, sessionId: &sessionId, projectPath: &projectPath, prevTotal: &prevTotal, messages: &messages)
         }
 
-        return events
+        return messages
     }
 
     private static func processLine(
@@ -118,7 +91,7 @@ private enum CodexFileParser {
         sessionId: inout String,
         projectPath: inout String,
         prevTotal: inout CumulativeTokens?,
-        events: inout [ParsedEvent]
+        messages: inout [AssistantMessage]
     ) {
         let type = json["type"] as? String ?? ""
 
@@ -164,24 +137,23 @@ private enum CodexFileParser {
 
                 if deltaInput > 0 || deltaOutput > 0 {
                     if let msg = makeMessage(
-                        date: rawTimestamp, sessionId: sessionId, projectPath: projectPath,
+                        rawTimestamp: rawTimestamp, filePath: filePath, sessionId: sessionId, projectPath: projectPath,
                         model: model, inputTokens: max(0, deltaInput - deltaCached),
                         outputTokens: deltaOutput, cacheCreation: 0, cacheRead: deltaCached
                     ) {
-                        events.append(ParsedEvent(rawTimestamp: rawTimestamp, sessionId: sessionId, filePath: filePath, msg: msg))
+                        messages.append(msg)
                     }
                 }
             } else {
-                // First event: emit tokens as-is
                 if current.input > 0 || current.output > 0 {
                     let fresh = max(0, current.input - current.cachedInput)
                     if let msg = makeMessage(
-                        date: rawTimestamp, sessionId: sessionId, projectPath: projectPath,
+                        rawTimestamp: rawTimestamp, filePath: filePath, sessionId: sessionId, projectPath: projectPath,
                         model: model, inputTokens: fresh,
                         outputTokens: current.output + current.reasoningOutput,
                         cacheCreation: 0, cacheRead: current.cachedInput
                     ) {
-                        events.append(ParsedEvent(rawTimestamp: rawTimestamp, sessionId: sessionId, filePath: filePath, msg: msg))
+                        messages.append(msg)
                     }
                 }
             }
@@ -194,11 +166,11 @@ private enum CodexFileParser {
 
             if rawInput > 0 || output > 0 {
                 if let msg = makeMessage(
-                    date: rawTimestamp, sessionId: sessionId, projectPath: projectPath,
+                    rawTimestamp: rawTimestamp, filePath: filePath, sessionId: sessionId, projectPath: projectPath,
                     model: model, inputTokens: max(0, rawInput - cachedRead),
                     outputTokens: output, cacheCreation: 0, cacheRead: cachedRead
                 ) {
-                    events.append(ParsedEvent(rawTimestamp: rawTimestamp, sessionId: sessionId, filePath: filePath, msg: msg))
+                    messages.append(msg)
                 }
             }
         }
@@ -214,21 +186,25 @@ private enum CodexFileParser {
     }
 
     private static func makeMessage(
-        date: String, sessionId: String, projectPath: String, model: String,
+        rawTimestamp: String, filePath: String, sessionId: String, projectPath: String, model: String,
         inputTokens: Int, outputTokens: Int, cacheCreation: Int, cacheRead: Int
     ) -> AssistantMessage? {
         let dateStr: String
         let fmt = ISO8601DateFormatter()
         fmt.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let dt = fmt.date(from: date) {
+        if let dt = fmt.date(from: rawTimestamp) {
             dateStr = dateString(from: dt)
-        } else if let ts = Double(date), ts > 0 {
+        } else if let ts = Double(rawTimestamp), ts > 0 {
             let interval = ts > 1_000_000_000_000 ? ts / 1000 : ts
             dateStr = dateString(from: Date(timeIntervalSince1970: interval))
         } else {
             return nil
         }
         guard !dateStr.isEmpty else { return nil }
+
+        let dedupKey = [sessionId, rawTimestamp, model,
+                        String(inputTokens), String(outputTokens),
+                        String(cacheRead)].joined(separator: "|")
 
         return AssistantMessage(
             agent: .codex,
@@ -240,8 +216,8 @@ private enum CodexFileParser {
             outputTokens: outputTokens,
             cacheCreationTokens: cacheCreation,
             cacheReadTokens: cacheRead,
-            dedupKey: "",
-            filePath: ""
+            dedupKey: dedupKey,
+            filePath: filePath
         )
     }
 
