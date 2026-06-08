@@ -82,12 +82,15 @@ struct OpenCodeProvider: AgentProvider {
         var stmt: OpaquePointer?
         let sql: String
         if let since {
-            sql = "SELECT id, session_id, data FROM message WHERE updated_at > \(since)"
+            sql = "SELECT id, session_id, data FROM message WHERE updated_at > ?"
         } else {
             sql = "SELECT id, session_id, data FROM message"
         }
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return messages }
         defer { sqlite3_finalize(stmt) }
+        if let since {
+            sqlite3_bind_int64(stmt, 1, Int64(since))
+        }
 
         while sqlite3_step(stmt) == SQLITE_ROW {
             guard let idStr = sqlite3_column_text(stmt, 0),
