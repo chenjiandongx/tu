@@ -16,7 +16,6 @@ final class WallViewModel {
     private var overallDateRange: (first: String, last: String)?
 
     private let providers: [any AgentProvider]
-    private let aggregator = UsageAggregator()
     private let builder = WallDataBuilder()
     private let cache = CacheStore()
 
@@ -38,16 +37,19 @@ final class WallViewModel {
 
             for provider in providers where availableAgents.contains(provider.agent) {
                 let allFiles = provider.enumerateFiles()
-                let filesToScan = cache.getFilesToScan(allFiles: allFiles, agent: provider.agent)
+                let changedFiles = cache.getChangedFiles(allFiles: allFiles, agent: provider.agent)
+                let deletedFiles = cache.getDeletedFiles(allFiles: allFiles, agent: provider.agent)
 
-                if !filesToScan.isEmpty {
-                    let messages = try await provider.parseFiles(filesToScan)
-                    let aggregated = aggregator.aggregate(messages: messages)
-                    cache.mergeDailyUsage(aggregated, agent: provider.agent)
-                    let projectAggregated = aggregator.aggregateByProject(messages: messages)
-                    cache.mergeProjectUsage(projectAggregated, agent: provider.agent)
-                    cache.markFilesScanned(filesToScan, agent: provider.agent)
-                }
+                if changedFiles.isEmpty && deletedFiles.isEmpty { continue }
+
+                let messages = try await provider.parseFiles(changedFiles)
+                cache.applyIncrementalUpdate(
+                    changedFiles: changedFiles,
+                    deletedFiles: deletedFiles,
+                    newMessages: messages,
+                    agent: provider.agent,
+                    fullReplace: true
+                )
             }
 
             rebuildWallData()
