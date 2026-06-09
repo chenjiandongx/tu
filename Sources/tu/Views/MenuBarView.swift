@@ -108,8 +108,10 @@ struct MenuBarView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-            } else {
+            } else if vm.selectedTab == .project {
                 ProjectListView(stats: vm.projectStats)
+            } else if vm.selectedTab == .model {
+                ModelListView(stats: vm.modelStats)
             }
         }
         .padding(16)
