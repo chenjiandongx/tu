@@ -28,6 +28,11 @@ final class WallViewModel {
         self.availableAgents = providers.filter { $0.isAvailable }.map(\.agent).sorted { $0.rawValue < $1.rawValue }
     }
 
+    func forceRefresh() async {
+        cache.fullRebuild()
+        await refresh()
+    }
+
     func refresh() async {
         isLoading = true
         errorMessage = nil
