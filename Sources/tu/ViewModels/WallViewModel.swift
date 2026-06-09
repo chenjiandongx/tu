@@ -13,6 +13,7 @@ final class WallViewModel {
     var availableAgents: [Agent] = []
     var selectedTab: DisplayTab = .token
     var projectStats: [ProjectUsage] = []
+    var modelStats: [ModelUsage] = []
     private var overallDateRange: (first: String, last: String)?
 
     private let providers: [any AgentProvider]
@@ -73,6 +74,9 @@ final class WallViewModel {
             if selectedTab == .project {
                 rebuildProjectData()
             }
+            if selectedTab == .model {
+                rebuildModelData()
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -89,12 +93,18 @@ final class WallViewModel {
         if selectedTab == .project {
             rebuildProjectData()
         }
+        if selectedTab == .model {
+            rebuildModelData()
+        }
     }
 
     func changeTab(_ tab: DisplayTab) {
         selectedTab = tab
         if tab == .project {
             rebuildProjectData()
+        }
+        if tab == .model {
+            rebuildModelData()
         }
     }
 
@@ -127,6 +137,15 @@ final class WallViewModel {
             projectStats = cache.getProjectUsage(agent: nil)
         case .agent(let agent):
             projectStats = cache.getProjectUsage(agent: agent)
+        }
+    }
+
+    private func rebuildModelData() {
+        switch selectedAgent {
+        case .all:
+            modelStats = cache.getModelUsage(agent: nil)
+        case .agent(let agent):
+            modelStats = cache.getModelUsage(agent: agent)
         }
     }
 }
