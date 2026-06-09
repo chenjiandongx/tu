@@ -30,7 +30,9 @@ struct AgentPicker: NSViewRepresentable {
         menu.minimumWidth = 120
 
         let allItem = NSMenuItem(title: "All", action: nil, keyEquivalent: "")
-        allItem.image = NSImage(systemSymbolName: "square.grid.2x2", accessibilityDescription: nil)
+        let allIcon = NSImage(systemSymbolName: "square.grid.2x2", accessibilityDescription: nil)
+        allIcon?.size = NSSize(width: 12, height: 12)
+        allItem.image = allIcon
         allItem.representedObject = AgentFilter.all
         if selection == .all { allItem.state = .on }
         menu.addItem(allItem)
@@ -39,7 +41,9 @@ struct AgentPicker: NSViewRepresentable {
 
         for agent in agents {
             let item = NSMenuItem(title: agent.displayName, action: nil, keyEquivalent: "")
-            item.image = AgentIcon.images[agent] ?? NSImage(systemSymbolName: agent.icon, accessibilityDescription: nil)
+            let icon = AgentIcon.images[agent] ?? NSImage(systemSymbolName: agent.icon, accessibilityDescription: nil)
+            icon?.size = NSSize(width: 12, height: 12)
+            item.image = icon
             item.representedObject = AgentFilter.agent(agent)
             if case .agent(let a) = selection, a == agent { item.state = .on }
             menu.addItem(item)

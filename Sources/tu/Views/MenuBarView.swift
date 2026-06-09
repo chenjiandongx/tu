@@ -57,6 +57,11 @@ struct MenuBarView: View {
                     }
                 }
                 .buttonStyle(.plain)
+                .contextMenu {
+                    Button("Force Refresh") {
+                        Task { await vm.forceRefresh() }
+                    }
+                }
             }
 
             if vm.selectedTab == .token {
