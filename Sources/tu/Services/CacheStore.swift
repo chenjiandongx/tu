@@ -676,21 +676,14 @@ final class CacheStore: @unchecked Sendable {
         queue.sync {
             guard let db else { return [] }
 
+            var sql = """
+                SELECT model, SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens)
+                FROM parsed_messages WHERE model != ''
+                """
+            if agent != nil { sql += " AND agent = ?" }
+            sql += " GROUP BY model ORDER BY SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) DESC"
+
             var stmt: OpaquePointer?
-            let sql: String
-            if let agent {
-                sql = """
-                    SELECT model, SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens)
-                    FROM parsed_messages WHERE agent = ? AND model != '' GROUP BY model
-                    ORDER BY SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) DESC
-                    """
-            } else {
-                sql = """
-                    SELECT model, SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens)
-                    FROM parsed_messages WHERE model != '' GROUP BY model
-                    ORDER BY SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) DESC
-                    """
-            }
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
             defer { sqlite3_finalize(stmt) }
             if let agent {

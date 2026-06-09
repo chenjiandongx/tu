@@ -4,6 +4,8 @@ struct ModelUsage: Sendable {
     let model: String
     let totalTokens: Int
 
+    private static let tiers: Set<String> = ["sonnet", "opus", "haiku"]
+
     var friendlyName: String { ModelUsage.friendlyName(model) }
 
     static func friendlyName(_ raw: String) -> String {
@@ -16,7 +18,6 @@ struct ModelUsage: Sendable {
         // Old: claude-{major}-{minor}-{tier}  e.g. claude-3-5-sonnet-20241022
         if name.hasPrefix("claude-") {
             let parts = name.dropFirst("claude-".count).components(separatedBy: "-")
-            let tiers: Set<String> = ["sonnet", "opus", "haiku"]
             if let tierIdx = parts.firstIndex(where: { tiers.contains($0) }) {
                 let tier = parts[tierIdx].capitalized
                 if tierIdx == 0 {
