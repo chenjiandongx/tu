@@ -3,6 +3,7 @@ import Foundation
 enum DisplayTab: String, CaseIterable, Identifiable {
     case token
     case project
+    case model
 
     var id: String { rawValue }
 
@@ -10,6 +11,7 @@ enum DisplayTab: String, CaseIterable, Identifiable {
         switch self {
         case .token: "Token"
         case .project: "Project"
+        case .model: "Model"
         }
     }
 }
