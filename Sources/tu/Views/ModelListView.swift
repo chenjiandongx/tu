@@ -3,8 +3,6 @@ import SwiftUI
 struct ModelListView: View {
     let stats: [ModelUsage]
 
-    private var total: Int { stats.reduce(0) { $0 + $1.totalTokens } }
-
     var body: some View {
         if stats.isEmpty {
             Text("No model data available.")
@@ -13,10 +11,11 @@ struct ModelListView: View {
                 .frame(maxWidth: .infinity, alignment: .center)
                 .padding(.vertical, 8)
         } else {
+            let total = stats.reduce(0) { $0 + $1.totalTokens }
             ScrollView {
                 LazyVStack(spacing: 2) {
                     ForEach(stats, id: \.model) { model in
-                        modelRow(model)
+                        modelRow(model, total: total)
                     }
                 }
             }
@@ -24,7 +23,7 @@ struct ModelListView: View {
         }
     }
 
-    private func modelRow(_ model: ModelUsage) -> some View {
+    private func modelRow(_ model: ModelUsage, total: Int) -> some View {
         let pct = total > 0 ? Double(model.totalTokens) / Double(total) : 0
 
         return VStack(spacing: 2) {
