@@ -670,6 +670,51 @@ final class CacheStore: @unchecked Sendable {
         }
     }
 
+    // MARK: - Model usage read
+
+    func getModelUsage(agent: Agent?) -> [ModelUsage] {
+        queue.sync {
+            guard let db else { return [] }
+
+            if let agent {
+                var stmt: OpaquePointer?
+                let sql = """
+                    SELECT model, SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens)
+                    FROM parsed_messages WHERE agent = ? AND model != '' GROUP BY model
+                    ORDER BY SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) DESC
+                    """
+                guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
+                defer { sqlite3_finalize(stmt) }
+                sqlite3_bind_text(stmt, 1, agent.rawValue, -1, transient)
+
+                var result = [ModelUsage]()
+                while sqlite3_step(stmt) == SQLITE_ROW {
+                    let model = String(cString: sqlite3_column_text(stmt, 0))
+                    let total = Int(sqlite3_column_int64(stmt, 1))
+                    result.append(ModelUsage(model: model, totalTokens: total))
+                }
+                return result
+            }
+
+            var stmt: OpaquePointer?
+            let sql = """
+                SELECT model, SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens)
+                FROM parsed_messages WHERE model != '' GROUP BY model
+                ORDER BY SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) DESC
+                """
+            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
+            defer { sqlite3_finalize(stmt) }
+
+            var result = [ModelUsage]()
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                let model = String(cString: sqlite3_column_text(stmt, 0))
+                let total = Int(sqlite3_column_int64(stmt, 1))
+                result.append(ModelUsage(model: model, totalTokens: total))
+            }
+            return result
+        }
+    }
+
     // MARK: - Private
 
     private func exec(_ sql: String) {
