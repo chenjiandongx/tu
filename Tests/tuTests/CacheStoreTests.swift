@@ -74,3 +74,50 @@ import Testing
     let deletedAgain = cache.getDeletedFiles(allFiles: remainingFiles, agent: .claudeCode)
     #expect(deletedAgain.isEmpty)
 }
+
+@Test func testCacheStoreModelUsage() {
+    let cache = CacheStore()
+    cache.fullRebuild()
+
+    let msgs = [
+        AssistantMessage(agent: .claudeCode, date: "2026-06-05", sessionId: "s1", projectPath: "/a", model: "claude-sonnet-4-20250514", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "d1", filePath: "/f1"),
+        AssistantMessage(agent: .claudeCode, date: "2026-06-05", sessionId: "s2", projectPath: "/a", model: "claude-sonnet-4-20250514", inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "d2", filePath: "/f1"),
+        AssistantMessage(agent: .claudeCode, date: "2026-06-05", sessionId: "s3", projectPath: "/a", model: "claude-opus-4-20250514", inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "d3", filePath: "/f2"),
+        AssistantMessage(agent: .codex, date: "2026-06-05", sessionId: "s4", projectPath: "/a", model: "gpt-4.1", inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "d4", filePath: "/f3")
+    ]
+    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
+
+    // Also insert codex messages
+    let codexMsgs = [msgs[3]]
+    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: codexMsgs, agent: .codex, fullReplace: true)
+
+    // All agents
+    let all = cache.getModelUsage(agent: nil)
+    #expect(all.count == 3)
+    #expect(all[0].model == "gpt-4.1")
+    #expect(all[0].totalTokens == 330)
+    #expect(all[1].model == "claude-opus-4-20250514")
+    #expect(all[1].totalTokens == 220)
+    #expect(all[2].model == "claude-sonnet-4-20250514")
+    #expect(all[2].totalTokens == 165)
+
+    // Single agent
+    let claude = cache.getModelUsage(agent: .claudeCode)
+    #expect(claude.count == 2)
+    #expect(claude[0].model == "claude-opus-4-20250514")
+    #expect(claude[1].model == "claude-sonnet-4-20250514")
+}
+
+@Test func testModelFriendlyName() {
+    #expect(ModelUsage.friendlyName("claude-sonnet-4-20250514") == "Sonnet 4")
+    #expect(ModelUsage.friendlyName("claude-opus-4-20250514") == "Opus 4")
+    #expect(ModelUsage.friendlyName("claude-haiku-3-5-20241022") == "Haiku 3.5")
+    #expect(ModelUsage.friendlyName("gpt-4.1") == "GPT-4.1")
+    #expect(ModelUsage.friendlyName("gpt-4o-mini") == "GPT-4o Mini")
+    #expect(ModelUsage.friendlyName("o3") == "o3")
+    #expect(ModelUsage.friendlyName("o3-mini") == "o3 Mini")
+    #expect(ModelUsage.friendlyName("o4-mini") == "o4 Mini")
+    #expect(ModelUsage.friendlyName("unknown") == "Unknown")
+    #expect(ModelUsage.friendlyName("") == "Unknown")
+    #expect(ModelUsage.friendlyName("some-new-model") == "some-new-model")
+}

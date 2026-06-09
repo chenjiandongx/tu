@@ -25,7 +25,8 @@ struct ModelUsage: Sendable {
 
         // GPT models: gpt-4.1, gpt-4o-mini
         if name.hasPrefix("gpt-") {
-            return "GPT-" + name.dropFirst("gpt-".count)
+            let rest = name.dropFirst("gpt-".count)
+            return "GPT-" + rest.replacingOccurrences(of: "-mini", with: " Mini")
         }
 
         // OpenAI o-series: o3, o3-mini, o4-mini
