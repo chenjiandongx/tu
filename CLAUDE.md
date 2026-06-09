@@ -27,15 +27,9 @@ make restart        # Restart the app
 
 ## Project Constraints
 
-- **English only** — all code, comments, commit messages, variable names, and UI strings
-- Minimize external dependencies — only add one when the benefit clearly outweighs the maintenance cost
+- **English only** for all code, comments, commit messages, variable names, and UI strings
+- Minimize external dependencies; only add one when the benefit clearly outweighs the maintenance cost
 - Instructions in this file take precedence over any skill or agent workflow. When a skill's instructions conflict, follow this file
-
-## Code Style
-
-- No comments unless the *why* is non-obvious (hidden constraint, subtle invariant, workaround)
-- One primary type per file, filename matches type name
-- Default to `internal` access; use `private` for implementation details, `public` only when needed for tests
 
 ## Commit Conventions
 
@@ -75,45 +69,52 @@ PR titles must follow the same `<type>: <summary>` format.
 
 ### 1. Planning
 
-Write plans to `.claude/plans/` as markdown files **before writing any code**. Do not begin implementation until the plan file exists. File name format: `$date-$name.md` (e.g., `2026-06-08-makefile-overhaul.md`).
+Write plans to `.claude/plans/` as markdown files **before writing any code**. Do not begin implementation until the plan file exists. File name format: `$date-$name.md` (e.g. `2026-06-08-makefile-overhaul.md`).
 
 ```markdown
 # Plan: <short title>
 
 ## Context
-Why this change is needed — the problem, motivation, or intended outcome.
+Why this change is needed, the problem, motivation, or intended outcome.
 
 ## Phase N: <phase title>
-**Files:** list specific files to create or modify
-**Goal:** verifiable outcome (what must be true when this phase is done)
-**Validation:** how to verify — test command, build check, or manual test
+
+**Files:** `path/to/FileA.swift`, `path/to/FileB.swift`
+**Goal:** one sentence describing the verifiable outcome
+**Validation:** `make test` / `make build` / manual check
+
+### Changes
+- Add `TypeName` with properties X, Y, Z
+- Modify `func foo()` to handle case N
+- Wire `ViewA` to `ViewModelB` via `.onAppear`
 
 ## Phase N+1: ...
 ```
 
 Rules:
-- Break work into phases where each phase produces a self-contained, testable increment
-- Every phase must list **concrete file paths** and a **validation method** (`make test`, `make build`, `make dev-reload`, or manual check)
-- Scope phases to minimize rollback cost — prefer small verified steps over large batch changes
+- Plans must have at least 4 phases. Add more when the task warrants finer granularity.
+- Break work into phases where each phase produces a self-contained, testable increment.
+- Every phase must list **concrete file paths** and a **validation method** (`make test`, `make build`, `make dev-reload`, or manual check).
+- Scope phases to minimize rollback cost. Prefer small verified steps over large batch changes.
 
 ### 2. Execution
 
-Once execution starts, do not stop until all phases are complete. If you encounter a blocker, resolve it and continue — do not hand it back to the user unfinished.
+Execute plans using `/goal` mode. Once execution starts, do not stop until all phases are complete. If you encounter a blocker, resolve it and continue without handing it back to the user unfinished.
 
 For each phase, execute all four steps **before moving to the next phase**:
 
-1. **Implement** the changes described in the phase
+1. **Implement** the changes described in the phase.
 2. **Verify** the phase goal is met:
-   - All changes: `make test` then `make build` — both must pass
-   - UI changes: additionally run `make reload`, wait 5s for data to load, then `make screenshot` and inspect `/tmp/tu-screenshot.png` via the Read tool
-   - If tests or build fail, fix before proceeding to the next phase
-3. **Review** the changes — check for bugs, logic errors, and adherence to project conventions
-4. **Commit** with a message following the Commit Conventions format — do not batch multiple phases into one commit
+   - All changes: `make test` then `make build`. Both must pass.
+   - UI changes: additionally run `make reload`, wait 5s for data to load, then `make screenshot` and inspect `/tmp/tu-screenshot.png` via the Read tool.
+   - If tests or build fail, fix before proceeding to the next phase.
+3. **Commit** with a message following the Commit Conventions format. Do not batch multiple phases into one commit.
 
 ### 3. Post-Plan
 
 After all phases are complete:
 
-1. Run a final `make test && make build` to confirm everything works together
-2. Update the plan document to mark all phases as complete
-3. Review all commits end-to-end (`git log` + `git diff`) and output a summary: what was built, key decisions, files modified, suggested next steps
+1. **Verify** with a final `make test && make build` to confirm everything works together.
+2. **Review** all changes with at least two passes. First pass: run `/review` for bugs, logic errors, and correctness. Second pass: run `/simplify` for project conventions, code style, and simplicity.
+3. **Summarize** by reviewing all commits end-to-end (`git log` + `git diff`) and output what was built, key decisions, files modified, and suggested next steps.
+4. **Close** by updating the plan document to mark all phases as complete.
