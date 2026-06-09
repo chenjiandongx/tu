@@ -79,17 +79,15 @@ import Testing
     let cache = CacheStore()
     cache.fullRebuild()
 
-    let msgs = [
+    let claudeMsgs = [
         AssistantMessage(agent: .claudeCode, date: "2026-06-05", sessionId: "s1", projectPath: "/a", model: "claude-sonnet-4-20250514", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "mu-d1", filePath: "/f1"),
         AssistantMessage(agent: .claudeCode, date: "2026-06-05", sessionId: "s2", projectPath: "/a", model: "claude-sonnet-4-20250514", inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "mu-d2", filePath: "/f1"),
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", sessionId: "s3", projectPath: "/a", model: "claude-opus-4-20250514", inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "mu-d3", filePath: "/f2"),
-        AssistantMessage(agent: .codex, date: "2026-06-05", sessionId: "s4", projectPath: "/a", model: "gpt-4.1", inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "mu-d4", filePath: "/f3")
+        AssistantMessage(agent: .claudeCode, date: "2026-06-05", sessionId: "s3", projectPath: "/a", model: "claude-opus-4-20250514", inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "mu-d3", filePath: "/f2")
     ]
-    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
+    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: claudeMsgs, agent: .claudeCode, fullReplace: true)
 
-    // Also insert codex messages
-    let codexMsgs = [msgs[3]]
-    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: codexMsgs, agent: .codex, fullReplace: true)
+    let codexMsg = AssistantMessage(agent: .codex, date: "2026-06-05", sessionId: "s4", projectPath: "/a", model: "gpt-4.1", inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "mu-d4", filePath: "/f3")
+    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [codexMsg], agent: .codex, fullReplace: true)
 
     // All agents
     let all = cache.getModelUsage(agent: nil)
@@ -105,7 +103,9 @@ import Testing
     let claude = cache.getModelUsage(agent: .claudeCode)
     #expect(claude.count == 2)
     #expect(claude[0].model == "claude-opus-4-20250514")
+    #expect(claude[0].totalTokens == 220)
     #expect(claude[1].model == "claude-sonnet-4-20250514")
+    #expect(claude[1].totalTokens == 165)
 }
 
 @Test func testModelFriendlyName() {
