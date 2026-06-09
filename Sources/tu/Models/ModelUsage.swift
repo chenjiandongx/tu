@@ -9,18 +9,27 @@ struct ModelUsage: Sendable {
     static func friendlyName(_ raw: String) -> String {
         if raw.isEmpty || raw == "unknown" { return "Unknown" }
 
-        // Strip date suffix: -20250514
         let name = raw.replacingOccurrences(of: "-\\d{8}$", with: "", options: .regularExpression)
 
-        // Claude models: claude-{family}-{version}
+        // Claude models — two formats:
+        // New: claude-{tier}-{version}       e.g. claude-sonnet-4-20250514
+        // Old: claude-{major}-{minor}-{tier}  e.g. claude-3-5-sonnet-20241022
         if name.hasPrefix("claude-") {
-            let rest = name.dropFirst("claude-".count)
-            if let dash = rest.firstIndex(of: "-") {
-                let family = String(rest[rest.startIndex..<dash]).capitalized
-                let version = String(rest[rest.index(dash, offsetBy: 1)...]).replacingOccurrences(of: "-", with: ".")
-                return "\(family) \(version)"
+            let parts = name.dropFirst("claude-".count).components(separatedBy: "-")
+            let tiers: Set<String> = ["sonnet", "opus", "haiku"]
+            if let tierIdx = parts.firstIndex(where: { tiers.contains($0) }) {
+                let tier = parts[tierIdx].capitalized
+                if tierIdx == 0 {
+                    // New format: version comes after tier
+                    let version = parts[(tierIdx + 1)...].joined(separator: ".")
+                    return version.isEmpty ? tier : "\(tier) \(version)"
+                } else {
+                    // Old format: version comes before tier
+                    let version = parts[..<tierIdx].joined(separator: ".")
+                    return version.isEmpty ? tier : "\(tier) \(version)"
+                }
             }
-            return String(rest).capitalized
+            return name.dropFirst("claude-".count).capitalized
         }
 
         // GPT models: gpt-4.1, gpt-4o-mini

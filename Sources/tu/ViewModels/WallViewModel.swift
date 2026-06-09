@@ -71,12 +71,7 @@ final class WallViewModel {
             }
 
             rebuildWallData()
-            if selectedTab == .project {
-                rebuildProjectData()
-            }
-            if selectedTab == .model {
-                rebuildModelData()
-            }
+            rebuildTabData()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -90,22 +85,12 @@ final class WallViewModel {
     func changeAgent(_ filter: AgentFilter) {
         selectedAgent = filter
         rebuildWallData()
-        if selectedTab == .project {
-            rebuildProjectData()
-        }
-        if selectedTab == .model {
-            rebuildModelData()
-        }
+        rebuildTabData()
     }
 
     func changeTab(_ tab: DisplayTab) {
         selectedTab = tab
-        if tab == .project {
-            rebuildProjectData()
-        }
-        if tab == .model {
-            rebuildModelData()
-        }
+        rebuildTabData()
     }
 
     private func rebuildWallData() {
@@ -131,20 +116,12 @@ final class WallViewModel {
         }
     }
 
-    private func rebuildProjectData() {
-        switch selectedAgent {
-        case .all:
-            projectStats = cache.getProjectUsage(agent: nil)
-        case .agent(let agent):
+    private func rebuildTabData() {
+        let agent: Agent? = if case .agent(let a) = selectedAgent { a } else { nil }
+        if selectedTab == .project {
             projectStats = cache.getProjectUsage(agent: agent)
         }
-    }
-
-    private func rebuildModelData() {
-        switch selectedAgent {
-        case .all:
-            modelStats = cache.getModelUsage(agent: nil)
-        case .agent(let agent):
+        if selectedTab == .model {
             modelStats = cache.getModelUsage(agent: agent)
         }
     }
