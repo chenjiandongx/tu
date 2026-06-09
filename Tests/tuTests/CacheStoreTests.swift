@@ -80,10 +80,10 @@ import Testing
     cache.fullRebuild()
 
     let msgs = [
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", sessionId: "s1", projectPath: "/a", model: "claude-sonnet-4-20250514", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "d1", filePath: "/f1"),
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", sessionId: "s2", projectPath: "/a", model: "claude-sonnet-4-20250514", inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "d2", filePath: "/f1"),
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", sessionId: "s3", projectPath: "/a", model: "claude-opus-4-20250514", inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "d3", filePath: "/f2"),
-        AssistantMessage(agent: .codex, date: "2026-06-05", sessionId: "s4", projectPath: "/a", model: "gpt-4.1", inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "d4", filePath: "/f3")
+        AssistantMessage(agent: .claudeCode, date: "2026-06-05", sessionId: "s1", projectPath: "/a", model: "claude-sonnet-4-20250514", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "mu-d1", filePath: "/f1"),
+        AssistantMessage(agent: .claudeCode, date: "2026-06-05", sessionId: "s2", projectPath: "/a", model: "claude-sonnet-4-20250514", inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "mu-d2", filePath: "/f1"),
+        AssistantMessage(agent: .claudeCode, date: "2026-06-05", sessionId: "s3", projectPath: "/a", model: "claude-opus-4-20250514", inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "mu-d3", filePath: "/f2"),
+        AssistantMessage(agent: .codex, date: "2026-06-05", sessionId: "s4", projectPath: "/a", model: "gpt-4.1", inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "mu-d4", filePath: "/f3")
     ]
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
 
@@ -111,7 +111,9 @@ import Testing
 @Test func testModelFriendlyName() {
     #expect(ModelUsage.friendlyName("claude-sonnet-4-20250514") == "Sonnet 4")
     #expect(ModelUsage.friendlyName("claude-opus-4-20250514") == "Opus 4")
-    #expect(ModelUsage.friendlyName("claude-haiku-3-5-20241022") == "Haiku 3.5")
+    #expect(ModelUsage.friendlyName("claude-3-5-sonnet-20241022") == "Sonnet 3.5")
+    #expect(ModelUsage.friendlyName("claude-3-opus-20240229") == "Opus 3")
+    #expect(ModelUsage.friendlyName("claude-3-haiku-20240307") == "Haiku 3")
     #expect(ModelUsage.friendlyName("gpt-4.1") == "GPT-4.1")
     #expect(ModelUsage.friendlyName("gpt-4o-mini") == "GPT-4o Mini")
     #expect(ModelUsage.friendlyName("o3") == "o3")
