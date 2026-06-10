@@ -138,8 +138,6 @@ private enum FileParser {
         }
         let (date, hour) = (parsed.date, parsed.hour)
 
-        guard !date.isEmpty else { return nil }
-
         let sessionId = json["sessionId"] as? String ?? ""
         let cwd = json["cwd"] as? String ?? ""
 

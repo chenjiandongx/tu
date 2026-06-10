@@ -57,6 +57,8 @@ private enum CodexFileParser {
 
         let fmtFull = ISO8601DateFormatter()
         fmtFull.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let fmtBasic = ISO8601DateFormatter()
+        fmtBasic.formatOptions = [.withInternetDateTime]
 
         var sessionId = fileURL.deletingPathExtension().lastPathComponent
         var projectPath = ""
@@ -77,7 +79,7 @@ private enum CodexFileParser {
                 if !lineData.isEmpty, let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] {
                     processLine(json, filePath: filePath, sessionId: &sessionId,
                                 projectPath: &projectPath, lastModel: &lastModel,
-                                prevTotal: &prevTotal, messages: &messages, fmtFull: fmtFull)
+                                prevTotal: &prevTotal, messages: &messages, fmtFull: fmtFull, fmtBasic: fmtBasic)
                 }
             }
 
@@ -87,7 +89,7 @@ private enum CodexFileParser {
         if !buffer.isEmpty, let json = try? JSONSerialization.jsonObject(with: buffer) as? [String: Any] {
             processLine(json, filePath: filePath, sessionId: &sessionId,
                         projectPath: &projectPath, lastModel: &lastModel,
-                        prevTotal: &prevTotal, messages: &messages, fmtFull: fmtFull)
+                        prevTotal: &prevTotal, messages: &messages, fmtFull: fmtFull, fmtBasic: fmtBasic)
         }
 
         return messages
@@ -101,7 +103,8 @@ private enum CodexFileParser {
         lastModel: inout String,
         prevTotal: inout CumulativeTokens?,
         messages: inout [AssistantMessage],
-        fmtFull: ISO8601DateFormatter
+        fmtFull: ISO8601DateFormatter,
+        fmtBasic: ISO8601DateFormatter
     ) {
         let type = json["type"] as? String ?? ""
 
@@ -157,7 +160,7 @@ private enum CodexFileParser {
                         rawTimestamp: rawTimestamp, filePath: filePath, sessionId: sessionId, projectPath: projectPath,
                         model: model, inputTokens: max(0, deltaInput - deltaCached),
                         outputTokens: deltaOutput, cacheCreation: 0, cacheRead: deltaCached,
-                        fmtFull: fmtFull
+                        fmtFull: fmtFull, fmtBasic: fmtBasic
                     ) {
                         messages.append(msg)
                     }
@@ -170,7 +173,7 @@ private enum CodexFileParser {
                         model: model, inputTokens: fresh,
                         outputTokens: current.output + current.reasoningOutput,
                         cacheCreation: 0, cacheRead: current.cachedInput,
-                        fmtFull: fmtFull
+                        fmtFull: fmtFull, fmtBasic: fmtBasic
                     ) {
                         messages.append(msg)
                     }
@@ -188,7 +191,7 @@ private enum CodexFileParser {
                     rawTimestamp: rawTimestamp, filePath: filePath, sessionId: sessionId, projectPath: projectPath,
                     model: model, inputTokens: max(0, rawInput - cachedRead),
                     outputTokens: output, cacheCreation: 0, cacheRead: cachedRead,
-                    fmtFull: fmtFull
+                    fmtFull: fmtFull, fmtBasic: fmtBasic
                 ) {
                     messages.append(msg)
                 }
@@ -209,19 +212,13 @@ private enum CodexFileParser {
     private static func makeMessage(
         rawTimestamp: String, filePath: String, sessionId: String, projectPath: String, model: String,
         inputTokens: Int, outputTokens: Int, cacheCreation: Int, cacheRead: Int,
-        fmtFull: ISO8601DateFormatter
+        fmtFull: ISO8601DateFormatter, fmtBasic: ISO8601DateFormatter
     ) -> AssistantMessage? {
-        let dateStr: String
-        let hour: Int
-        if let dt = fmtFull.date(from: rawTimestamp) {
-            (dateStr, hour) = dateAndHour(from: dt)
-        } else if let ts = Double(rawTimestamp), ts > 0 {
-            let interval = ts > 1_000_000_000_000 ? ts / 1000 : ts
-            (dateStr, hour) = dateAndHour(from: Date(timeIntervalSince1970: interval))
-        } else {
+        guard let parsed = parseTimestamp(rawTimestamp as Any, formatterFull: fmtFull, formatterBasic: fmtBasic),
+              !parsed.date.isEmpty else {
             return nil
         }
-        guard !dateStr.isEmpty else { return nil }
+        let (dateStr, hour) = (parsed.date, parsed.hour)
 
         let dedupKey = [sessionId, rawTimestamp, model,
                         String(inputTokens), String(outputTokens),
