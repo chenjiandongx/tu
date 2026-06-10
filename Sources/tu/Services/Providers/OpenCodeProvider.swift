@@ -121,7 +121,7 @@ struct OpenCodeProvider: AgentProvider {
 
             guard inputTokens > 0 || outputTokens > 0 else { continue }
 
-            guard let dateHour = extractDateAndHour(from: time?["created"], fmtFull: fmtFull, fmtBasic: fmtBasic) else { continue }
+            guard let dateHour = parseTimestamp(time?["created"], formatterFull: fmtFull, formatterBasic: fmtBasic) else { continue }
 
             messages.append(ParsedMessage(
                 messageId: messageId,
@@ -146,11 +146,6 @@ struct OpenCodeProvider: AgentProvider {
     }
 
     // MARK: - Helpers
-
-    private func extractDateAndHour(from value: Any?, fmtFull: ISO8601DateFormatter, fmtBasic: ISO8601DateFormatter) -> (date: String, hour: Int)? {
-        guard let value else { return nil }
-        return parseTimestamp(value, formatterFull: fmtFull, formatterBasic: fmtBasic)
-    }
 
     private func fileMtime(_ url: URL) -> Int {
         Int((try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate?.timeIntervalSince1970 ?? 0)
