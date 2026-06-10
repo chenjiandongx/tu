@@ -83,7 +83,6 @@ final class WallViewModel {
         selectedMetric = metric
         hourlyCacheDate = nil
         rebuildWallData()
-        loadHourlyData()
     }
 
     func changeAgent(_ filter: AgentFilter) {
@@ -91,7 +90,6 @@ final class WallViewModel {
         hourlyCacheDate = nil
         rebuildWallData()
         rebuildTabData()
-        loadHourlyData()
     }
 
     func changeTab(_ tab: DisplayTab) {
