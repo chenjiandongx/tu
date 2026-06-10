@@ -66,15 +66,7 @@ private enum FileParser {
                 buffer = buffer[(newlineIndex + 1)...]
                 if !lineData.isEmpty {
                     if let parsed = parseLineWithMeta(lineData, filePath: filePath) {
-                        let (messageId, msg, outputTokens, hasStopReason) = parsed
-                        if let existing = dedup[messageId] {
-                            if (hasStopReason && !existing.hasStopReason) ||
-                                (hasStopReason == existing.hasStopReason && outputTokens > existing.outputTokens) {
-                                dedup[messageId] = (msg, outputTokens, hasStopReason)
-                            }
-                        } else {
-                            dedup[messageId] = (msg, outputTokens, hasStopReason)
-                        }
+                        upsertDedup(parsed, into: &dedup)
                     }
                 }
             }
@@ -84,24 +76,31 @@ private enum FileParser {
 
         if !buffer.isEmpty {
             if let parsed = parseLineWithMeta(buffer, filePath: filePath) {
-                let (messageId, msg, outputTokens, hasStopReason) = parsed
-                if let existing = dedup[messageId] {
-                    if (hasStopReason && !existing.hasStopReason) ||
-                        (hasStopReason == existing.hasStopReason && outputTokens > existing.outputTokens) {
-                        dedup[messageId] = (msg, outputTokens, hasStopReason)
-                    }
-                } else {
-                    dedup[messageId] = (msg, outputTokens, hasStopReason)
-                }
+                upsertDedup(parsed, into: &dedup)
             }
         }
 
         return dedup.values.filter(\.hasStopReason).map(\.msg)
     }
 
+    private static func upsertDedup(
+        _ parsed: (msg: AssistantMessage, outputTokens: Int, hasStopReason: Bool),
+        into dedup: inout [String: (msg: AssistantMessage, outputTokens: Int, hasStopReason: Bool)]
+    ) {
+        let key = parsed.msg.dedupKey
+        if let existing = dedup[key] {
+            if (parsed.hasStopReason && !existing.hasStopReason) ||
+                (parsed.hasStopReason == existing.hasStopReason && parsed.outputTokens > existing.outputTokens) {
+                dedup[key] = parsed
+            }
+        } else {
+            dedup[key] = parsed
+        }
+    }
+
     private static func parseLineWithMeta(
         _ lineData: Data, filePath: String
-    ) -> (messageId: String, msg: AssistantMessage, outputTokens: Int, hasStopReason: Bool)? {
+    ) -> (msg: AssistantMessage, outputTokens: Int, hasStopReason: Bool)? {
         guard lineData.count > 30 else { return nil }
 
         guard let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
@@ -167,6 +166,6 @@ private enum FileParser {
             dedupKey: messageId,
             filePath: filePath
         )
-        return (messageId, msg, outputTokens, hasStopReason)
+        return (msg, outputTokens, hasStopReason)
     }
 }
