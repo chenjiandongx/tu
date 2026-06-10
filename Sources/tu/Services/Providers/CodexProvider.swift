@@ -55,6 +55,9 @@ private enum CodexFileParser {
         defer { try? handle.close() }
         let filePath = fileURL.path
 
+        let fmtFull = ISO8601DateFormatter()
+        fmtFull.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+
         var sessionId = fileURL.deletingPathExtension().lastPathComponent
         var projectPath = ""
         var lastModel = ""
@@ -74,7 +77,7 @@ private enum CodexFileParser {
                 if !lineData.isEmpty, let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] {
                     processLine(json, filePath: filePath, sessionId: &sessionId,
                                 projectPath: &projectPath, lastModel: &lastModel,
-                                prevTotal: &prevTotal, messages: &messages)
+                                prevTotal: &prevTotal, messages: &messages, fmtFull: fmtFull)
                 }
             }
 
@@ -84,7 +87,7 @@ private enum CodexFileParser {
         if !buffer.isEmpty, let json = try? JSONSerialization.jsonObject(with: buffer) as? [String: Any] {
             processLine(json, filePath: filePath, sessionId: &sessionId,
                         projectPath: &projectPath, lastModel: &lastModel,
-                        prevTotal: &prevTotal, messages: &messages)
+                        prevTotal: &prevTotal, messages: &messages, fmtFull: fmtFull)
         }
 
         return messages
@@ -97,7 +100,8 @@ private enum CodexFileParser {
         projectPath: inout String,
         lastModel: inout String,
         prevTotal: inout CumulativeTokens?,
-        messages: inout [AssistantMessage]
+        messages: inout [AssistantMessage],
+        fmtFull: ISO8601DateFormatter
     ) {
         let type = json["type"] as? String ?? ""
 
@@ -152,7 +156,8 @@ private enum CodexFileParser {
                     if let msg = makeMessage(
                         rawTimestamp: rawTimestamp, filePath: filePath, sessionId: sessionId, projectPath: projectPath,
                         model: model, inputTokens: max(0, deltaInput - deltaCached),
-                        outputTokens: deltaOutput, cacheCreation: 0, cacheRead: deltaCached
+                        outputTokens: deltaOutput, cacheCreation: 0, cacheRead: deltaCached,
+                        fmtFull: fmtFull
                     ) {
                         messages.append(msg)
                     }
@@ -164,7 +169,8 @@ private enum CodexFileParser {
                         rawTimestamp: rawTimestamp, filePath: filePath, sessionId: sessionId, projectPath: projectPath,
                         model: model, inputTokens: fresh,
                         outputTokens: current.output + current.reasoningOutput,
-                        cacheCreation: 0, cacheRead: current.cachedInput
+                        cacheCreation: 0, cacheRead: current.cachedInput,
+                        fmtFull: fmtFull
                     ) {
                         messages.append(msg)
                     }
@@ -181,7 +187,8 @@ private enum CodexFileParser {
                 if let msg = makeMessage(
                     rawTimestamp: rawTimestamp, filePath: filePath, sessionId: sessionId, projectPath: projectPath,
                     model: model, inputTokens: max(0, rawInput - cachedRead),
-                    outputTokens: output, cacheCreation: 0, cacheRead: cachedRead
+                    outputTokens: output, cacheCreation: 0, cacheRead: cachedRead,
+                    fmtFull: fmtFull
                 ) {
                     messages.append(msg)
                 }
@@ -201,13 +208,12 @@ private enum CodexFileParser {
 
     private static func makeMessage(
         rawTimestamp: String, filePath: String, sessionId: String, projectPath: String, model: String,
-        inputTokens: Int, outputTokens: Int, cacheCreation: Int, cacheRead: Int
+        inputTokens: Int, outputTokens: Int, cacheCreation: Int, cacheRead: Int,
+        fmtFull: ISO8601DateFormatter
     ) -> AssistantMessage? {
         let dateStr: String
         let hour: Int
-        let fmt = ISO8601DateFormatter()
-        fmt.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let dt = fmt.date(from: rawTimestamp) {
+        if let dt = fmtFull.date(from: rawTimestamp) {
             (dateStr, hour) = dateAndHour(from: dt)
         } else if let ts = Double(rawTimestamp), ts > 0 {
             let interval = ts > 1_000_000_000_000 ? ts / 1000 : ts

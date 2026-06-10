@@ -1,6 +1,14 @@
 import Foundation
 
 struct WallDataBuilder {
+    private static let formatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        f.locale = Locale(identifier: "en_US_POSIX")
+        return f
+    }()
+    private static let calendar = Calendar(identifier: .gregorian)
+
     func build(dailyUsage: [String: DailyUsage], metric: Metric, dateRange: (first: String, last: String)? = nil) -> WallData {
         guard !dailyUsage.isEmpty else {
             return WallData(days: [], metric: metric, summary: .empty, projects: [], models: [])
@@ -117,14 +125,12 @@ struct WallDataBuilder {
     }
 
     private func enumerateDates(from start: String, to end: String) -> [String] {
-        let cal = Calendar(identifier: .gregorian)
-
         // Align start to the Sunday on or before start
         let alignedStart: String
         if let startDate = parseDate(start) {
-            let weekday = cal.component(.weekday, from: startDate) // 1=Sunday
+            let weekday = Self.calendar.component(.weekday, from: startDate) // 1=Sunday
             let daysBack = weekday - 1
-            if daysBack > 0, let sunday = cal.date(byAdding: .day, value: -daysBack, to: startDate) {
+            if daysBack > 0, let sunday = Self.calendar.date(byAdding: .day, value: -daysBack, to: startDate) {
                 alignedStart = formatDateString(sunday)
             } else {
                 alignedStart = start
@@ -136,9 +142,9 @@ struct WallDataBuilder {
         // Extend end to the Saturday of that week so every column is complete
         let alignedEnd: String
         if let endDate = parseDate(end) {
-            let weekday = cal.component(.weekday, from: endDate) // 1=Sun ... 7=Sat
+            let weekday = Self.calendar.component(.weekday, from: endDate) // 1=Sun ... 7=Sat
             let daysForward = 7 - weekday
-            if daysForward > 0, let saturday = cal.date(byAdding: .day, value: daysForward, to: endDate) {
+            if daysForward > 0, let saturday = Self.calendar.date(byAdding: .day, value: daysForward, to: endDate) {
                 alignedEnd = formatDateString(saturday)
             } else {
                 alignedEnd = end
@@ -158,40 +164,26 @@ struct WallDataBuilder {
     }
 
     private func parseDate(_ date: String) -> Date? {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        return formatter.date(from: date)
+        Self.formatter.date(from: date)
     }
 
     private func formatDateString(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        return formatter.string(from: date)
+        Self.formatter.string(from: date)
     }
 
     private func addDays(_ date: String, _ amount: Int) -> String? {
-        let cal = Calendar(identifier: .gregorian)
         var comps = DateComponents()
         comps.year = Int(date.prefix(4))
         comps.month = Int(date.dropFirst(5).prefix(2))
         comps.day = Int(date.suffix(2))
-        guard let d = cal.date(from: comps) else { return nil }
-        guard let result = cal.date(byAdding: .day, value: amount, to: d) else { return nil }
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        return formatter.string(from: result)
+        guard let d = Self.calendar.date(from: comps) else { return nil }
+        guard let result = Self.calendar.date(byAdding: .day, value: amount, to: d) else { return nil }
+        return Self.formatter.string(from: result)
     }
 
     private func daysBetween(_ start: String, _ end: String) -> Int {
-        let cal = Calendar(identifier: .gregorian)
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        guard let s = formatter.date(from: start), let e = formatter.date(from: end) else { return 0 }
-        return cal.dateComponents([.day], from: s, to: e).day ?? 0
+        guard let s = Self.formatter.date(from: start), let e = Self.formatter.date(from: end) else { return 0 }
+        return Self.calendar.dateComponents([.day], from: s, to: e).day ?? 0
     }
 
     private func quantile(_ sorted: [Int], _ q: Double) -> Int {
@@ -206,10 +198,7 @@ struct WallDataBuilder {
     }
 
     private func todayString() -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        return formatter.string(from: Date())
+        Self.formatter.string(from: Date.now)
     }
 }
 

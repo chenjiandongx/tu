@@ -66,6 +66,11 @@ struct OpenCodeProvider: AgentProvider {
         guard sqlite3_open_v2(dbURL.path, &db, flags, nil) == SQLITE_OK, let db else { return [] }
         defer { sqlite3_close(db) }
 
+        let fmtFull = ISO8601DateFormatter()
+        fmtFull.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let fmtBasic = ISO8601DateFormatter()
+        fmtBasic.formatOptions = [.withInternetDateTime]
+
         var sessionDirs = [String: String]()
         var dirStmt: OpaquePointer?
         let dirSQL = "SELECT id, directory FROM session"
@@ -115,7 +120,7 @@ struct OpenCodeProvider: AgentProvider {
 
             guard inputTokens > 0 || outputTokens > 0 else { continue }
 
-            guard let dateHour = extractDateAndHour(from: time?["created"]) else { continue }
+            guard let dateHour = extractDateAndHour(from: time?["created"], fmtFull: fmtFull, fmtBasic: fmtBasic) else { continue }
 
             messages.append(ParsedMessage(
                 messageId: messageId,
@@ -141,34 +146,12 @@ struct OpenCodeProvider: AgentProvider {
 
     // MARK: - Helpers
 
-    private func extractDateAndHour(from value: Any?) -> (date: String, hour: Int)? {
+    private func extractDateAndHour(from value: Any?, fmtFull: ISO8601DateFormatter, fmtBasic: ISO8601DateFormatter) -> (date: String, hour: Int)? {
         guard let value else { return nil }
-        if let ts = value as? String {
-            return parseTimestampAndHour(ts)
-        } else if let ts = value as? Double {
-            let interval = ts > 1_000_000_000_000 ? ts / 1000 : ts
-            return dateAndHour(from: Date(timeIntervalSince1970: interval))
-        } else if let ts = value as? Int {
-            let interval = ts > 1_000_000_000 ? Double(ts) / 1000 : Double(ts)
-            return dateAndHour(from: Date(timeIntervalSince1970: interval))
-        }
-        return nil
+        return parseTimestamp(value, formatterFull: fmtFull, formatterBasic: fmtBasic)
     }
 
     private func fileMtime(_ url: URL) -> Int {
         Int((try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate?.timeIntervalSince1970 ?? 0)
-    }
-
-    private func parseTimestampAndHour(_ ts: String) -> (date: String, hour: Int) {
-        let fmt = ISO8601DateFormatter()
-        fmt.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let dt = fmt.date(from: ts) {
-            return dateAndHour(from: dt)
-        }
-        fmt.formatOptions = [.withInternetDateTime]
-        if let dt = fmt.date(from: ts) {
-            return dateAndHour(from: dt)
-        }
-        return ("", 0)
     }
 }

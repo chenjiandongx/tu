@@ -52,6 +52,11 @@ private enum FileParser {
         defer { try? handle.close() }
         let filePath = fileURL.path
 
+        let fmtFull = ISO8601DateFormatter()
+        fmtFull.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let fmtBasic = ISO8601DateFormatter()
+        fmtBasic.formatOptions = [.withInternetDateTime]
+
         var dedup: [String: (msg: AssistantMessage, outputTokens: Int, hasStopReason: Bool)] = [:]
         var buffer = Data()
         let newline = UInt8(ascii: "\n")
@@ -65,7 +70,7 @@ private enum FileParser {
                 let lineData = buffer[..<newlineIndex]
                 buffer = buffer[(newlineIndex + 1)...]
                 if !lineData.isEmpty {
-                    if let parsed = parseLineWithMeta(lineData, filePath: filePath) {
+                    if let parsed = parseLineWithMeta(lineData, filePath: filePath, fmtFull: fmtFull, fmtBasic: fmtBasic) {
                         upsertDedup(parsed, into: &dedup)
                     }
                 }
@@ -75,7 +80,7 @@ private enum FileParser {
         }
 
         if !buffer.isEmpty {
-            if let parsed = parseLineWithMeta(buffer, filePath: filePath) {
+            if let parsed = parseLineWithMeta(buffer, filePath: filePath, fmtFull: fmtFull, fmtBasic: fmtBasic) {
                 upsertDedup(parsed, into: &dedup)
             }
         }
@@ -99,7 +104,8 @@ private enum FileParser {
     }
 
     private static func parseLineWithMeta(
-        _ lineData: Data, filePath: String
+        _ lineData: Data, filePath: String,
+        fmtFull: ISO8601DateFormatter, fmtBasic: ISO8601DateFormatter
     ) -> (msg: AssistantMessage, outputTokens: Int, hasStopReason: Bool)? {
         guard lineData.count > 30 else { return nil }
 
@@ -126,26 +132,11 @@ private enum FileParser {
 
         guard inputTokens > 0 || outputTokens > 0 else { return nil }
 
-        let timestamp = json["timestamp"]
-        let date: String
-        let hour: Int
-        if let ts = timestamp as? String {
-            let fmt = ISO8601DateFormatter()
-            fmt.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            if let dt = fmt.date(from: ts) {
-                (date, hour) = dateAndHour(from: dt)
-            } else {
-                fmt.formatOptions = [.withInternetDateTime]
-                guard let dt = fmt.date(from: ts) else { return nil }
-                (date, hour) = dateAndHour(from: dt)
-            }
-        } else if let ts = timestamp as? Double {
-            let interval = ts > 1_000_000_000_000 ? ts / 1000 : ts
-            let dt = Date(timeIntervalSince1970: interval)
-            (date, hour) = dateAndHour(from: dt)
-        } else {
+        guard let parsed = parseTimestamp(json["timestamp"], formatterFull: fmtFull, formatterBasic: fmtBasic),
+              !parsed.date.isEmpty else {
             return nil
         }
+        let (date, hour) = (parsed.date, parsed.hour)
 
         guard !date.isEmpty else { return nil }
 
