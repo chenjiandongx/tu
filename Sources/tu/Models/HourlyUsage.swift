@@ -6,6 +6,7 @@ struct HourlyUsage: Sendable, Identifiable {
     let outputTokens: Int
     let cacheCreationTokens: Int
     let cacheReadTokens: Int
+    let requestCount: Int
 
     var id: Int { hour }
 
@@ -20,10 +21,11 @@ struct HourlyUsage: Sendable, Identifiable {
         case .outputTokens: outputTokens
         case .cacheTokens: cacheCreationTokens + cacheReadTokens
         case .sessionCount: 0
+        case .requestCount: requestCount
         }
     }
 
     static func empty(hour: Int) -> HourlyUsage {
-        HourlyUsage(hour: hour, inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0)
+        HourlyUsage(hour: hour, inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0, requestCount: 0)
     }
 }

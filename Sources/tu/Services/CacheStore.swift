@@ -29,6 +29,7 @@ final class CacheStore: @unchecked Sendable {
         self.db = db
         if dbPath == nil { sqlite3_busy_timeout(db, 5000) }
         createSchema()
+        migrateSchema()
     }
 
     deinit {
@@ -46,6 +47,7 @@ final class CacheStore: @unchecked Sendable {
             output_tokens INTEGER NOT NULL DEFAULT 0,
             cache_creation_tokens INTEGER NOT NULL DEFAULT 0,
             cache_read_tokens INTEGER NOT NULL DEFAULT 0,
+            request_count INTEGER NOT NULL DEFAULT 0,
             session_count INTEGER NOT NULL DEFAULT 0,
             sessions_json TEXT NOT NULL DEFAULT '{}',
             models_json TEXT NOT NULL DEFAULT '[]',
@@ -69,6 +71,7 @@ final class CacheStore: @unchecked Sendable {
             output_tokens INTEGER NOT NULL DEFAULT 0,
             cache_creation_tokens INTEGER NOT NULL DEFAULT 0,
             cache_read_tokens INTEGER NOT NULL DEFAULT 0,
+            request_count INTEGER NOT NULL DEFAULT 0,
             session_count INTEGER NOT NULL DEFAULT 0,
             sessions_json TEXT NOT NULL DEFAULT '{}',
             PRIMARY KEY (project_path, agent)
@@ -94,6 +97,24 @@ final class CacheStore: @unchecked Sendable {
         exec("CREATE INDEX IF NOT EXISTS idx_parsed_messages_file ON parsed_messages (file_path, agent)")
         exec("CREATE INDEX IF NOT EXISTS idx_parsed_messages_hourly ON parsed_messages (date, agent, hour)")
         exec("CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, model)")
+    }
+
+    private func migrateSchema() {
+        guard let db else { return }
+        let columns: [(table: String, column: String)] = [
+            ("daily_usage", "request_count"),
+            ("project_usage", "request_count")
+        ]
+        for (table, column) in columns {
+            var stmt: OpaquePointer?
+            let sql = "SELECT \(column) FROM \(table) LIMIT 0"
+            if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_finalize(stmt)
+            } else {
+                sqlite3_finalize(stmt)
+                exec("ALTER TABLE \(table) ADD COLUMN \(column) INTEGER NOT NULL DEFAULT 0")
+            }
+        }
     }
 
     // MARK: - Incremental scan support
@@ -210,6 +231,7 @@ final class CacheStore: @unchecked Sendable {
             SELECT date,
                    SUM(input_tokens), SUM(output_tokens),
                    SUM(cache_creation_tokens), SUM(cache_read_tokens),
+                   COUNT(*),
                    GROUP_CONCAT(DISTINCT CASE WHEN session_id != '' THEN session_id END),
                    GROUP_CONCAT(DISTINCT model),
                    GROUP_CONCAT(DISTINCT CASE WHEN project_path != '' THEN project_path END)
@@ -222,17 +244,18 @@ final class CacheStore: @unchecked Sendable {
         let upsertSQL = """
             INSERT OR REPLACE INTO daily_usage (
                 date, agent, input_tokens, output_tokens, cache_creation_tokens,
-                cache_read_tokens, session_count, sessions_json, models_json, projects_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                cache_read_tokens, request_count, session_count, sessions_json, models_json, projects_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """
         guard let upsertStmt = prepare(upsertSQL) else { return }
         defer { sqlite3_finalize(upsertStmt) }
 
         while sqlite3_step(dailyStmt) == SQLITE_ROW {
             let date = String(cString: sqlite3_column_text(dailyStmt, 0))
-            let sessions = parseCSVColumn(dailyStmt, column: 5)
-            let models = parseCSVColumn(dailyStmt, column: 6)
-            let projects = parseCSVColumn(dailyStmt, column: 7)
+            let requestCount = Int(sqlite3_column_int64(dailyStmt, 5))
+            let sessions = parseCSVColumn(dailyStmt, column: 6)
+            let models = parseCSVColumn(dailyStmt, column: 7)
+            let projects = parseCSVColumn(dailyStmt, column: 8)
 
             sqlite3_bind_text(upsertStmt, 1, date, -1, sqliteTransient)
             sqlite3_bind_text(upsertStmt, 2, agent.rawValue, -1, sqliteTransient)
@@ -240,10 +263,11 @@ final class CacheStore: @unchecked Sendable {
             sqlite3_bind_int64(upsertStmt, 4, sqlite3_column_int64(dailyStmt, 2))
             sqlite3_bind_int64(upsertStmt, 5, sqlite3_column_int64(dailyStmt, 3))
             sqlite3_bind_int64(upsertStmt, 6, sqlite3_column_int64(dailyStmt, 4))
-            sqlite3_bind_int64(upsertStmt, 7, Int64(sessions.count))
-            bindJSONSet(upsertStmt, index: 8, set: sessions)
-            bindJSONSet(upsertStmt, index: 9, set: models)
-            bindJSONSet(upsertStmt, index: 10, set: projects)
+            sqlite3_bind_int64(upsertStmt, 7, Int64(requestCount))
+            sqlite3_bind_int64(upsertStmt, 8, Int64(sessions.count))
+            bindJSONSet(upsertStmt, index: 9, set: sessions)
+            bindJSONSet(upsertStmt, index: 10, set: models)
+            bindJSONSet(upsertStmt, index: 11, set: projects)
             sqlite3_step(upsertStmt)
             sqlite3_reset(upsertStmt)
         }
@@ -253,6 +277,7 @@ final class CacheStore: @unchecked Sendable {
             SELECT project_path,
                    SUM(input_tokens), SUM(output_tokens),
                    SUM(cache_creation_tokens), SUM(cache_read_tokens),
+                   COUNT(*),
                    GROUP_CONCAT(DISTINCT CASE WHEN session_id != '' THEN session_id END)
             FROM parsed_messages WHERE agent = ? AND project_path != '' GROUP BY project_path
             """
@@ -263,15 +288,16 @@ final class CacheStore: @unchecked Sendable {
         let projUpsertSQL = """
             INSERT OR REPLACE INTO project_usage (
                 project_path, agent, input_tokens, output_tokens, cache_creation_tokens,
-                cache_read_tokens, session_count, sessions_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                cache_read_tokens, request_count, session_count, sessions_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """
         guard let projUpsertStmt = prepare(projUpsertSQL) else { return }
         defer { sqlite3_finalize(projUpsertStmt) }
 
         while sqlite3_step(projStmt) == SQLITE_ROW {
             let projectPath = String(cString: sqlite3_column_text(projStmt, 0))
-            let sessions = parseCSVColumn(projStmt, column: 5)
+            let requestCount = Int(sqlite3_column_int64(projStmt, 5))
+            let sessions = parseCSVColumn(projStmt, column: 6)
 
             sqlite3_bind_text(projUpsertStmt, 1, projectPath, -1, sqliteTransient)
             sqlite3_bind_text(projUpsertStmt, 2, agent.rawValue, -1, sqliteTransient)
@@ -279,8 +305,9 @@ final class CacheStore: @unchecked Sendable {
             sqlite3_bind_int64(projUpsertStmt, 4, sqlite3_column_int64(projStmt, 2))
             sqlite3_bind_int64(projUpsertStmt, 5, sqlite3_column_int64(projStmt, 3))
             sqlite3_bind_int64(projUpsertStmt, 6, sqlite3_column_int64(projStmt, 4))
-            sqlite3_bind_int64(projUpsertStmt, 7, Int64(sessions.count))
-            bindJSONSet(projUpsertStmt, index: 8, set: sessions)
+            sqlite3_bind_int64(projUpsertStmt, 7, Int64(requestCount))
+            sqlite3_bind_int64(projUpsertStmt, 8, Int64(sessions.count))
+            bindJSONSet(projUpsertStmt, index: 9, set: sessions)
             sqlite3_step(projUpsertStmt)
             sqlite3_reset(projUpsertStmt)
         }
@@ -352,7 +379,7 @@ final class CacheStore: @unchecked Sendable {
             var stmt: OpaquePointer?
             let sql = """
                 SELECT date, agent, input_tokens, output_tokens, cache_creation_tokens,
-                       cache_read_tokens, session_count, models_json, projects_json
+                       cache_read_tokens, request_count, session_count, models_json, projects_json
                 FROM daily_usage ORDER BY date
                 """
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [:] }
@@ -367,9 +394,10 @@ final class CacheStore: @unchecked Sendable {
                 let outputTokens = Int(sqlite3_column_int64(stmt, 3))
                 let cacheCreationTokens = Int(sqlite3_column_int64(stmt, 4))
                 let cacheReadTokens = Int(sqlite3_column_int64(stmt, 5))
-                let sessionCount = Int(sqlite3_column_int64(stmt, 6))
-                let models: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 7)).utf8))) ?? []
-                let projects: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 8)).utf8))) ?? []
+                let requestCount = Int(sqlite3_column_int64(stmt, 6))
+                let sessionCount = Int(sqlite3_column_int64(stmt, 7))
+                let models: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 8)).utf8))) ?? []
+                let projects: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 9)).utf8))) ?? []
 
                 let agentUsage = DailyUsage.AgentDayUsage(
                     inputTokens: inputTokens,
@@ -378,6 +406,7 @@ final class CacheStore: @unchecked Sendable {
                     cacheReadTokens: cacheReadTokens,
                     totalTokens: inputTokens + outputTokens + cacheCreationTokens + cacheReadTokens,
                     sessionCount: sessionCount,
+                    requestCount: requestCount,
                     models: models
                 )
 
@@ -388,6 +417,7 @@ final class CacheStore: @unchecked Sendable {
                     existing.cacheReadTokens += cacheReadTokens
                     existing.totalTokens += inputTokens + outputTokens + cacheCreationTokens + cacheReadTokens
                     existing.sessionCount += sessionCount
+                    existing.requestCount += requestCount
                     existing.models.formUnion(models)
                     existing.projects.formUnion(projects)
                     existing.perAgentBreakdown[agent] = agentUsage
@@ -401,6 +431,7 @@ final class CacheStore: @unchecked Sendable {
                         cacheReadTokens: cacheReadTokens,
                         totalTokens: inputTokens + outputTokens + cacheCreationTokens + cacheReadTokens,
                         sessionCount: sessionCount,
+                        requestCount: requestCount,
                         sessions: [],
                         models: models,
                         projects: projects,
@@ -421,7 +452,7 @@ final class CacheStore: @unchecked Sendable {
             var stmt: OpaquePointer?
             let sql = """
                 SELECT date, input_tokens, output_tokens, cache_creation_tokens,
-                       cache_read_tokens, session_count, models_json, projects_json
+                       cache_read_tokens, request_count, session_count, models_json, projects_json
                 FROM daily_usage WHERE agent = ? ORDER BY date
                 """
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [:] }
@@ -434,8 +465,9 @@ final class CacheStore: @unchecked Sendable {
                 let outputTokens = Int(sqlite3_column_int64(stmt, 2))
                 let cacheCreationTokens = Int(sqlite3_column_int64(stmt, 3))
                 let cacheReadTokens = Int(sqlite3_column_int64(stmt, 4))
-                let models: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 6)).utf8))) ?? []
-                let projects: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 7)).utf8))) ?? []
+                let requestCount = Int(sqlite3_column_int64(stmt, 5))
+                let models: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 7)).utf8))) ?? []
+                let projects: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 8)).utf8))) ?? []
 
                 result[date] = DailyUsage(
                     date: date,
@@ -444,7 +476,8 @@ final class CacheStore: @unchecked Sendable {
                     cacheCreationTokens: cacheCreationTokens,
                     cacheReadTokens: cacheReadTokens,
                     totalTokens: inputTokens + outputTokens + cacheCreationTokens + cacheReadTokens,
-                    sessionCount: Int(sqlite3_column_int64(stmt, 5)),
+                    sessionCount: Int(sqlite3_column_int64(stmt, 6)),
+                    requestCount: requestCount,
                     sessions: [],
                     models: models,
                     projects: projects,
@@ -474,7 +507,7 @@ final class CacheStore: @unchecked Sendable {
                 var stmt: OpaquePointer?
                 let sql = """
                     SELECT project_path, input_tokens, output_tokens, cache_creation_tokens,
-                           cache_read_tokens, session_count, sessions_json
+                           cache_read_tokens, request_count, session_count, sessions_json
                     FROM project_usage WHERE agent = ?
                     """
                 guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
@@ -485,7 +518,7 @@ final class CacheStore: @unchecked Sendable {
                     let path = String(cString: sqlite3_column_text(stmt, 0))
                     let sessions: Set<String> = (try? JSONDecoder().decode(
                         Set<String>.self,
-                        from: Data(String(cString: sqlite3_column_text(stmt, 6)).utf8)
+                        from: Data(String(cString: sqlite3_column_text(stmt, 7)).utf8)
                     )) ?? []
                     result.append(ProjectUsage(
                         projectPath: path,
@@ -497,7 +530,8 @@ final class CacheStore: @unchecked Sendable {
                             + Int(sqlite3_column_int64(stmt, 2))
                             + Int(sqlite3_column_int64(stmt, 3))
                             + Int(sqlite3_column_int64(stmt, 4)),
-                        sessionCount: Int(sqlite3_column_int64(stmt, 5)),
+                        requestCount: Int(sqlite3_column_int64(stmt, 5)),
+                        sessionCount: Int(sqlite3_column_int64(stmt, 6)),
                         sessions: sessions
                     ))
                 }
@@ -509,7 +543,7 @@ final class CacheStore: @unchecked Sendable {
             var stmt: OpaquePointer?
             let sql = """
                 SELECT project_path, agent, input_tokens, output_tokens,
-                       cache_creation_tokens, cache_read_tokens, session_count, sessions_json
+                       cache_creation_tokens, cache_read_tokens, request_count, session_count, sessions_json
                 FROM project_usage ORDER BY project_path
                 """
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
@@ -521,7 +555,8 @@ final class CacheStore: @unchecked Sendable {
                 let outputTokens = Int(sqlite3_column_int64(stmt, 3))
                 let cacheCreationTokens = Int(sqlite3_column_int64(stmt, 4))
                 let cacheReadTokens = Int(sqlite3_column_int64(stmt, 5))
-                let sessions: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 7)).utf8))) ?? []
+                let requestCount = Int(sqlite3_column_int64(stmt, 6))
+                let sessions: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 8)).utf8))) ?? []
 
                 if var existing = grouped[path] {
                     existing.inputTokens += inputTokens
@@ -529,7 +564,8 @@ final class CacheStore: @unchecked Sendable {
                     existing.cacheCreationTokens += cacheCreationTokens
                     existing.cacheReadTokens += cacheReadTokens
                     existing.totalTokens += inputTokens + outputTokens + cacheCreationTokens + cacheReadTokens
-                    existing.sessionCount += Int(sqlite3_column_int64(stmt, 6))
+                    existing.requestCount += requestCount
+                    existing.sessionCount += Int(sqlite3_column_int64(stmt, 7))
                     existing.sessions.formUnion(sessions)
                     grouped[path] = existing
                 } else {
@@ -540,7 +576,8 @@ final class CacheStore: @unchecked Sendable {
                         cacheCreationTokens: cacheCreationTokens,
                         cacheReadTokens: cacheReadTokens,
                         totalTokens: inputTokens + outputTokens + cacheCreationTokens + cacheReadTokens,
-                        sessionCount: Int(sqlite3_column_int64(stmt, 6)),
+                        requestCount: requestCount,
+                        sessionCount: Int(sqlite3_column_int64(stmt, 7)),
                         sessions: sessions
                     )
                 }
@@ -592,7 +629,8 @@ final class CacheStore: @unchecked Sendable {
                 sql = """
                     SELECT hour,
                            SUM(input_tokens), SUM(output_tokens),
-                           SUM(cache_creation_tokens), SUM(cache_read_tokens)
+                           SUM(cache_creation_tokens), SUM(cache_read_tokens),
+                           COUNT(*)
                     FROM parsed_messages WHERE date = ? AND agent = ?
                     GROUP BY hour ORDER BY hour
                     """
@@ -600,7 +638,8 @@ final class CacheStore: @unchecked Sendable {
                 sql = """
                     SELECT hour,
                            SUM(input_tokens), SUM(output_tokens),
-                           SUM(cache_creation_tokens), SUM(cache_read_tokens)
+                           SUM(cache_creation_tokens), SUM(cache_read_tokens),
+                           COUNT(*)
                     FROM parsed_messages WHERE date = ?
                     GROUP BY hour ORDER BY hour
                     """
@@ -621,7 +660,8 @@ final class CacheStore: @unchecked Sendable {
                     inputTokens: Int(sqlite3_column_int64(stmt, 1)),
                     outputTokens: Int(sqlite3_column_int64(stmt, 2)),
                     cacheCreationTokens: Int(sqlite3_column_int64(stmt, 3)),
-                    cacheReadTokens: Int(sqlite3_column_int64(stmt, 4))
+                    cacheReadTokens: Int(sqlite3_column_int64(stmt, 4)),
+                    requestCount: Int(sqlite3_column_int64(stmt, 5))
                 ))
             }
             return result

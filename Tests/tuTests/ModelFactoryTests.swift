@@ -29,6 +29,7 @@ import Testing
     #expect(usage.cacheReadTokens == 0)
     #expect(usage.totalTokens == 0)
     #expect(usage.sessionCount == 0)
+    #expect(usage.requestCount == 0)
     #expect(usage.sessions.isEmpty)
     #expect(usage.models.isEmpty)
     #expect(usage.projects.isEmpty)
@@ -53,6 +54,7 @@ import Testing
     #expect(usage.cacheCreationTokens == 0)
     #expect(usage.cacheReadTokens == 0)
     #expect(usage.totalTokens == 0)
+    #expect(usage.requestCount == 0)
     #expect(usage.sessionCount == 0)
     #expect(usage.sessions.isEmpty)
 }

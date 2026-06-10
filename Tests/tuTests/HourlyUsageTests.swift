@@ -2,7 +2,7 @@ import Testing
 @testable import tu
 
 @Test func testHourlyUsageTotalTokensIsSumOfFourFields() {
-    let usage = HourlyUsage(hour: 10, inputTokens: 100, outputTokens: 50, cacheCreationTokens: 30, cacheReadTokens: 20)
+    let usage = HourlyUsage(hour: 10, inputTokens: 100, outputTokens: 50, cacheCreationTokens: 30, cacheReadTokens: 20, requestCount: 3)
     #expect(usage.totalTokens == 200)
 }
 
@@ -12,13 +12,18 @@ import Testing
 }
 
 @Test func testHourlyUsageValueForCacheTokensIsSum() {
-    let usage = HourlyUsage(hour: 10, inputTokens: 100, outputTokens: 50, cacheCreationTokens: 30, cacheReadTokens: 20)
+    let usage = HourlyUsage(hour: 10, inputTokens: 100, outputTokens: 50, cacheCreationTokens: 30, cacheReadTokens: 20, requestCount: 3)
     #expect(usage.value(for: .cacheTokens) == 50)
 }
 
 @Test func testHourlyUsageValueForSessionCountReturnsZero() {
-    let usage = HourlyUsage(hour: 10, inputTokens: 100, outputTokens: 50, cacheCreationTokens: 30, cacheReadTokens: 20)
+    let usage = HourlyUsage(hour: 10, inputTokens: 100, outputTokens: 50, cacheCreationTokens: 30, cacheReadTokens: 20, requestCount: 3)
     #expect(usage.value(for: .sessionCount) == 0)
+}
+
+@Test func testHourlyUsageValueForRequestCount() {
+    let usage = HourlyUsage(hour: 10, inputTokens: 100, outputTokens: 50, cacheCreationTokens: 30, cacheReadTokens: 20, requestCount: 3)
+    #expect(usage.value(for: .requestCount) == 3)
 }
 
 @Test func testHourlyUsageEmptyFactory() {
@@ -28,4 +33,5 @@ import Testing
     #expect(usage.outputTokens == 0)
     #expect(usage.cacheCreationTokens == 0)
     #expect(usage.cacheReadTokens == 0)
+    #expect(usage.requestCount == 0)
 }
