@@ -3,6 +3,7 @@ import SQLite3
 
 struct OpenCodeProvider: AgentProvider {
     let agent: Agent = .openCode
+    let supportsIncremental = true
 
     private let dataBaseURL: URL
 
