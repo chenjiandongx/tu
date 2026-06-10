@@ -88,7 +88,7 @@ struct MenuBarView: View {
 
                                 HeatmapView(days: data.days, selectedDate: Binding(
                                     get: { vm.selectedDate },
-                                    set: { vm.selectedDate = $0 }
+                                    set: { vm.selectDate($0) }
                                 ))
                             }
                         }
