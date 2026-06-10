@@ -27,7 +27,7 @@ struct HourlyChartView: View {
             let values = fullData.map { $0.value(for: metric) }
             let maxValue = max(values.max() ?? 1, 1)
             let xStep = plotWidth / 23.0
-            let yTickStride = niceTickStride(max: maxValue, targetCount: 3) as Int
+            let yTickStride = niceTickStride(ceiling: maxValue, targetCount: 3)
 
             // Grid lines
             var y = yTickStride
@@ -62,8 +62,7 @@ struct HourlyChartView: View {
             for (i, val) in values.enumerated() {
                 let x = leftMargin + CGFloat(i) * xStep
                 let y = topMargin + plotHeight * (1.0 - CGFloat(val) / CGFloat(maxValue))
-                if i == 0 { areaPath.addLine(to: CGPoint(x: x, y: y)) }
-                else { areaPath.addLine(to: CGPoint(x: x, y: y)) }
+                areaPath.addLine(to: CGPoint(x: x, y: y))
             }
             areaPath.addLine(to: CGPoint(x: leftMargin + 23.0 * xStep, y: topMargin + plotHeight))
             areaPath.closeSubpath()
@@ -90,7 +89,7 @@ struct HourlyChartView: View {
         .frame(width: chartWidth, height: chartHeight)
     }
 
-    private func niceTickStride(max maxValue: Int, targetCount: Int) -> Int {
+    private func niceTickStride(ceiling maxValue: Int, targetCount: Int) -> Int {
         guard maxValue > 0 else { return 1 }
         let raw = maxValue / targetCount
         if raw <= 0 { return 1 }

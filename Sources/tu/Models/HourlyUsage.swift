@@ -2,10 +2,10 @@ import Foundation
 
 struct HourlyUsage: Sendable, Identifiable {
     let hour: Int
-    var inputTokens: Int
-    var outputTokens: Int
-    var cacheCreationTokens: Int
-    var cacheReadTokens: Int
+    let inputTokens: Int
+    let outputTokens: Int
+    let cacheCreationTokens: Int
+    let cacheReadTokens: Int
 
     var id: Int { hour }
 
