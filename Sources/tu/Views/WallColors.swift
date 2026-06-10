@@ -9,6 +9,7 @@ enum WallColors {
         Color(red: 0.133, green: 0.431, blue: 0.224)
     ]
 
+    // Intentionally locale-agnostic: token counts are technical metrics
     static func formatCount(_ n: Int) -> String {
         if n >= 1_000_000_000 { return String(format: "%.1fB", Double(n) / 1_000_000_000) }
         if n >= 1_000_000 { return String(format: "%.1fM", Double(n) / 1_000_000) }

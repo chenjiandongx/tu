@@ -1,10 +1,15 @@
 import Foundation
 import SQLite3
+import os
+
+// SQLITE_TRANSIENT
+private let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 final class CacheStore: @unchecked Sendable {
     private let db: OpaquePointer?
     private let queue = DispatchQueue(label: "com.tu.cachestore")
-    private let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+
+    private static let logger = Logger(subsystem: "com.tu", category: "CacheStore")
 
     init(dbPath: String? = nil) {
         let path = dbPath ?? {
@@ -17,6 +22,7 @@ final class CacheStore: @unchecked Sendable {
         var db: OpaquePointer?
         let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX
         guard sqlite3_open_v2(path, &db, flags, nil) == SQLITE_OK, let db else {
+            Self.logger.fault("Failed to open database at \(path)")
             self.db = nil
             return
         }
@@ -99,7 +105,7 @@ final class CacheStore: @unchecked Sendable {
             let sql = "SELECT path, mtime FROM file_scan_log WHERE agent = ?"
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return allFiles }
             defer { sqlite3_finalize(stmt) }
-            sqlite3_bind_text(stmt, 1, agent.rawValue, -1, transient)
+            sqlite3_bind_text(stmt, 1, agent.rawValue, -1, sqliteTransient)
             while sqlite3_step(stmt) == SQLITE_ROW {
                 let path = String(cString: sqlite3_column_text(stmt, 0))
                 let mtime = Int(sqlite3_column_int64(stmt, 1))
@@ -118,7 +124,7 @@ final class CacheStore: @unchecked Sendable {
             let sql = "SELECT path FROM file_scan_log WHERE agent = ?"
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
             defer { sqlite3_finalize(stmt) }
-            sqlite3_bind_text(stmt, 1, agent.rawValue, -1, transient)
+            sqlite3_bind_text(stmt, 1, agent.rawValue, -1, sqliteTransient)
 
             var deleted: [String] = []
             while sqlite3_step(stmt) == SQLITE_ROW {
@@ -132,16 +138,15 @@ final class CacheStore: @unchecked Sendable {
     }
 
     private func deleteFrom(table: String, column: String, values: [String], agent: Agent) {
-        guard let db, !values.isEmpty else { return }
+        guard !values.isEmpty else { return }
         let placeholders = values.map { _ in "?" }.joined(separator: ",")
-        var stmt: OpaquePointer?
         let sql = "DELETE FROM \(table) WHERE \(column) IN (\(placeholders)) AND agent = ?"
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return }
+        guard let stmt = prepare(sql) else { return }
         defer { sqlite3_finalize(stmt) }
         for (i, v) in values.enumerated() {
-            sqlite3_bind_text(stmt, Int32(i + 1), v, -1, transient)
+            sqlite3_bind_text(stmt, Int32(i + 1), v, -1, sqliteTransient)
         }
-        sqlite3_bind_text(stmt, Int32(values.count + 1), agent.rawValue, -1, transient)
+        sqlite3_bind_text(stmt, Int32(values.count + 1), agent.rawValue, -1, sqliteTransient)
         sqlite3_step(stmt)
     }
 
@@ -158,26 +163,25 @@ final class CacheStore: @unchecked Sendable {
     }
 
     private func writeMessages(_ messages: [AssistantMessage], conflictClause: String) {
-        guard let db, !messages.isEmpty else { return }
-        var stmt: OpaquePointer?
+        guard !messages.isEmpty else { return }
         let sql = """
             \(conflictClause) INTO parsed_messages (
                 dedup_key, agent, file_path, date, hour, session_id, project_path,
                 model, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return }
+        guard let stmt = prepare(sql) else { return }
         defer { sqlite3_finalize(stmt) }
 
         for msg in messages {
-            sqlite3_bind_text(stmt, 1, msg.dedupKey, -1, transient)
-            sqlite3_bind_text(stmt, 2, msg.agent.rawValue, -1, transient)
-            sqlite3_bind_text(stmt, 3, msg.filePath, -1, transient)
-            sqlite3_bind_text(stmt, 4, msg.date, -1, transient)
+            sqlite3_bind_text(stmt, 1, msg.dedupKey, -1, sqliteTransient)
+            sqlite3_bind_text(stmt, 2, msg.agent.rawValue, -1, sqliteTransient)
+            sqlite3_bind_text(stmt, 3, msg.filePath, -1, sqliteTransient)
+            sqlite3_bind_text(stmt, 4, msg.date, -1, sqliteTransient)
             sqlite3_bind_int64(stmt, 5, Int64(msg.hour))
-            sqlite3_bind_text(stmt, 6, msg.sessionId, -1, transient)
-            sqlite3_bind_text(stmt, 7, msg.projectPath, -1, transient)
-            sqlite3_bind_text(stmt, 8, msg.model, -1, transient)
+            sqlite3_bind_text(stmt, 6, msg.sessionId, -1, sqliteTransient)
+            sqlite3_bind_text(stmt, 7, msg.projectPath, -1, sqliteTransient)
+            sqlite3_bind_text(stmt, 8, msg.model, -1, sqliteTransient)
             sqlite3_bind_int64(stmt, 9, Int64(msg.inputTokens))
             sqlite3_bind_int64(stmt, 10, Int64(msg.outputTokens))
             sqlite3_bind_int64(stmt, 11, Int64(msg.cacheCreationTokens))
@@ -189,23 +193,18 @@ final class CacheStore: @unchecked Sendable {
 
     func rebuildAggregates(agent: Agent) {
         guard let db else { return }
-        var delStmt: OpaquePointer?
-        let delSQL = "DELETE FROM daily_usage WHERE agent = ?"
-        if sqlite3_prepare_v2(db, delSQL, -1, &delStmt, nil) == SQLITE_OK {
+        if let delStmt = prepare("DELETE FROM daily_usage WHERE agent = ?") {
             defer { sqlite3_finalize(delStmt) }
-            sqlite3_bind_text(delStmt, 1, agent.rawValue, -1, transient)
+            sqlite3_bind_text(delStmt, 1, agent.rawValue, -1, sqliteTransient)
             sqlite3_step(delStmt)
         }
-        var delStmt2: OpaquePointer?
-        let delSQL2 = "DELETE FROM project_usage WHERE agent = ?"
-        if sqlite3_prepare_v2(db, delSQL2, -1, &delStmt2, nil) == SQLITE_OK {
+        if let delStmt2 = prepare("DELETE FROM project_usage WHERE agent = ?") {
             defer { sqlite3_finalize(delStmt2) }
-            sqlite3_bind_text(delStmt2, 1, agent.rawValue, -1, transient)
+            sqlite3_bind_text(delStmt2, 1, agent.rawValue, -1, sqliteTransient)
             sqlite3_step(delStmt2)
         }
 
         // Daily usage — GROUP_CONCAT collects sets in the same query
-        var dailyStmt: OpaquePointer?
         let dailySQL = """
             SELECT date,
                    SUM(input_tokens), SUM(output_tokens),
@@ -215,18 +214,17 @@ final class CacheStore: @unchecked Sendable {
                    GROUP_CONCAT(DISTINCT CASE WHEN project_path != '' THEN project_path END)
             FROM parsed_messages WHERE agent = ? GROUP BY date
             """
-        guard sqlite3_prepare_v2(db, dailySQL, -1, &dailyStmt, nil) == SQLITE_OK else { return }
+        guard let dailyStmt = prepare(dailySQL) else { return }
         defer { sqlite3_finalize(dailyStmt) }
-        sqlite3_bind_text(dailyStmt, 1, agent.rawValue, -1, transient)
+        sqlite3_bind_text(dailyStmt, 1, agent.rawValue, -1, sqliteTransient)
 
-        var upsertStmt: OpaquePointer?
         let upsertSQL = """
             INSERT OR REPLACE INTO daily_usage (
                 date, agent, input_tokens, output_tokens, cache_creation_tokens,
                 cache_read_tokens, session_count, sessions_json, models_json, projects_json
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """
-        guard sqlite3_prepare_v2(db, upsertSQL, -1, &upsertStmt, nil) == SQLITE_OK else { return }
+        guard let upsertStmt = prepare(upsertSQL) else { return }
         defer { sqlite3_finalize(upsertStmt) }
 
         while sqlite3_step(dailyStmt) == SQLITE_ROW {
@@ -235,8 +233,8 @@ final class CacheStore: @unchecked Sendable {
             let models = parseCSVColumn(dailyStmt, column: 6)
             let projects = parseCSVColumn(dailyStmt, column: 7)
 
-            sqlite3_bind_text(upsertStmt, 1, date, -1, transient)
-            sqlite3_bind_text(upsertStmt, 2, agent.rawValue, -1, transient)
+            sqlite3_bind_text(upsertStmt, 1, date, -1, sqliteTransient)
+            sqlite3_bind_text(upsertStmt, 2, agent.rawValue, -1, sqliteTransient)
             sqlite3_bind_int64(upsertStmt, 3, sqlite3_column_int64(dailyStmt, 1))
             sqlite3_bind_int64(upsertStmt, 4, sqlite3_column_int64(dailyStmt, 2))
             sqlite3_bind_int64(upsertStmt, 5, sqlite3_column_int64(dailyStmt, 3))
@@ -250,7 +248,6 @@ final class CacheStore: @unchecked Sendable {
         }
 
         // Project usage
-        var projStmt: OpaquePointer?
         let projSQL = """
             SELECT project_path,
                    SUM(input_tokens), SUM(output_tokens),
@@ -258,26 +255,25 @@ final class CacheStore: @unchecked Sendable {
                    GROUP_CONCAT(DISTINCT CASE WHEN session_id != '' THEN session_id END)
             FROM parsed_messages WHERE agent = ? AND project_path != '' GROUP BY project_path
             """
-        guard sqlite3_prepare_v2(db, projSQL, -1, &projStmt, nil) == SQLITE_OK else { return }
+        guard let projStmt = prepare(projSQL) else { return }
         defer { sqlite3_finalize(projStmt) }
-        sqlite3_bind_text(projStmt, 1, agent.rawValue, -1, transient)
+        sqlite3_bind_text(projStmt, 1, agent.rawValue, -1, sqliteTransient)
 
-        var projUpsertStmt: OpaquePointer?
         let projUpsertSQL = """
             INSERT OR REPLACE INTO project_usage (
                 project_path, agent, input_tokens, output_tokens, cache_creation_tokens,
                 cache_read_tokens, session_count, sessions_json
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """
-        guard sqlite3_prepare_v2(db, projUpsertSQL, -1, &projUpsertStmt, nil) == SQLITE_OK else { return }
+        guard let projUpsertStmt = prepare(projUpsertSQL) else { return }
         defer { sqlite3_finalize(projUpsertStmt) }
 
         while sqlite3_step(projStmt) == SQLITE_ROW {
             let projectPath = String(cString: sqlite3_column_text(projStmt, 0))
             let sessions = parseCSVColumn(projStmt, column: 5)
 
-            sqlite3_bind_text(projUpsertStmt, 1, projectPath, -1, transient)
-            sqlite3_bind_text(projUpsertStmt, 2, agent.rawValue, -1, transient)
+            sqlite3_bind_text(projUpsertStmt, 1, projectPath, -1, sqliteTransient)
+            sqlite3_bind_text(projUpsertStmt, 2, agent.rawValue, -1, sqliteTransient)
             sqlite3_bind_int64(projUpsertStmt, 3, sqlite3_column_int64(projStmt, 1))
             sqlite3_bind_int64(projUpsertStmt, 4, sqlite3_column_int64(projStmt, 2))
             sqlite3_bind_int64(projUpsertStmt, 5, sqlite3_column_int64(projStmt, 3))
@@ -295,7 +291,7 @@ final class CacheStore: @unchecked Sendable {
         let sql = "SELECT MAX(scanned_at) FROM file_scan_log WHERE agent = ?"
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
         defer { sqlite3_finalize(stmt) }
-        sqlite3_bind_text(stmt, 1, agent.rawValue, -1, transient)
+        sqlite3_bind_text(stmt, 1, agent.rawValue, -1, sqliteTransient)
         guard sqlite3_step(stmt) == SQLITE_ROW else { return nil }
         let val = sqlite3_column_int64(stmt, 0)
         return val > 0 ? Int(val) : nil
@@ -330,16 +326,14 @@ final class CacheStore: @unchecked Sendable {
     }
 
     func markFilesScanned(_ files: [(path: String, mtime: Int)], agent: Agent) {
-        guard let db else { return }
-        var stmt: OpaquePointer?
         let sql = "INSERT OR REPLACE INTO file_scan_log (path, agent, mtime, scanned_at) VALUES (?, ?, ?, ?)"
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return }
+        guard let stmt = prepare(sql) else { return }
         defer { sqlite3_finalize(stmt) }
-        let now = Int(Date().timeIntervalSince1970)
+        let now = Int(Date.now.timeIntervalSince1970)
 
         for file in files {
-            sqlite3_bind_text(stmt, 1, file.path, -1, transient)
-            sqlite3_bind_text(stmt, 2, agent.rawValue, -1, transient)
+            sqlite3_bind_text(stmt, 1, file.path, -1, sqliteTransient)
+            sqlite3_bind_text(stmt, 2, agent.rawValue, -1, sqliteTransient)
             sqlite3_bind_int64(stmt, 3, Int64(file.mtime))
             sqlite3_bind_int64(stmt, 4, Int64(now))
             sqlite3_step(stmt)
@@ -418,10 +412,6 @@ final class CacheStore: @unchecked Sendable {
         }
     }
 
-    func getDailyUsage() -> [String: DailyUsage] {
-        getDailyUsageWithBreakdown()
-    }
-
     func getDailyUsage(agent: Agent) -> [String: DailyUsage] {
         queue.sync {
             guard let db else { return [:] }
@@ -435,7 +425,7 @@ final class CacheStore: @unchecked Sendable {
                 """
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [:] }
             defer { sqlite3_finalize(stmt) }
-            sqlite3_bind_text(stmt, 1, agent.rawValue, -1, transient)
+            sqlite3_bind_text(stmt, 1, agent.rawValue, -1, sqliteTransient)
 
             while sqlite3_step(stmt) == SQLITE_ROW {
                 let date = String(cString: sqlite3_column_text(stmt, 0))
@@ -491,7 +481,7 @@ final class CacheStore: @unchecked Sendable {
                     """
                 guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
                 defer { sqlite3_finalize(stmt) }
-                sqlite3_bind_text(stmt, 1, agent.rawValue, -1, transient)
+                sqlite3_bind_text(stmt, 1, agent.rawValue, -1, sqliteTransient)
 
                 while sqlite3_step(stmt) == SQLITE_ROW {
                     let path = String(cString: sqlite3_column_text(stmt, 0))
@@ -579,7 +569,7 @@ final class CacheStore: @unchecked Sendable {
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
             defer { sqlite3_finalize(stmt) }
             if let agent {
-                sqlite3_bind_text(stmt, 1, agent.rawValue, -1, transient)
+                sqlite3_bind_text(stmt, 1, agent.rawValue, -1, sqliteTransient)
             }
 
             var result = [ModelUsage]()
@@ -622,9 +612,9 @@ final class CacheStore: @unchecked Sendable {
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
             defer { sqlite3_finalize(stmt) }
 
-            sqlite3_bind_text(stmt, 1, date, -1, transient)
+            sqlite3_bind_text(stmt, 1, date, -1, sqliteTransient)
             if let agent {
-                sqlite3_bind_text(stmt, 2, agent.rawValue, -1, transient)
+                sqlite3_bind_text(stmt, 2, agent.rawValue, -1, sqliteTransient)
             }
 
             while sqlite3_step(stmt) == SQLITE_ROW {
@@ -644,10 +634,19 @@ final class CacheStore: @unchecked Sendable {
 
     private func exec(_ sql: String) {
         guard let db else { return }
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return }
+        guard let stmt = prepare(sql) else { return }
         sqlite3_step(stmt)
         sqlite3_finalize(stmt)
+    }
+
+    private func prepare(_ sql: String) -> OpaquePointer? {
+        guard let db else { return nil }
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) != SQLITE_OK {
+            Self.logger.error("Prepare failed: \(sql) — \(String(cString: sqlite3_errmsg(db)))")
+            return nil
+        }
+        return stmt
     }
 
     private func parseCSVColumn(_ stmt: OpaquePointer?, column: Int32) -> Set<String> {
@@ -660,7 +659,7 @@ final class CacheStore: @unchecked Sendable {
     private func bindJSONSet(_ stmt: OpaquePointer?, index: Int32, set: Set<String>) {
         let data = (try? JSONEncoder().encode(set)) ?? Data("[]".utf8)
         data.withUnsafeBytes { buf in
-            sqlite3_bind_text(stmt, index, buf.baseAddress!.assumingMemoryBound(to: CChar.self), Int32(data.count), transient)
+            sqlite3_bind_text(stmt, index, buf.baseAddress!.assumingMemoryBound(to: CChar.self), Int32(data.count), sqliteTransient)
         }
     }
 }
