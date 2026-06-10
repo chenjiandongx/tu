@@ -34,27 +34,31 @@ struct MenuBarView: View {
 
                 Spacer()
 
-                if vm.selectedTab == .token {
-                    Text("View:")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                    MetricPicker(
-                        selection: Binding(
-                            get: { vm.selectedMetric },
-                            set: { vm.changeMetric($0) }
-                        )
+                Text("View:")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                MetricPicker(
+                    selection: Binding(
+                        get: { vm.selectedMetric },
+                        set: { vm.changeMetric($0) }
                     )
-                }
+                )
+                .opacity(vm.selectedTab == .token ? 1 : 0)
+                .disabled(vm.selectedTab != .token)
 
                 Button {
                     Task { await vm.refresh() }
                 } label: {
-                    if vm.isLoading {
-                        ProgressView()
-                            .controlSize(.small)
-                    } else {
-                        Image(systemName: "arrow.clockwise")
-                    }
+                    Color.clear
+                        .frame(width: 16, height: 16)
+                        .overlay {
+                            if vm.isLoading {
+                                ProgressView()
+                                    .controlSize(.small)
+                            } else {
+                                Image(systemName: "arrow.clockwise")
+                            }
+                        }
                 }
                 .buttonStyle(.plain)
                 .contextMenu {
