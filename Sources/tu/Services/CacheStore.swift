@@ -92,7 +92,8 @@ final class CacheStore: @unchecked Sendable {
         )
         """)
         exec("CREATE INDEX IF NOT EXISTS idx_parsed_messages_file ON parsed_messages (file_path, agent)")
-        exec("CREATE INDEX IF NOT EXISTS idx_parsed_messages_date ON parsed_messages (date, agent)")
+        exec("CREATE INDEX IF NOT EXISTS idx_parsed_messages_hourly ON parsed_messages (date, agent, hour)")
+        exec("CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, model)")
     }
 
     // MARK: - Incremental scan support
