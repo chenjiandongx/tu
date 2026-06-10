@@ -7,7 +7,7 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "tu",
-            resources: [.copy("Resources/Icons")]
+            resources: [.copy("Resources/Icons"), .copy("Resources/ModelNameRules.json")]
         ),
         .testTarget(
             name: "tuTests",

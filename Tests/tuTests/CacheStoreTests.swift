@@ -121,5 +121,17 @@ import Testing
     #expect(ModelUsage.friendlyName("o4-mini") == "o4 Mini")
     #expect(ModelUsage.friendlyName("unknown") == "Unknown")
     #expect(ModelUsage.friendlyName("") == "Unknown")
-    #expect(ModelUsage.friendlyName("some-new-model") == "some-new-model")
+    #expect(ModelUsage.friendlyName("some-new-model") == "Some New Model")
+
+    // DeepSeek
+    #expect(ModelUsage.friendlyName("deepseek-chat") == "DeepSeek Chat")
+    #expect(ModelUsage.friendlyName("deepseek-reasoner") == "DeepSeek Reasoner")
+    #expect(ModelUsage.friendlyName("deepseek-v3") == "DeepSeek V3")
+
+    // GLM
+    #expect(ModelUsage.friendlyName("glm-4") == "GLM-4")
+    #expect(ModelUsage.friendlyName("glm-4-flash") == "GLM-4 Flash")
+
+    // Qwen
+    #expect(ModelUsage.friendlyName("qwen-72b-chat") == "Qwen 72b Chat")
 }

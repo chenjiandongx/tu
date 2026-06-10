@@ -1,0 +1,10 @@
+[
+  { "pattern": "^claude-(sonnet|opus|haiku)-(.+)$", "template": "{1} {2}" },
+  { "pattern": "^claude-(.+)-(sonnet|opus|haiku)$", "template": "{2} {1}" },
+  { "pattern": "^gpt-(.+)$", "template": "GPT-{1}" },
+  { "pattern": "^deepseek-(.+)$", "template": "DeepSeek {1}" },
+  { "pattern": "^glm-(.+)$", "template": "GLM-{1}" },
+  { "pattern": "^qwen-(.+)$", "template": "Qwen {1}" },
+  { "pattern": "^o([34])-mini$", "template": "o{1} Mini" },
+  { "pattern": "^o([34])$", "template": "o{1}" }
+]
