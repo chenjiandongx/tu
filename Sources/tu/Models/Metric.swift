@@ -6,6 +6,7 @@ enum Metric: String, CaseIterable, Identifiable, Codable {
     case outputTokens
     case cacheTokens
     case sessionCount
+    case requestCount
 
     var id: String { rawValue }
 
@@ -16,6 +17,7 @@ enum Metric: String, CaseIterable, Identifiable, Codable {
         case .outputTokens: "Output Tokens"
         case .cacheTokens: "Cache Tokens"
         case .sessionCount: "Sessions"
+        case .requestCount: "Requests"
         }
     }
 
@@ -26,6 +28,7 @@ enum Metric: String, CaseIterable, Identifiable, Codable {
         case .outputTokens: usage.outputTokens
         case .cacheTokens: usage.cacheCreationTokens + usage.cacheReadTokens
         case .sessionCount: usage.sessionCount
+        case .requestCount: usage.requestCount
         }
     }
 
@@ -36,6 +39,7 @@ enum Metric: String, CaseIterable, Identifiable, Codable {
         case .outputTokens: usage.outputTokens
         case .cacheTokens: usage.cacheCreationTokens + usage.cacheReadTokens
         case .sessionCount: usage.sessionCount
+        case .requestCount: usage.requestCount
         }
     }
 }

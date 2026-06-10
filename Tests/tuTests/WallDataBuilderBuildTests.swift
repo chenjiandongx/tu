@@ -15,6 +15,7 @@ private func makeUsage(
     output: Int = 10,
     cacheCreation: Int = 0,
     cacheRead: Int = 0,
+    requestCount: Int = 0,
     sessions: Set<String> = ["s1"],
     models: Set<String> = ["m1"],
     projects: Set<String> = ["/a"]
@@ -27,6 +28,7 @@ private func makeUsage(
         cacheReadTokens: cacheRead,
         totalTokens: input + output + cacheCreation + cacheRead,
         sessionCount: sessions.count,
+        requestCount: requestCount,
         sessions: sessions,
         models: models,
         projects: projects,
@@ -128,6 +130,7 @@ private func daysAgo(_ n: Int) -> String {
     let result = builder.build(dailyUsage: data, metric: .totalTokens)
     #expect(result.summary.totalTokens == (110 + 220 + 330))
     #expect(result.summary.totalSessions == 6)
+    #expect(result.summary.totalRequests == 0)
 }
 
 @Test func testBuildLongestStreak() {
@@ -238,4 +241,23 @@ private func daysAgo(_ n: Int) -> String {
     #expect(result.days.first?.date == "2026-05-31")
     // End extends to at least today (rangeLast = max("2026-06-10", "2026-06-05", today))
     #expect(result.days.contains(where: { $0.date == "2026-06-01" }))
+}
+
+@Test func testBuildWithRequestCountMetric() {
+    let builder = WallDataBuilder()
+    let data: [String: DailyUsage] = [
+        "2026-06-01": makeUsage(date: "2026-06-01", requestCount: 5),
+        "2026-06-02": makeUsage(date: "2026-06-02", requestCount: 15),
+        "2026-06-03": makeUsage(date: "2026-06-03", requestCount: 25),
+    ]
+    let result = builder.build(dailyUsage: data, metric: .requestCount)
+
+    let d1 = result.days.first { $0.date == "2026-06-01" }
+    let d2 = result.days.first { $0.date == "2026-06-02" }
+    let d3 = result.days.first { $0.date == "2026-06-03" }
+    #expect(d1?.value == 5)
+    #expect(d2?.value == 15)
+    #expect(d3?.value == 25)
+    #expect(result.summary.totalRequests == 45)
+    #expect(result.summary.activeDays == 3)
 }

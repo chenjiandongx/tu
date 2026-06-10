@@ -10,6 +10,7 @@ private func makeTestDailyUsage() -> DailyUsage {
         cacheReadTokens: 20,
         totalTokens: 200,
         sessionCount: 3,
+        requestCount: 7,
         sessions: ["s1", "s2", "s3"],
         models: ["m1"],
         projects: ["/a"],
@@ -24,6 +25,7 @@ private func makeTestDailyUsage() -> DailyUsage {
     #expect(Metric.outputTokens.value(for: usage) == 50)
     #expect(Metric.cacheTokens.value(for: usage) == 50) // 30 + 20
     #expect(Metric.sessionCount.value(for: usage) == 3)
+    #expect(Metric.requestCount.value(for: usage) == 7)
 }
 
 @Test func testMetricValueForAgentDayUsage() {
@@ -34,6 +36,7 @@ private func makeTestDailyUsage() -> DailyUsage {
         cacheReadTokens: 15,
         totalTokens: 145,
         sessionCount: 2,
+        requestCount: 5,
         models: ["m1"]
     )
     #expect(Metric.totalTokens.value(for: usage) == 145)
@@ -41,6 +44,7 @@ private func makeTestDailyUsage() -> DailyUsage {
     #expect(Metric.outputTokens.value(for: usage) == 40)
     #expect(Metric.cacheTokens.value(for: usage) == 25) // 10 + 15
     #expect(Metric.sessionCount.value(for: usage) == 2)
+    #expect(Metric.requestCount.value(for: usage) == 5)
 }
 
 @Test func testMetricAllCasesReturnNonNegative() {

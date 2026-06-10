@@ -7,6 +7,7 @@ struct ProjectUsage: Sendable {
     var cacheCreationTokens: Int
     var cacheReadTokens: Int
     var totalTokens: Int
+    var requestCount: Int
     var sessionCount: Int
     var sessions: Set<String>
 
@@ -28,6 +29,7 @@ struct ProjectUsage: Sendable {
             cacheCreationTokens: 0,
             cacheReadTokens: 0,
             totalTokens: 0,
+            requestCount: 0,
             sessionCount: 0,
             sessions: []
         )

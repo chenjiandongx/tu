@@ -131,6 +131,8 @@ struct MenuBarView: View {
         let base: String
         if vm.selectedMetric == .sessionCount {
             base = "\(summary.totalSessions) sessions in \(summary.activeDays) active days"
+        } else if vm.selectedMetric == .requestCount {
+            base = "\(summary.totalRequests) requests in \(summary.activeDays) active days"
         } else {
             base = "\(WallColors.formatCount(summary.totalTokens)) tokens in \(summary.activeDays) active days"
         }
@@ -231,6 +233,7 @@ struct MenuBarView: View {
 
     private func formatMetric(_ value: Int, metric: Metric) -> String {
         if metric == .sessionCount { return "\(value) sessions" }
+        if metric == .requestCount { return "\(value) requests" }
         return WallColors.formatCount(value) + " tokens"
     }
 }

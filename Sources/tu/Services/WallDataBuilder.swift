@@ -86,6 +86,7 @@ struct WallDataBuilder {
             activeDays: activeDays.count,
             totalTokens: activeDays.reduce(0) { $0 + $1.totalTokens },
             totalSessions: activeDays.reduce(0) { $0 + $1.sessionCount },
+            totalRequests: activeDays.reduce(0) { $0 + $1.requestCount },
             longestStreak: longestStreak(activeSet: activeSet),
             currentStreak: currentStreak(activeSet: activeSet, today: today)
         )
