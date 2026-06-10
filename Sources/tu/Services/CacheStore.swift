@@ -113,12 +113,19 @@ final class CacheStore: @unchecked Sendable {
             setMeta("schema_version", "6")
         } else if version == "4" {
             migrateV4ToV5()
+        } else if version == "5" {
+            migrateV5ToV6()
         } else if version != "6" {
             exec("DELETE FROM daily_usage")
             exec("DELETE FROM project_usage")
             exec("DELETE FROM file_scan_log")
             exec("DELETE FROM parsed_messages")
             setMeta("schema_version", "6")
+        }
+
+        // Ensure hour column exists (may be missing after migration edge cases)
+        if !hasColumn("parsed_messages", column: "hour") {
+            exec("ALTER TABLE parsed_messages ADD COLUMN hour INTEGER NOT NULL DEFAULT 0")
         }
     }
 
@@ -161,6 +168,13 @@ final class CacheStore: @unchecked Sendable {
         exec("CREATE INDEX IF NOT EXISTS idx_parsed_messages_date ON parsed_messages (date, agent)")
         exec("DELETE FROM file_scan_log")
         setMeta("schema_version", "5")
+    }
+
+    private func migrateV5ToV6() {
+        if !hasColumn("parsed_messages", column: "hour") {
+            exec("ALTER TABLE parsed_messages ADD COLUMN hour INTEGER NOT NULL DEFAULT 0")
+        }
+        setMeta("schema_version", "6")
     }
 
     private func hasColumn(_ table: String, column: String) -> Bool {
