@@ -131,12 +131,13 @@ private enum CodexFileParser {
 
         let info = payload["info"] as? [String: Any] ?? [:]
         let model = extractModel(from: info, payload: payload, fallback: lastModel)
+        let rawTimestampValue = json["timestamp"]
         let rawTimestamp: String
-        if let ts = json["timestamp"] as? String {
+        if let ts = rawTimestampValue as? String {
             rawTimestamp = ts
-        } else if let ts = json["timestamp"] as? Double {
+        } else if let ts = rawTimestampValue as? Double {
             rawTimestamp = String(ts)
-        } else if let ts = json["timestamp"] as? Int {
+        } else if let ts = rawTimestampValue as? Int {
             rawTimestamp = String(ts)
         } else {
             rawTimestamp = ""
@@ -157,7 +158,7 @@ private enum CodexFileParser {
 
                 if deltaInput > 0 || deltaOutput > 0 {
                     if let msg = makeMessage(
-                        rawTimestamp: rawTimestamp, filePath: filePath, sessionId: sessionId, projectPath: projectPath,
+                        rawTimestampValue: rawTimestampValue, rawTimestamp: rawTimestamp, filePath: filePath, sessionId: sessionId, projectPath: projectPath,
                         model: model, inputTokens: max(0, deltaInput - deltaCached),
                         outputTokens: deltaOutput, cacheCreation: 0, cacheRead: deltaCached,
                         fmtFull: fmtFull, fmtBasic: fmtBasic
@@ -169,7 +170,7 @@ private enum CodexFileParser {
                 if current.input > 0 || current.output > 0 {
                     let fresh = max(0, current.input - current.cachedInput)
                     if let msg = makeMessage(
-                        rawTimestamp: rawTimestamp, filePath: filePath, sessionId: sessionId, projectPath: projectPath,
+                        rawTimestampValue: rawTimestampValue, rawTimestamp: rawTimestamp, filePath: filePath, sessionId: sessionId, projectPath: projectPath,
                         model: model, inputTokens: fresh,
                         outputTokens: current.output + current.reasoningOutput,
                         cacheCreation: 0, cacheRead: current.cachedInput,
@@ -188,7 +189,7 @@ private enum CodexFileParser {
 
             if rawInput > 0 || output > 0 {
                 if let msg = makeMessage(
-                    rawTimestamp: rawTimestamp, filePath: filePath, sessionId: sessionId, projectPath: projectPath,
+                    rawTimestampValue: rawTimestampValue, rawTimestamp: rawTimestamp, filePath: filePath, sessionId: sessionId, projectPath: projectPath,
                     model: model, inputTokens: max(0, rawInput - cachedRead),
                     outputTokens: output, cacheCreation: 0, cacheRead: cachedRead,
                     fmtFull: fmtFull, fmtBasic: fmtBasic
@@ -210,11 +211,11 @@ private enum CodexFileParser {
     }
 
     private static func makeMessage(
-        rawTimestamp: String, filePath: String, sessionId: String, projectPath: String, model: String,
+        rawTimestampValue: Any?, rawTimestamp: String, filePath: String, sessionId: String, projectPath: String, model: String,
         inputTokens: Int, outputTokens: Int, cacheCreation: Int, cacheRead: Int,
         fmtFull: ISO8601DateFormatter, fmtBasic: ISO8601DateFormatter
     ) -> AssistantMessage? {
-        guard let parsed = parseTimestamp(rawTimestamp as Any, formatterFull: fmtFull, formatterBasic: fmtBasic),
+        guard let parsed = parseTimestamp(rawTimestampValue, formatterFull: fmtFull, formatterBasic: fmtBasic),
               !parsed.date.isEmpty else {
             return nil
         }
