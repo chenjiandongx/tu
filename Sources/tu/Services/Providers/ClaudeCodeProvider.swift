@@ -127,20 +127,21 @@ private enum FileParser {
 
         let timestamp = json["timestamp"]
         let date: String
+        let hour: Int
         if let ts = timestamp as? String {
             let fmt = ISO8601DateFormatter()
             fmt.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
             if let dt = fmt.date(from: ts) {
-                date = dateString(from: dt)
+                (date, hour) = dateAndHour(from: dt)
             } else {
                 fmt.formatOptions = [.withInternetDateTime]
                 guard let dt = fmt.date(from: ts) else { return nil }
-                date = dateString(from: dt)
+                (date, hour) = dateAndHour(from: dt)
             }
         } else if let ts = timestamp as? Double {
             let interval = ts > 1_000_000_000_000 ? ts / 1000 : ts
             let dt = Date(timeIntervalSince1970: interval)
-            date = dateString(from: dt)
+            (date, hour) = dateAndHour(from: dt)
         } else {
             return nil
         }
@@ -153,6 +154,7 @@ private enum FileParser {
         let msg = AssistantMessage(
             agent: .claudeCode,
             date: date,
+            hour: hour,
             sessionId: sessionId,
             projectPath: cwd,
             model: model,
@@ -166,10 +168,12 @@ private enum FileParser {
         return (messageId, msg, outputTokens, hasStopReason)
     }
 
-    private static func dateString(from date: Date) -> String {
+    private static func dateAndHour(from date: Date) -> (date: String, hour: Int) {
         let cal = Calendar.current
-        let comps = cal.dateComponents([.year, .month, .day], from: date)
-        guard let y = comps.year, let m = comps.month, let d = comps.day else { return "" }
-        return String(format: "%04d-%02d-%02d", y, m, d)
+        let comps = cal.dateComponents([.year, .month, .day, .hour], from: date)
+        guard let y = comps.year, let m = comps.month, let d = comps.day, let h = comps.hour else {
+            return ("", 0)
+        }
+        return (String(format: "%04d-%02d-%02d", y, m, d), h)
     }
 }

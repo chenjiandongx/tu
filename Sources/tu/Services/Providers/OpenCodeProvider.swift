@@ -115,13 +115,14 @@ struct OpenCodeProvider: AgentProvider {
 
             guard inputTokens > 0 || outputTokens > 0 else { continue }
 
-            guard let dateStr = extractDate(from: time?["created"]) else { continue }
+            guard let dateHour = extractDateAndHour(from: time?["created"]) else { continue }
 
             messages.append(ParsedMessage(
                 messageId: messageId,
                 msg: AssistantMessage(
                     agent: .openCode,
-                    date: dateStr,
+                    date: dateHour.date,
+                    hour: dateHour.hour,
                     sessionId: sessionId,
                     projectPath: sessionDirs[sessionId] ?? "",
                     model: model,
@@ -140,16 +141,16 @@ struct OpenCodeProvider: AgentProvider {
 
     // MARK: - Helpers
 
-    private func extractDate(from value: Any?) -> String? {
+    private func extractDateAndHour(from value: Any?) -> (date: String, hour: Int)? {
         guard let value else { return nil }
         if let ts = value as? String {
-            return parseTimestamp(ts)
+            return parseTimestampAndHour(ts)
         } else if let ts = value as? Double {
             let interval = ts > 1_000_000_000_000 ? ts / 1000 : ts
-            return dateString(from: Date(timeIntervalSince1970: interval))
+            return dateAndHour(from: Date(timeIntervalSince1970: interval))
         } else if let ts = value as? Int {
             let interval = ts > 1_000_000_000 ? Double(ts) / 1000 : Double(ts)
-            return dateString(from: Date(timeIntervalSince1970: interval))
+            return dateAndHour(from: Date(timeIntervalSince1970: interval))
         }
         return nil
     }
@@ -158,23 +159,25 @@ struct OpenCodeProvider: AgentProvider {
         Int((try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate?.timeIntervalSince1970 ?? 0)
     }
 
-    private func parseTimestamp(_ ts: String) -> String {
+    private func parseTimestampAndHour(_ ts: String) -> (date: String, hour: Int) {
         let fmt = ISO8601DateFormatter()
         fmt.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         if let dt = fmt.date(from: ts) {
-            return dateString(from: dt)
+            return dateAndHour(from: dt)
         }
         fmt.formatOptions = [.withInternetDateTime]
         if let dt = fmt.date(from: ts) {
-            return dateString(from: dt)
+            return dateAndHour(from: dt)
         }
-        return ""
+        return ("", 0)
     }
 
-    private func dateString(from date: Date) -> String {
+    private func dateAndHour(from date: Date) -> (date: String, hour: Int) {
         let cal = Calendar.current
-        let comps = cal.dateComponents([.year, .month, .day], from: date)
-        guard let y = comps.year, let m = comps.month, let d = comps.day else { return "" }
-        return String(format: "%04d-%02d-%02d", y, m, d)
+        let comps = cal.dateComponents([.year, .month, .day, .hour], from: date)
+        guard let y = comps.year, let m = comps.month, let d = comps.day, let h = comps.hour else {
+            return ("", 0)
+        }
+        return (String(format: "%04d-%02d-%02d", y, m, d), h)
     }
 }

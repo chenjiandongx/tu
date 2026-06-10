@@ -3,6 +3,7 @@ import Foundation
 struct AssistantMessage {
     let agent: Agent
     let date: String
+    let hour: Int
     let sessionId: String
     let projectPath: String
     let model: String
