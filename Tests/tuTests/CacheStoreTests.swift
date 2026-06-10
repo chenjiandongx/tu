@@ -134,4 +134,8 @@ import Testing
 
     // Qwen
     #expect(ModelUsage.friendlyName("qwen-72b-chat") == "Qwen 72b Chat")
+
+    // Slash-prefixed models
+    #expect(ModelUsage.friendlyName("deepseek/deepseek-v3.2") == "DeepSeek V3.2")
+    #expect(ModelUsage.friendlyName("google/gemini-3-pro-preview") == "Gemini 3 Pro Preview")
 }

@@ -8,7 +8,11 @@ struct ModelUsage: Sendable {
 
     static func friendlyName(_ raw: String) -> String {
         if raw.isEmpty || raw == "unknown" { return "Unknown" }
-        let name = raw.replacingOccurrences(of: "-\\d{8}$", with: "", options: .regularExpression)
+        var name = raw.replacingOccurrences(of: "-\\d{8}$", with: "", options: .regularExpression)
+        if let slash = name.range(of: "/") {
+            let suffix = String(name[slash.upperBound...])
+            if !suffix.isEmpty { name = suffix }
+        }
         return Resolver.shared.resolve(name)
     }
 }
