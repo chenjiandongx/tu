@@ -34,17 +34,17 @@ struct MenuBarView: View {
 
                 Spacer()
 
-                Text("View:")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                MetricPicker(
-                    selection: Binding(
-                        get: { vm.selectedMetric },
-                        set: { vm.changeMetric($0) }
+                if vm.selectedTab == .token {
+                    Text("View:")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                    MetricPicker(
+                        selection: Binding(
+                            get: { vm.selectedMetric },
+                            set: { vm.changeMetric($0) }
+                        )
                     )
-                )
-                .opacity(vm.selectedTab == .token ? 1 : 0)
-                .disabled(vm.selectedTab != .token)
+                }
 
                 Button {
                     Task { await vm.refresh() }
