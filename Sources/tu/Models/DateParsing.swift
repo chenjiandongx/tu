@@ -8,3 +8,27 @@ func dateAndHour(from date: Date) -> (date: String, hour: Int) {
     }
     return (String(format: "%04d-%02d-%02d", y, m, d), h)
 }
+
+func parseTimestamp(
+    _ value: Any?,
+    formatterFull: ISO8601DateFormatter,
+    formatterBasic: ISO8601DateFormatter
+) -> (date: String, hour: Int)? {
+    guard let value else { return nil }
+    if let ts = value as? String {
+        if let dt = formatterFull.date(from: ts) {
+            return dateAndHour(from: dt)
+        }
+        if let dt = formatterBasic.date(from: ts) {
+            return dateAndHour(from: dt)
+        }
+        return nil
+    } else if let ts = value as? Double {
+        let interval = ts > 1_000_000_000_000 ? ts / 1000 : ts
+        return dateAndHour(from: Date(timeIntervalSince1970: interval))
+    } else if let ts = value as? Int {
+        let interval = ts > 1_000_000_000 ? Double(ts) / 1000 : Double(ts)
+        return dateAndHour(from: Date(timeIntervalSince1970: interval))
+    }
+    return nil
+}
