@@ -77,8 +77,7 @@ struct HourlyChartView: View {
                 var linePath = Path()
                 for (i, val) in values.enumerated() {
                     let pt = CGPoint(x: xForIndex(i), y: yForValue(val))
-                    if i == 0 { linePath.move(to: pt) }
-                    else { linePath.addLine(to: pt) }
+                    if i == 0 { linePath.move(to: pt) } else { linePath.addLine(to: pt) }
                 }
                 context.stroke(linePath, with: .color(.accentColor), lineWidth: 1.5)
 
