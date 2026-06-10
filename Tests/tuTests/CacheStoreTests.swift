@@ -2,8 +2,7 @@ import Testing
 @testable import tu
 
 @Test func testCacheStoreMergeAndGet() {
-    let cache = CacheStore()
-    cache.fullRebuild()
+    let cache = CacheStore(dbPath: ":memory:")
 
     let msgs1 = [
         AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "d1", filePath: "/f1"),
@@ -30,8 +29,7 @@ import Testing
 }
 
 @Test func testCacheStoreIncrementalScan() {
-    let cache = CacheStore()
-    cache.fullRebuild()
+    let cache = CacheStore(dbPath: ":memory:")
 
     let files = [
         (path: "/tmp/test1.jsonl", mtime: 1000),
@@ -76,8 +74,7 @@ import Testing
 }
 
 @Test func testCacheStoreModelUsage() {
-    let cache = CacheStore()
-    cache.fullRebuild()
+    let cache = CacheStore(dbPath: ":memory:")
 
     let claudeMsgs = [
         AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "claude-sonnet-4-20250514", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "mu-d1", filePath: "/f1"),
@@ -141,8 +138,7 @@ import Testing
 }
 
 @Test func testHourlyUsageQuery() {
-    let cache = CacheStore()
-    cache.fullRebuild()
+    let cache = CacheStore(dbPath: ":memory:")
 
     let msgs = [
         AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 9, sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "h1", filePath: "/f1"),

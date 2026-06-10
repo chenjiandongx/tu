@@ -25,8 +25,7 @@ import Testing
 }
 
 @Test func testAggregateViaCacheStore() {
-    let cache = CacheStore()
-    cache.fullRebuild()
+    let cache = CacheStore(dbPath: ":memory:")
 
     let messages = [
         AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "d1", filePath: "/f1"),
