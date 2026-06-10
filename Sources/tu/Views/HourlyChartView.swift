@@ -29,16 +29,19 @@ struct HourlyChartView: View {
             let xStep = plotWidth / 23.0
             let yTickStride = niceTickStride(ceiling: maxValue, targetCount: 3)
 
+            let xForIndex = { (i: Int) -> CGFloat in leftMargin + CGFloat(i) * xStep }
+            let yForValue = { (v: Int) -> CGFloat in topMargin + plotHeight * (1.0 - CGFloat(v) / CGFloat(maxValue)) }
+
             // Grid lines
             var y = yTickStride
             while y <= maxValue {
-                let yPos = topMargin + plotHeight * (1.0 - CGFloat(y) / CGFloat(maxValue))
+                let yPos = yForValue(y)
                 var gridPath = Path()
                 gridPath.move(to: CGPoint(x: leftMargin, y: yPos))
                 gridPath.addLine(to: CGPoint(x: chartWidth - rightMargin, y: yPos))
                 context.stroke(gridPath, with: .color(Color.gray.opacity(0.3)), lineWidth: 0.5)
 
-                let label = Text(formatTickLabel(y)).font(.system(size: 8)).foregroundStyle(.secondary)
+                let label = Text(WallColors.formatCount(y)).font(.system(size: 8)).foregroundStyle(.secondary)
                 let labelSize = label.measure(in: context)
                 context.draw(label, at: CGPoint(x: leftMargin - 4 - labelSize.width / 2, y: yPos))
                 y += yTickStride
@@ -46,7 +49,7 @@ struct HourlyChartView: View {
 
             // Vertical grid + x-axis labels
             for h in [0, 6, 12, 18] {
-                let xPos = leftMargin + CGFloat(h) * xStep
+                let xPos = xForIndex(h)
                 var gridPath = Path()
                 gridPath.move(to: CGPoint(x: xPos, y: topMargin))
                 gridPath.addLine(to: CGPoint(x: xPos, y: topMargin + plotHeight))
@@ -60,28 +63,25 @@ struct HourlyChartView: View {
             var areaPath = Path()
             areaPath.move(to: CGPoint(x: leftMargin, y: topMargin + plotHeight))
             for (i, val) in values.enumerated() {
-                let x = leftMargin + CGFloat(i) * xStep
-                let y = topMargin + plotHeight * (1.0 - CGFloat(val) / CGFloat(maxValue))
-                areaPath.addLine(to: CGPoint(x: x, y: y))
+                areaPath.addLine(to: CGPoint(x: xForIndex(i), y: yForValue(val)))
             }
-            areaPath.addLine(to: CGPoint(x: leftMargin + 23.0 * xStep, y: topMargin + plotHeight))
+            areaPath.addLine(to: CGPoint(x: xForIndex(23), y: topMargin + plotHeight))
             areaPath.closeSubpath()
             context.fill(areaPath, with: .color(.accentColor.opacity(0.12)))
 
             // Line
             var linePath = Path()
             for (i, val) in values.enumerated() {
-                let x = leftMargin + CGFloat(i) * xStep
-                let y = topMargin + plotHeight * (1.0 - CGFloat(val) / CGFloat(maxValue))
-                if i == 0 { linePath.move(to: CGPoint(x: x, y: y)) }
-                else { linePath.addLine(to: CGPoint(x: x, y: y)) }
+                let pt = CGPoint(x: xForIndex(i), y: yForValue(val))
+                if i == 0 { linePath.move(to: pt) }
+                else { linePath.addLine(to: pt) }
             }
             context.stroke(linePath, with: .color(.accentColor), lineWidth: 1.5)
 
             // Data point dots
             for (i, val) in values.enumerated() where val > 0 {
-                let x = leftMargin + CGFloat(i) * xStep
-                let y = topMargin + plotHeight * (1.0 - CGFloat(val) / CGFloat(maxValue))
+                let x = xForIndex(i)
+                let y = yForValue(val)
                 let dotRect = CGRect(x: x - 2, y: y - 2, width: 4, height: 4)
                 context.fill(Circle().path(in: dotRect), with: .color(.accentColor))
             }
@@ -102,12 +102,6 @@ struct HourlyChartView: View {
         default: nice = 10
         }
         return max(nice * magnitude, 1)
-    }
-
-    private func formatTickLabel(_ value: Int) -> String {
-        if value >= 1_000_000 { return String(format: "%.0fM", Double(value) / 1_000_000) }
-        if value >= 1_000 { return String(format: "%.0fK", Double(value) / 1_000) }
-        return "\(value)"
     }
 }
 
