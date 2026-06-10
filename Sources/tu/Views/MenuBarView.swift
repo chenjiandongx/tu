@@ -97,6 +97,9 @@ struct MenuBarView: View {
                     if let selected = vm.selectedDate,
                        let day = data.days.first(where: { $0.date == selected }) {
                         dayDetail(day)
+                        if !vm.hourlyData.isEmpty && vm.selectedMetric != .sessionCount {
+                            HourlyChartView(data: vm.hourlyData, metric: vm.selectedMetric)
+                        }
                     }
                 } else if let error = vm.errorMessage {
                     Text(error)
