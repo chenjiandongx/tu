@@ -72,7 +72,9 @@ private enum CodexFileParser {
                 let lineData = buffer[..<newlineIndex]
                 buffer = buffer[(newlineIndex + 1)...]
                 if !lineData.isEmpty, let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] {
-                    processLine(json, filePath: filePath, sessionId: &sessionId, projectPath: &projectPath, lastModel: &lastModel, prevTotal: &prevTotal, messages: &messages)
+                    processLine(json, filePath: filePath, sessionId: &sessionId,
+                                projectPath: &projectPath, lastModel: &lastModel,
+                                prevTotal: &prevTotal, messages: &messages)
                 }
             }
 
@@ -80,7 +82,9 @@ private enum CodexFileParser {
         }
 
         if !buffer.isEmpty, let json = try? JSONSerialization.jsonObject(with: buffer) as? [String: Any] {
-            processLine(json, filePath: filePath, sessionId: &sessionId, projectPath: &projectPath, lastModel: &lastModel, prevTotal: &prevTotal, messages: &messages)
+            processLine(json, filePath: filePath, sessionId: &sessionId,
+                        projectPath: &projectPath, lastModel: &lastModel,
+                        prevTotal: &prevTotal, messages: &messages)
         }
 
         return messages
