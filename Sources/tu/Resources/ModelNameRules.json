@@ -1,4 +1,5 @@
 [
+  { "pattern": "^[a-zA-Z0-9_-]+/(.+)$", "template": "{{1}}" },
   { "pattern": "^claude-(sonnet|opus|haiku)-(.+)$", "template": "{1} {2}" },
   { "pattern": "^claude-(.+)-(sonnet|opus|haiku)$", "template": "{2} {1}" },
   { "pattern": "^gpt-(.+)$", "template": "GPT-{1}" },
