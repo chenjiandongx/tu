@@ -29,7 +29,6 @@ final class CacheStore: @unchecked Sendable {
         self.db = db
         if dbPath == nil { sqlite3_busy_timeout(db, 5000) }
         createSchema()
-        migrateSchema()
     }
 
     deinit {
@@ -97,24 +96,6 @@ final class CacheStore: @unchecked Sendable {
         exec("CREATE INDEX IF NOT EXISTS idx_parsed_messages_file ON parsed_messages (file_path, agent)")
         exec("CREATE INDEX IF NOT EXISTS idx_parsed_messages_hourly ON parsed_messages (date, agent, hour)")
         exec("CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, model)")
-    }
-
-    private func migrateSchema() {
-        guard let db else { return }
-        let columns: [(table: String, column: String)] = [
-            ("daily_usage", "request_count"),
-            ("project_usage", "request_count")
-        ]
-        for (table, column) in columns {
-            var stmt: OpaquePointer?
-            let sql = "SELECT \(column) FROM \(table) LIMIT 0"
-            if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_finalize(stmt)
-            } else {
-                sqlite3_finalize(stmt)
-                exec("ALTER TABLE \(table) ADD COLUMN \(column) INTEGER NOT NULL DEFAULT 0")
-            }
-        }
     }
 
     // MARK: - Incremental scan support
