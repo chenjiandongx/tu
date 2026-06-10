@@ -89,6 +89,11 @@ final class WallViewModel {
         rebuildTabData()
     }
 
+    func selectDate(_ date: String?) {
+        selectedDate = date
+        loadHourlyData()
+    }
+
     func changeTab(_ tab: DisplayTab) {
         selectedTab = tab
         rebuildTabData()
