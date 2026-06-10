@@ -57,6 +57,7 @@ private enum CodexFileParser {
 
         var sessionId = fileURL.deletingPathExtension().lastPathComponent
         var projectPath = ""
+        var lastModel = ""
         var messages: [AssistantMessage] = []
         var prevTotal: CumulativeTokens?
         var buffer = Data()
@@ -71,7 +72,7 @@ private enum CodexFileParser {
                 let lineData = buffer[..<newlineIndex]
                 buffer = buffer[(newlineIndex + 1)...]
                 if !lineData.isEmpty, let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] {
-                    processLine(json, filePath: filePath, sessionId: &sessionId, projectPath: &projectPath, prevTotal: &prevTotal, messages: &messages)
+                    processLine(json, filePath: filePath, sessionId: &sessionId, projectPath: &projectPath, lastModel: &lastModel, prevTotal: &prevTotal, messages: &messages)
                 }
             }
 
@@ -79,7 +80,7 @@ private enum CodexFileParser {
         }
 
         if !buffer.isEmpty, let json = try? JSONSerialization.jsonObject(with: buffer) as? [String: Any] {
-            processLine(json, filePath: filePath, sessionId: &sessionId, projectPath: &projectPath, prevTotal: &prevTotal, messages: &messages)
+            processLine(json, filePath: filePath, sessionId: &sessionId, projectPath: &projectPath, lastModel: &lastModel, prevTotal: &prevTotal, messages: &messages)
         }
 
         return messages
@@ -90,6 +91,7 @@ private enum CodexFileParser {
         filePath: String,
         sessionId: inout String,
         projectPath: inout String,
+        lastModel: inout String,
         prevTotal: inout CumulativeTokens?,
         messages: inout [AssistantMessage]
     ) {
@@ -102,6 +104,13 @@ private enum CodexFileParser {
             return
         }
 
+        if type == "turn_context",
+           let payload = json["payload"] as? [String: Any],
+           let model = payload["model"] as? String, !model.isEmpty {
+            lastModel = model
+            return
+        }
+
         guard type == "event_msg",
               let payload = json["payload"] as? [String: Any],
               payload["type"] as? String == "token_count" else { return }
@@ -110,7 +119,7 @@ private enum CodexFileParser {
         if let source = payload["source"] as? [String: Any], source["subagent"] != nil { return }
 
         let info = payload["info"] as? [String: Any] ?? [:]
-        let model = extractModel(from: info, payload: payload)
+        let model = extractModel(from: info, payload: payload, fallback: lastModel)
         let rawTimestamp: String
         if let ts = json["timestamp"] as? String {
             rawTimestamp = ts
@@ -176,12 +185,13 @@ private enum CodexFileParser {
         }
     }
 
-    private static func extractModel(from info: [String: Any], payload: [String: Any]) -> String {
+    private static func extractModel(from info: [String: Any], payload: [String: Any], fallback: String) -> String {
         if let m = info["model"] as? String, !m.isEmpty { return m }
         if let m = info["model_name"] as? String, !m.isEmpty { return m }
         if let meta = info["metadata"] as? [String: Any], let m = meta["model"] as? String, !m.isEmpty { return m }
         if let m = payload["model"] as? String, !m.isEmpty { return m }
         if let meta = payload["metadata"] as? [String: Any], let m = meta["model"] as? String, !m.isEmpty { return m }
+        if !fallback.isEmpty { return fallback }
         return "unknown"
     }
 
