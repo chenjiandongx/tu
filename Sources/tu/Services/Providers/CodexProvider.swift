@@ -200,13 +200,14 @@ private enum CodexFileParser {
         inputTokens: Int, outputTokens: Int, cacheCreation: Int, cacheRead: Int
     ) -> AssistantMessage? {
         let dateStr: String
+        let hour: Int
         let fmt = ISO8601DateFormatter()
         fmt.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         if let dt = fmt.date(from: rawTimestamp) {
-            dateStr = dateString(from: dt)
+            (dateStr, hour) = dateAndHour(from: dt)
         } else if let ts = Double(rawTimestamp), ts > 0 {
             let interval = ts > 1_000_000_000_000 ? ts / 1000 : ts
-            dateStr = dateString(from: Date(timeIntervalSince1970: interval))
+            (dateStr, hour) = dateAndHour(from: Date(timeIntervalSince1970: interval))
         } else {
             return nil
         }
@@ -219,6 +220,7 @@ private enum CodexFileParser {
         return AssistantMessage(
             agent: .codex,
             date: dateStr,
+            hour: hour,
             sessionId: sessionId,
             projectPath: projectPath,
             model: model,
@@ -231,10 +233,12 @@ private enum CodexFileParser {
         )
     }
 
-    private static func dateString(from date: Date) -> String {
+    private static func dateAndHour(from date: Date) -> (date: String, hour: Int) {
         let cal = Calendar.current
-        let comps = cal.dateComponents([.year, .month, .day], from: date)
-        guard let y = comps.year, let m = comps.month, let d = comps.day else { return "" }
-        return String(format: "%04d-%02d-%02d", y, m, d)
+        let comps = cal.dateComponents([.year, .month, .day, .hour], from: date)
+        guard let y = comps.year, let m = comps.month, let d = comps.day, let h = comps.hour else {
+            return ("", 0)
+        }
+        return (String(format: "%04d-%02d-%02d", y, m, d), h)
     }
 }
