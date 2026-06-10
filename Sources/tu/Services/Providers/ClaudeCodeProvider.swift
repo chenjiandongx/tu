@@ -99,7 +99,9 @@ private enum FileParser {
         return dedup.values.filter(\.hasStopReason).map(\.msg)
     }
 
-    private static func parseLineWithMeta(_ lineData: Data, filePath: String) -> (messageId: String, msg: AssistantMessage, outputTokens: Int, hasStopReason: Bool)? {
+    private static func parseLineWithMeta(
+        _ lineData: Data, filePath: String
+    ) -> (messageId: String, msg: AssistantMessage, outputTokens: Int, hasStopReason: Bool)? {
         guard lineData.count > 30 else { return nil }
 
         guard let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
