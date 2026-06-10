@@ -133,3 +133,24 @@ private func writeFile(_ dir: URL, name: String, content: String) throws -> URL 
     // Different session IDs -> no dedup
     #expect(messages.count == 2)
 }
+
+@Test func testCodexEpochTimestamp() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    // Use a numeric epoch timestamp (seconds since 1970)
+    // 1749124800 = 2025-06-05T12:00:00Z
+    let session = """
+    {"type":"session_meta","payload":{"id":"session-epoch","cwd":"/project"}}
+    {"type":"event_msg","timestamp":1749124800.0,"payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000,"cached_input_tokens":0,"output_tokens":200,"reasoning_output_tokens":0}}}}
+    """
+
+    try writeFile(dir, name: "session.jsonl", content: session)
+
+    let provider = CodexProvider(sessionsBaseURL: dir)
+    let messages = try await provider.parseFiles(provider.enumerateFiles())
+
+    #expect(messages.count == 1)
+    #expect(messages[0].inputTokens == 1000)
+    #expect(!messages[0].date.isEmpty)
+}
