@@ -8,11 +8,7 @@ struct ModelUsage: Sendable {
 
     static func friendlyName(_ raw: String) -> String {
         if raw.isEmpty || raw == "unknown" { return "Unknown" }
-        var name = raw.replacingOccurrences(of: "-\\d{8}$", with: "", options: .regularExpression)
-        if let slash = name.range(of: "/") {
-            let suffix = String(name[slash.upperBound...])
-            if !suffix.isEmpty { name = suffix }
-        }
+        let name = raw.replacingOccurrences(of: "-\\d{8}$", with: "", options: .regularExpression)
         return Resolver.shared.resolve(name)
     }
 }
@@ -46,13 +42,24 @@ private final class Resolver: @unchecked Sendable {
     }
 
     func resolve(_ name: String) -> String {
+        let (first, matchedRule) = applyFirst(name)
+        guard matchedRule else { return first }
+        // Only re-resolve if the result is a substring of the input (strip-prefix rule)
+        guard name.contains(first), first != name else { return first }
+        let (second, _) = applyFirst(first)
+        return second
+    }
+
+    private func applyFirst(_ name: String) -> (String, Bool) {
         let fullRange = NSRange(name.startIndex..., in: name)
         for rule in rules {
             if let match = rule.regex.firstMatch(in: name, options: [], range: fullRange) {
-                return applyTemplate(rule.template, match: match, in: name)
+                return (applyTemplate(rule.template, match: match, in: name), true)
             }
         }
-        return name.split(separator: "-").map { formatGroup(String($0)) }.joined(separator: " ")
+        // Fallback: only split on dashes if the name hasn't been formatted yet (no spaces)
+        guard !name.contains(" ") else { return (name, false) }
+        return (name.split(separator: "-").map { formatGroup(String($0)) }.joined(separator: " "), false)
     }
 
     private func applyTemplate(_ template: String, match: NSTextCheckingResult, in input: String) -> String {
@@ -60,6 +67,7 @@ private final class Resolver: @unchecked Sendable {
         for i in 1..<match.numberOfRanges {
             guard let range = Range(match.range(at: i), in: input) else { continue }
             let value = String(input[range])
+            result = result.replacingOccurrences(of: "{{\(i)}}", with: value)
             result = result.replacingOccurrences(of: "{\(i)}", with: formatGroup(value))
         }
         return result
@@ -83,6 +91,7 @@ private final class Resolver: @unchecked Sendable {
     }
 
     private static let defaults: [ModelNameRule] = [
+        ModelNameRule(pattern: "^[a-zA-Z0-9_-]+/(.+)$", template: "{{1}}"),
         ModelNameRule(pattern: "^claude-(sonnet|opus|haiku)-(.+)$", template: "{1} {2}"),
         ModelNameRule(pattern: "^claude-(.+)-(sonnet|opus|haiku)$", template: "{2} {1}"),
         ModelNameRule(pattern: "^gpt-(.+)$", template: "GPT-{1}"),
