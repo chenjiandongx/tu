@@ -458,10 +458,7 @@ final class CacheStore: @unchecked Sendable {
     func fullRebuild() {
         queue.sync {
             guard let db else { return }
-            exec("DELETE FROM daily_usage")
-            exec("DELETE FROM project_usage")
             exec("DELETE FROM file_scan_log")
-            exec("DELETE FROM parsed_messages")
         }
     }
 

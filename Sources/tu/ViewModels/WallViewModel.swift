@@ -53,9 +53,9 @@ final class WallViewModel {
                 let messages: [AssistantMessage]
                 let fullReplace: Bool
 
-                if let openCodeProvider = provider as? OpenCodeProvider,
-                   let lastTime = cache.getLastScanTime(agent: .openCode) {
-                    messages = try openCodeProvider.parseIncremental(since: lastTime)
+                if provider.supportsIncremental,
+                   let lastTime = cache.getLastScanTime(agent: provider.agent) {
+                    messages = try provider.parseIncremental(since: lastTime)
                     fullReplace = false
                 } else {
                     messages = try await provider.parseFiles(changedFiles)
