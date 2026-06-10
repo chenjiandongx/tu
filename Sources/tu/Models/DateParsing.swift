@@ -27,7 +27,7 @@ func parseTimestamp(
         let interval = ts > 1_000_000_000_000 ? ts / 1000 : ts
         return dateAndHour(from: Date(timeIntervalSince1970: interval))
     } else if let ts = value as? Int {
-        let interval = ts > 1_000_000_000 ? Double(ts) / 1000 : Double(ts)
+        let interval = ts > 999_999_999_999 ? Double(ts) / 1000 : Double(ts)
         return dateAndHour(from: Date(timeIntervalSince1970: interval))
     }
     return nil
