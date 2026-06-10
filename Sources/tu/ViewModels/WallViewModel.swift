@@ -15,7 +15,6 @@ final class WallViewModel {
     var projectStats: [ProjectUsage] = []
     var modelStats: [ModelUsage] = []
     var hourlyData: [HourlyUsage] = []
-    private var hourlyCacheDate: String?
     private var overallDateRange: (first: String, last: String)?
 
     private let providers: [any AgentProvider]
@@ -81,13 +80,11 @@ final class WallViewModel {
 
     func changeMetric(_ metric: Metric) {
         selectedMetric = metric
-        hourlyCacheDate = nil
         rebuildWallData()
     }
 
     func changeAgent(_ filter: AgentFilter) {
         selectedAgent = filter
-        hourlyCacheDate = nil
         rebuildWallData()
         rebuildTabData()
     }
@@ -122,11 +119,10 @@ final class WallViewModel {
     }
 
     private func loadHourlyData() {
-        guard let date = selectedDate, date != hourlyCacheDate else {
-            if selectedDate == nil { hourlyData = [] }
+        guard let date = selectedDate else {
+            hourlyData = []
             return
         }
-        hourlyCacheDate = date
         let agent: Agent? = if case .agent(let a) = selectedAgent { a } else { nil }
         hourlyData = cache.getHourlyUsage(date: date, agent: agent)
     }
