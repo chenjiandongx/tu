@@ -42,7 +42,7 @@ struct ModelListView: View {
                 Text(WallColors.formatCount(model.totalTokens))
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
 
-                Text(String(format: "%.1f%%", pct * 100))
+                Text(pct, format: .percent.precision(.fractionLength(1)))
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
                     .foregroundStyle(.secondary)
                     .frame(width: 42, alignment: .trailing)

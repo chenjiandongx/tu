@@ -11,7 +11,7 @@ import Testing
     cache.insertMessages(msgs1)
     cache.rebuildAggregates(agent: .claudeCode)
 
-    let result1 = cache.getDailyUsage()
+    let result1 = cache.getDailyUsageWithBreakdown()
     #expect(result1["2026-06-05"]?.inputTokens == 150)
     #expect(result1["2026-06-05"]?.sessionCount == 2)
 
@@ -21,7 +21,7 @@ import Testing
     cache.insertMessages(msgs2)
     cache.rebuildAggregates(agent: .claudeCode)
 
-    let result2 = cache.getDailyUsage()
+    let result2 = cache.getDailyUsageWithBreakdown()
     #expect(result2["2026-06-05"]?.inputTokens == 200)
     #expect(result2["2026-06-05"]?.models.contains("m1") == true)
     #expect(result2["2026-06-05"]?.models.contains("m2") == true)
