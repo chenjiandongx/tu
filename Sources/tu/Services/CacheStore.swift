@@ -73,6 +73,7 @@ final class CacheStore: @unchecked Sendable {
             agent TEXT NOT NULL,
             file_path TEXT NOT NULL,
             date TEXT NOT NULL,
+            hour INTEGER NOT NULL DEFAULT 0,
             session_id TEXT NOT NULL DEFAULT '',
             project_path TEXT NOT NULL DEFAULT '',
             model TEXT NOT NULL DEFAULT '',
@@ -109,15 +110,15 @@ final class CacheStore: @unchecked Sendable {
                 )
                 """)
             }
-            setMeta("schema_version", "5")
+            setMeta("schema_version", "6")
         } else if version == "4" {
             migrateV4ToV5()
-        } else if version != "5" {
+        } else if version != "6" {
             exec("DELETE FROM daily_usage")
             exec("DELETE FROM project_usage")
             exec("DELETE FROM file_scan_log")
             exec("DELETE FROM parsed_messages")
-            setMeta("schema_version", "5")
+            setMeta("schema_version", "6")
         }
     }
 
@@ -145,6 +146,7 @@ final class CacheStore: @unchecked Sendable {
             agent TEXT NOT NULL,
             file_path TEXT NOT NULL,
             date TEXT NOT NULL,
+            hour INTEGER NOT NULL DEFAULT 0,
             session_id TEXT NOT NULL DEFAULT '',
             project_path TEXT NOT NULL DEFAULT '',
             model TEXT NOT NULL DEFAULT '',
@@ -271,9 +273,9 @@ final class CacheStore: @unchecked Sendable {
         var stmt: OpaquePointer?
         let sql = """
             \(conflictClause) INTO parsed_messages (
-                dedup_key, agent, file_path, date, session_id, project_path,
+                dedup_key, agent, file_path, date, hour, session_id, project_path,
                 model, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return }
         defer { sqlite3_finalize(stmt) }
@@ -283,13 +285,14 @@ final class CacheStore: @unchecked Sendable {
             sqlite3_bind_text(stmt, 2, msg.agent.rawValue, -1, transient)
             sqlite3_bind_text(stmt, 3, msg.filePath, -1, transient)
             sqlite3_bind_text(stmt, 4, msg.date, -1, transient)
-            sqlite3_bind_text(stmt, 5, msg.sessionId, -1, transient)
-            sqlite3_bind_text(stmt, 6, msg.projectPath, -1, transient)
-            sqlite3_bind_text(stmt, 7, msg.model, -1, transient)
-            sqlite3_bind_int64(stmt, 8, Int64(msg.inputTokens))
-            sqlite3_bind_int64(stmt, 9, Int64(msg.outputTokens))
-            sqlite3_bind_int64(stmt, 10, Int64(msg.cacheCreationTokens))
-            sqlite3_bind_int64(stmt, 11, Int64(msg.cacheReadTokens))
+            sqlite3_bind_int64(stmt, 5, Int64(msg.hour))
+            sqlite3_bind_text(stmt, 6, msg.sessionId, -1, transient)
+            sqlite3_bind_text(stmt, 7, msg.projectPath, -1, transient)
+            sqlite3_bind_text(stmt, 8, msg.model, -1, transient)
+            sqlite3_bind_int64(stmt, 9, Int64(msg.inputTokens))
+            sqlite3_bind_int64(stmt, 10, Int64(msg.outputTokens))
+            sqlite3_bind_int64(stmt, 11, Int64(msg.cacheCreationTokens))
+            sqlite3_bind_int64(stmt, 12, Int64(msg.cacheReadTokens))
             sqlite3_step(stmt)
             sqlite3_reset(stmt)
         }
@@ -695,6 +698,54 @@ final class CacheStore: @unchecked Sendable {
                 let model = String(cString: sqlite3_column_text(stmt, 0))
                 let total = Int(sqlite3_column_int64(stmt, 1))
                 result.append(ModelUsage(model: model, totalTokens: total))
+            }
+            return result
+        }
+    }
+
+    // MARK: - Hourly usage read
+
+    func getHourlyUsage(date: String, agent: Agent?) -> [HourlyUsage] {
+        queue.sync {
+            guard let db else { return [] }
+            var result = [HourlyUsage]()
+
+            let sql: String
+            if let agent {
+                sql = """
+                    SELECT hour,
+                           SUM(input_tokens), SUM(output_tokens),
+                           SUM(cache_creation_tokens), SUM(cache_read_tokens)
+                    FROM parsed_messages WHERE date = ? AND agent = ?
+                    GROUP BY hour ORDER BY hour
+                    """
+            } else {
+                sql = """
+                    SELECT hour,
+                           SUM(input_tokens), SUM(output_tokens),
+                           SUM(cache_creation_tokens), SUM(cache_read_tokens)
+                    FROM parsed_messages WHERE date = ?
+                    GROUP BY hour ORDER BY hour
+                    """
+            }
+
+            var stmt: OpaquePointer?
+            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
+            defer { sqlite3_finalize(stmt) }
+
+            sqlite3_bind_text(stmt, 1, date, -1, transient)
+            if let agent {
+                sqlite3_bind_text(stmt, 2, agent.rawValue, -1, transient)
+            }
+
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                result.append(HourlyUsage(
+                    hour: Int(sqlite3_column_int64(stmt, 0)),
+                    inputTokens: Int(sqlite3_column_int64(stmt, 1)),
+                    outputTokens: Int(sqlite3_column_int64(stmt, 2)),
+                    cacheCreationTokens: Int(sqlite3_column_int64(stmt, 3)),
+                    cacheReadTokens: Int(sqlite3_column_int64(stmt, 4))
+                ))
             }
             return result
         }
