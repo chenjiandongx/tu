@@ -6,20 +6,22 @@ final class CacheStore: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.tu.cachestore")
     private let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-    init() {
-        let dbDir = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/tu")
-        try? FileManager.default.createDirectory(at: dbDir, withIntermediateDirectories: true)
-        let dbPath = dbDir.appendingPathComponent("cache.db").path
+    init(dbPath: String? = nil) {
+        let path = dbPath ?? {
+            let dbDir = FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent("Library/Application Support/tu")
+            try? FileManager.default.createDirectory(at: dbDir, withIntermediateDirectories: true)
+            return dbDir.appendingPathComponent("cache.db").path
+        }()
 
         var db: OpaquePointer?
         let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX
-        guard sqlite3_open_v2(dbPath, &db, flags, nil) == SQLITE_OK, let db else {
+        guard sqlite3_open_v2(path, &db, flags, nil) == SQLITE_OK, let db else {
             self.db = nil
             return
         }
         self.db = db
-        sqlite3_busy_timeout(db, 5000)
+        if dbPath == nil { sqlite3_busy_timeout(db, 5000) }
         createSchema()
     }
 
