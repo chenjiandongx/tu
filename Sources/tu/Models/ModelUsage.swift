@@ -43,11 +43,12 @@ private final class Resolver: @unchecked Sendable {
 
     func resolve(_ name: String) -> String {
         var current = name
-        while true {
+        for _ in 0..<8 {
             let (next, didMatch) = applyFirst(current)
             guard didMatch, current.contains(next), next != current else { return next }
             current = next
         }
+        return current
     }
 
     private func applyFirst(_ name: String) -> (String, Bool) {

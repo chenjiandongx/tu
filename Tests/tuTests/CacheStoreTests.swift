@@ -159,7 +159,7 @@ import Testing
     // MiMo
     #expect(ModelUsage.friendlyName("mimo-v2.5-pro") == "MiMo-V2.5-Pro")
 
-    // Doubao (adjacent numeric tokens merged with dot)
+    // Doubao
     #expect(ModelUsage.friendlyName("doubao-seed-2-0-code-preview") == "Doubao-Seed-2.0-Code-Preview")
 
     // Ark Code
