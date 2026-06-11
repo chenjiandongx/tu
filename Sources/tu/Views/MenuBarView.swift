@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MenuBarView: View {
     @Environment(WallViewModel.self) private var vm
+    @State private var spinAngle: Double = 0
 
     var body: some View {
         VStack(spacing: 8) {
@@ -49,18 +50,14 @@ struct MenuBarView: View {
                 Button {
                     Task { await vm.refresh() }
                 } label: {
-                    Color.clear
-                        .frame(width: 16, height: 16)
-                        .overlay {
-                            if vm.isLoading {
-                                ProgressView()
-                                    .controlSize(.small)
-                            } else {
-                                Image(systemName: "arrow.clockwise")
-                            }
-                        }
+                    Image(systemName: "arrow.clockwise")
+                        .rotationEffect(.degrees(spinAngle))
+                        .animation(.easeInOut(duration: 0.5), value: spinAngle)
                 }
                 .buttonStyle(.plain)
+                .onChange(of: vm.isLoading) { _, newValue in
+                    if newValue { spinAngle += 360 }
+                }
                 .contextMenu {
                     Button("Force Refresh") {
                         Task { await vm.forceRefresh() }
