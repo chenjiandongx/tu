@@ -38,7 +38,7 @@ final class WallViewModel {
     func refresh() async {
         isLoading = true
         errorMessage = nil
-        defer { isLoading = false }
+        let start = ContinuousClock.now
 
         do {
             availableAgents = providers.filter { $0.isAvailable }.map(\.agent).sorted { $0.rawValue < $1.rawValue }
@@ -76,6 +76,12 @@ final class WallViewModel {
         } catch {
             errorMessage = error.localizedDescription
         }
+
+        let remaining = Duration.milliseconds(250) - (ContinuousClock.now - start)
+        if remaining > .zero {
+            try? await Task.sleep(for: remaining)
+        }
+        isLoading = false
     }
 
     func changeMetric(_ metric: Metric) {
