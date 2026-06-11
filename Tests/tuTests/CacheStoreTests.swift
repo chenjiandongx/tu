@@ -106,35 +106,84 @@ import Testing
 }
 
 @Test func testModelFriendlyName() {
-    #expect(ModelUsage.friendlyName("claude-sonnet-4-20250514") == "Sonnet 4")
-    #expect(ModelUsage.friendlyName("claude-opus-4-20250514") == "Opus 4")
-    #expect(ModelUsage.friendlyName("claude-3-5-sonnet-20241022") == "Sonnet 3.5")
-    #expect(ModelUsage.friendlyName("claude-3-opus-20240229") == "Opus 3")
-    #expect(ModelUsage.friendlyName("claude-3-haiku-20240307") == "Haiku 3")
+    // Claude
+    #expect(ModelUsage.friendlyName("claude-sonnet-4-20250514") == "Sonnet-4")
+    #expect(ModelUsage.friendlyName("claude-opus-4-20250514") == "Opus-4")
+    #expect(ModelUsage.friendlyName("claude-3-5-sonnet-20241022") == "Sonnet-3.5")
+    #expect(ModelUsage.friendlyName("claude-3-opus-20240229") == "Opus-3")
+    #expect(ModelUsage.friendlyName("claude-3-haiku-20240307") == "Haiku-3")
+
+    // GPT
     #expect(ModelUsage.friendlyName("gpt-4.1") == "GPT-4.1")
-    #expect(ModelUsage.friendlyName("gpt-4o-mini") == "GPT-4o Mini")
+    #expect(ModelUsage.friendlyName("gpt-4o-mini") == "GPT-4o-Mini")
+
+    // OpenAI o-series
     #expect(ModelUsage.friendlyName("o3") == "o3")
-    #expect(ModelUsage.friendlyName("o3-mini") == "o3 Mini")
-    #expect(ModelUsage.friendlyName("o4-mini") == "o4 Mini")
+    #expect(ModelUsage.friendlyName("o3-mini") == "o3-Mini")
+    #expect(ModelUsage.friendlyName("o4-mini") == "o4-Mini")
+
+    // Edge cases
     #expect(ModelUsage.friendlyName("unknown") == "Unknown")
     #expect(ModelUsage.friendlyName("") == "Unknown")
-    #expect(ModelUsage.friendlyName("some-new-model") == "Some New Model")
+    #expect(ModelUsage.friendlyName("some-new-model") == "Some-New-Model")
 
     // DeepSeek
-    #expect(ModelUsage.friendlyName("deepseek-chat") == "DeepSeek Chat")
-    #expect(ModelUsage.friendlyName("deepseek-reasoner") == "DeepSeek Reasoner")
-    #expect(ModelUsage.friendlyName("deepseek-v3") == "DeepSeek V3")
+    #expect(ModelUsage.friendlyName("deepseek-chat") == "DeepSeek-Chat")
+    #expect(ModelUsage.friendlyName("deepseek-reasoner") == "DeepSeek-Reasoner")
+    #expect(ModelUsage.friendlyName("deepseek-v3") == "DeepSeek-V3")
 
     // GLM
     #expect(ModelUsage.friendlyName("glm-4") == "GLM-4")
-    #expect(ModelUsage.friendlyName("glm-4-flash") == "GLM-4 Flash")
+    #expect(ModelUsage.friendlyName("glm-4-flash") == "GLM-4-Flash")
 
     // Qwen
-    #expect(ModelUsage.friendlyName("qwen-72b-chat") == "Qwen 72b Chat")
+    #expect(ModelUsage.friendlyName("qwen-72b-chat") == "Qwen-72b-Chat")
 
-    // Slash-prefixed models
-    #expect(ModelUsage.friendlyName("deepseek/deepseek-v3.2") == "DeepSeek V3.2")
-    #expect(ModelUsage.friendlyName("google/gemini-3-pro-preview") == "Gemini 3 Pro Preview")
+    // Gemini
+    #expect(ModelUsage.friendlyName("gemini-3-pro-preview") == "Gemini-3-Pro-Preview")
+    #expect(ModelUsage.friendlyName("gemini-3.5-flash") == "Gemini-3.5-Flash")
+
+    // Grok
+    #expect(ModelUsage.friendlyName("grok-4.3") == "Grok-4.3")
+
+    // Kimi
+    #expect(ModelUsage.friendlyName("kimi-k2.6") == "Kimi-K2.6")
+
+    // MiniMax (case-insensitive)
+    #expect(ModelUsage.friendlyName("minimax-m2.7") == "MiniMax-M2.7")
+    #expect(ModelUsage.friendlyName("MiniMax-M2.7") == "MiniMax-M2.7")
+
+    // StepFun
+    #expect(ModelUsage.friendlyName("step-3.5-flash") == "Step-3.5-Flash")
+
+    // MiMo
+    #expect(ModelUsage.friendlyName("mimo-v2.5-pro") == "MiMo-V2.5-Pro")
+
+    // Doubao (adjacent numeric tokens merged with dot)
+    #expect(ModelUsage.friendlyName("doubao-seed-2-0-code-preview") == "Doubao-Seed-2.0-Code-Preview")
+
+    // Ark Code
+    #expect(ModelUsage.friendlyName("ark-code-latest") == "Ark-Code-Latest")
+
+    // Qianfan
+    #expect(ModelUsage.friendlyName("qianfan-code-latest") == "Qianfan-Code-Latest")
+
+    // Ling (BaiLing)
+    #expect(ModelUsage.friendlyName("ling-2.5-1t") == "Ling-2.5-1t")
+
+    // LongCat (case-insensitive)
+    #expect(ModelUsage.friendlyName("longcat-flash-chat") == "LongCat-Flash-Chat")
+
+    // KAT-Coder (case-insensitive)
+    #expect(ModelUsage.friendlyName("kat-coder-pro-v1") == "KAT-Coder-Pro-V1")
+
+    // Provider-prefixed variants
+    #expect(ModelUsage.friendlyName("deepseek/deepseek-v3.2") == "DeepSeek-V3.2")
+    #expect(ModelUsage.friendlyName("google/gemini-3-pro-preview") == "Gemini-3-Pro-Preview")
+    #expect(ModelUsage.friendlyName("anthropic/claude-sonnet-4-20250514") == "Sonnet-4")
+    #expect(ModelUsage.friendlyName("moonshot/kimi-k2.6") == "Kimi-K2.6")
+    #expect(ModelUsage.friendlyName("google/gemini-3.5-flash") == "Gemini-3.5-Flash")
+    #expect(ModelUsage.friendlyName("Pro/MiniMaxAI/MiniMax-M2.7") == "MiniMax-M2.7")
 }
 
 @Test func testHourlyUsageQuery() {
