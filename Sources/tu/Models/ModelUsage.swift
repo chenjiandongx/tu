@@ -32,8 +32,9 @@ private final class Resolver: @unchecked Sendable {
     private let tiers: Set<String> = ["sonnet", "opus", "haiku"]
 
     init() {
-        if let url = Bundle.module.url(forResource: "ModelNameRules", withExtension: "json"),
-           let data = try? Data(contentsOf: url),
+        let url = Bundle.module.url(forResource: "ModelNameRules", withExtension: "json")
+            ?? Bundle.main.url(forResource: "ModelNameRules", withExtension: "json")
+        if let url, let data = try? Data(contentsOf: url),
            let decoded = try? JSONDecoder().decode([ModelNameRule].self, from: data) {
             rules = Self.compile(decoded)
         } else {
