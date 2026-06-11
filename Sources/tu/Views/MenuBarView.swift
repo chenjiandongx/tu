@@ -187,49 +187,52 @@ struct MenuBarView: View {
     // MARK: - Day Detail (compact)
 
     private func dayDetail(_ day: WallDay) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(day.date).font(.system(size: 10, weight: .medium))
+                Text(day.date).font(.system(size: 11, weight: .semibold))
                 Spacer()
                 Text(formatMetric(day.value, metric: vm.selectedMetric))
-                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
             }
+
+            Divider()
 
             if case .all = vm.selectedAgent, !day.usage.perAgentBreakdown.isEmpty {
                 ForEach(Array(day.usage.perAgentBreakdown.keys.sorted(by: { $0.rawValue < $1.rawValue })), id: \.rawValue) { agent in
                     if let agentUsage = day.usage.perAgentBreakdown[agent] {
-                        HStack(spacing: 6) {
+                        HStack(spacing: 8) {
                             Image(systemName: agent.icon)
-                                .font(.system(size: 7))
-                                .foregroundStyle(.secondary)
-                                .frame(width: 10)
-                            Text(agent.displayName)
                                 .font(.system(size: 9))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 14)
+                            Text(agent.displayName)
+                                .font(.system(size: 10))
                                 .foregroundStyle(.secondary)
                             Spacer()
                             Text(WallColors.formatCount(vm.selectedMetric.value(for: agentUsage)))
-                                .font(.system(size: 9, weight: .medium, design: .monospaced))
+                                .font(.system(size: 10, weight: .medium, design: .monospaced))
                         }
                     }
                 }
             } else {
-                HStack(spacing: 8) {
-                    label("In", WallColors.formatCount(day.usage.inputTokens))
-                    label("Out", WallColors.formatCount(day.usage.outputTokens))
+                HStack(spacing: 12) {
+                    tokenLabel("In", WallColors.formatCount(day.usage.inputTokens), color: .teal)
+                    tokenLabel("Out", WallColors.formatCount(day.usage.outputTokens), color: .blue)
                     if day.usage.cacheCreationTokens + day.usage.cacheReadTokens > 0 {
-                        label("Cache", WallColors.formatCount(day.usage.cacheCreationTokens + day.usage.cacheReadTokens))
+                        tokenLabel("Cache", WallColors.formatCount(day.usage.cacheCreationTokens + day.usage.cacheReadTokens), color: .orange)
                     }
                 }
             }
         }
-        .padding(.horizontal, 8).padding(.vertical, 5)
-        .background(RoundedRectangle(cornerRadius: 4).fill(.quaternary.opacity(0.5)))
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 6).fill(.quaternary.opacity(0.5)))
     }
 
-    private func label(_ title: String, _ value: String) -> some View {
-        HStack(spacing: 2) {
-            Text(title).font(.system(size: 9)).foregroundStyle(.secondary)
-            Text(value).font(.system(size: 9, weight: .medium, design: .monospaced))
+    private func tokenLabel(_ title: String, _ value: String, color: Color) -> some View {
+        HStack(spacing: 4) {
+            Circle().fill(color).frame(width: 6, height: 6)
+            Text(title).font(.system(size: 10)).foregroundStyle(.secondary)
+            Text(value).font(.system(size: 10, weight: .medium, design: .monospaced))
         }
     }
 
