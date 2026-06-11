@@ -189,10 +189,10 @@ struct MenuBarView: View {
     private func dayDetail(_ day: WallDay) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(day.date).font(.system(size: 11, weight: .semibold))
+                Text(day.date).font(.system(size: 11, weight: .regular))
                 Spacer()
                 Text(formatMetric(day.value, metric: vm.selectedMetric))
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 11, weight: .regular, design: .monospaced))
             }
 
             Divider()
