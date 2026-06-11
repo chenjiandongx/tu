@@ -92,14 +92,14 @@ Why this change is needed, the problem, motivation, or intended outcome.
 ```
 
 Rules:
-- Plans must have at least 4 phases. Add more when the task warrants finer granularity.
+- Plans must have at least 3 phases. Add more when the task warrants finer granularity.
 - Break work into phases where each phase produces a self-contained, testable increment.
 - Every phase must list **concrete file paths** and a **validation method** (`make test`, `make build`, `make dev-reload`, or manual check).
 - Scope phases to minimize rollback cost. Prefer small verified steps over large batch changes.
 
 ### 2. Execution
 
-Execute plans using `/goal` mode. Once execution starts, do not stop until all phases are complete. If you encounter a blocker, resolve it and continue without handing it back to the user unfinished.
+Execute plans using `/goal` mode. Before making any changes, create a new branch from main (e.g. `feat/short-name` or `fix/short-name`). Once execution starts, do not stop until all phases are complete. If you encounter a blocker, resolve it and continue without handing it back to the user unfinished.
 
 For each phase, execute all four steps **before moving to the next phase**:
 
@@ -115,6 +115,7 @@ For each phase, execute all four steps **before moving to the next phase**:
 After all phases are complete:
 
 1. **Verify** with a final `make test && make build` to confirm everything works together.
-2. **Review** all changes with at least two passes. First pass: run `/review` for bugs, logic errors, and correctness. Second pass: run `/simplify` for project conventions, code style, and simplicity.
+2. **Review** all changes with at least two passes. First pass: run `/code-review` for bugs, logic errors, and correctness. Second pass: run `/simplify` for project conventions, code style, and simplicity.
 3. **Summarize** by reviewing all commits end-to-end (`git log` + `git diff`) and output what was built, key decisions, files modified, and suggested next steps.
 4. **Close** by updating the plan document to mark all phases as complete.
+5. **Merge** — ask the user whether to merge the branch back to main. If yes, rebase onto main, then fast-forward merge.
