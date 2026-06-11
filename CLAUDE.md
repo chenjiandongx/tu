@@ -74,10 +74,14 @@ Write plans to `.claude/plans/` as markdown files **before writing any code**. D
 ```markdown
 # Plan: <short title>
 
+> Status: [x]
+
 ## Context
 Why this change is needed, the problem, motivation, or intended outcome.
 
 ## Phase N: <phase title>
+
+> Status: [x]
 
 **Files:** `path/to/FileA.swift`, `path/to/FileB.swift`
 **Goal:** one sentence describing the verifiable outcome
@@ -96,6 +100,7 @@ Rules:
 - Break work into phases where each phase produces a self-contained, testable increment.
 - Every phase must list **concrete file paths** and a **validation method** (`make test`, `make build`, `make dev-reload`, or manual check).
 - Scope phases to minimize rollback cost. Prefer small verified steps over large batch changes.
+- Each plan and phase has a `Status: [x]` / `Status: [√]` marker. Update to `[√]` when that phase's verification passes. Update the plan-level status after all phases are complete.
 
 ### 2. Execution
 
@@ -117,5 +122,5 @@ After all phases are complete:
 1. **Verify** with a final `make test && make build` to confirm everything works together.
 2. **Review** all changes with at least two passes. First pass: run `/code-review` for bugs, logic errors, and correctness. Second pass: run `/simplify` for project conventions, code style, and simplicity.
 3. **Summarize** by reviewing all commits end-to-end (`git log` + `git diff`) and output what was built, key decisions, files modified, and suggested next steps.
-4. **Close** by updating the plan document to mark all phases as complete.
+4. **Close** by updating the plan-level status to `[√]`.
 5. **Merge** — ask the user whether to merge the branch back to main. If yes, rebase onto main, then fast-forward merge.
