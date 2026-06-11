@@ -42,12 +42,12 @@ private final class Resolver: @unchecked Sendable {
     }
 
     func resolve(_ name: String) -> String {
-        let (first, matchedRule) = applyFirst(name)
-        guard matchedRule else { return first }
-        // Only re-resolve if the result is a substring of the input (strip-prefix rule)
-        guard name.contains(first), first != name else { return first }
-        let (second, _) = applyFirst(first)
-        return second
+        var current = name
+        while true {
+            let (next, didMatch) = applyFirst(current)
+            guard didMatch, current.contains(next), next != current else { return next }
+            current = next
+        }
     }
 
     private func applyFirst(_ name: String) -> (String, Bool) {
@@ -59,7 +59,7 @@ private final class Resolver: @unchecked Sendable {
         }
         // Fallback: only split on dashes if the name hasn't been formatted yet (no spaces)
         guard !name.contains(" ") else { return (name, false) }
-        return (name.split(separator: "-").map { formatGroup(String($0)) }.joined(separator: " "), false)
+        return (name.split(separator: "-").map { formatGroup(String($0)) }.joined(separator: "-"), false)
     }
 
     private func applyTemplate(_ template: String, match: NSTextCheckingResult, in input: String) -> String {
@@ -78,26 +78,60 @@ private final class Resolver: @unchecked Sendable {
         if value.allSatisfy({ $0.isNumber || $0 == "-" }) && value.contains("-") {
             return value.replacingOccurrences(of: "-", with: ".")
         }
-        return value.split(separator: "-").map { word in
+        let parts = value.split(separator: "-").map(String.init)
+        let merged = mergeAdjacentNumerics(parts)
+        return merged.map { word in
             word.prefix(1).uppercased() + word.dropFirst()
-        }.joined(separator: " ")
+        }.joined(separator: "-")
+    }
+
+    private func mergeAdjacentNumerics(_ parts: [String]) -> [String] {
+        var result: [String] = []
+        var i = 0
+        while i < parts.count {
+            if parts[i].allSatisfy({ $0.isNumber }) {
+                var numerics = [parts[i]]
+                while i + 1 < parts.count && parts[i + 1].allSatisfy({ $0.isNumber }) {
+                    i += 1
+                    numerics.append(parts[i])
+                }
+                result.append(numerics.joined(separator: "."))
+            } else {
+                result.append(parts[i])
+            }
+            i += 1
+        }
+        return result
     }
 
     private static func compile(_ rules: [ModelNameRule]) -> [CompiledRule] {
         rules.compactMap { rule in
-            guard let regex = try? NSRegularExpression(pattern: rule.pattern) else { return nil }
+            guard let regex = try? NSRegularExpression(pattern: rule.pattern, options: .caseInsensitive) else { return nil }
             return CompiledRule(regex: regex, template: rule.template)
         }
     }
 
     private static let defaults: [ModelNameRule] = [
         ModelNameRule(pattern: "^[a-zA-Z0-9_-]+/(.+)$", template: "{{1}}"),
-        ModelNameRule(pattern: "^claude-(sonnet|opus|haiku)-(.+)$", template: "{1} {2}"),
-        ModelNameRule(pattern: "^claude-(.+)-(sonnet|opus|haiku)$", template: "{2} {1}"),
+        ModelNameRule(pattern: "^claude-(sonnet|opus|haiku)-(.+)$", template: "{1}-{2}"),
+        ModelNameRule(pattern: "^claude-(.+)-(sonnet|opus|haiku)$", template: "{2}-{1}"),
         ModelNameRule(pattern: "^gpt-(.+)$", template: "GPT-{1}"),
-        ModelNameRule(pattern: "^deepseek-(.+)$", template: "DeepSeek {1}"),
+        ModelNameRule(pattern: "^deepseek-(.+)$", template: "DeepSeek-{1}"),
+        ModelNameRule(pattern: "^gemini-(.+)$", template: "Gemini-{1}"),
         ModelNameRule(pattern: "^glm-(.+)$", template: "GLM-{1}"),
-        ModelNameRule(pattern: "^o([34])-mini$", template: "o{1} Mini"),
+        ModelNameRule(pattern: "^grok-(.+)$", template: "Grok-{1}"),
+        ModelNameRule(pattern: "^kimi-(.+)$", template: "Kimi-{1}"),
+        ModelNameRule(pattern: "^minimax-(.+)$", template: "MiniMax-{1}"),
+        ModelNameRule(pattern: "^step-(.+)$", template: "Step-{1}"),
+        ModelNameRule(pattern: "^mimo-(.+)$", template: "MiMo-{1}"),
+        ModelNameRule(pattern: "^doubao-(.+)$", template: "Doubao-{1}"),
+        ModelNameRule(pattern: "^ark-code-(.+)$", template: "Ark-Code-{1}"),
+        ModelNameRule(pattern: "^qianfan-(.+)$", template: "Qianfan-{1}"),
+        ModelNameRule(pattern: "^ling-(.+)$", template: "Ling-{1}"),
+        ModelNameRule(pattern: "^longcat-(.+)$", template: "LongCat-{1}"),
+        ModelNameRule(pattern: "^kat-coder-(.+)$", template: "KAT-Coder-{1}"),
+        ModelNameRule(pattern: "^qwen-(.+)$", template: "Qwen-{1}"),
+        ModelNameRule(pattern: "^o([34])-mini$", template: "o{1}-Mini"),
         ModelNameRule(pattern: "^o([34])$", template: "o{1}")
     ]
 }
