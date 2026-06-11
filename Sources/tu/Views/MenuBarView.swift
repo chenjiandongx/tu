@@ -200,27 +200,17 @@ struct MenuBarView: View {
             if case .all = vm.selectedAgent, !day.usage.perAgentBreakdown.isEmpty {
                 ForEach(Array(day.usage.perAgentBreakdown.keys.sorted(by: { $0.rawValue < $1.rawValue })), id: \.rawValue) { agent in
                     if let agentUsage = day.usage.perAgentBreakdown[agent] {
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 8) {
-                                Image(systemName: agent.icon)
-                                    .font(.system(size: 9))
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 14)
-                                Text(agent.displayName)
-                                    .font(.system(size: 10))
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                Text(WallColors.formatCount(agentUsage.totalTokens))
-                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
-                            }
-                            HStack(spacing: 10) {
-                                tokenLabel("In", WallColors.formatCount(agentUsage.inputTokens), color: .teal)
-                                tokenLabel("Out", WallColors.formatCount(agentUsage.outputTokens), color: .blue)
-                                if agentUsage.cacheCreationTokens + agentUsage.cacheReadTokens > 0 {
-                                    tokenLabel("Cache", WallColors.formatCount(agentUsage.cacheCreationTokens + agentUsage.cacheReadTokens), color: .orange)
-                                }
-                            }
-                            .padding(.leading, 22)
+                        HStack(spacing: 8) {
+                            Image(systemName: agent.icon)
+                                .font(.system(size: 9))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 14)
+                            Text(agent.displayName)
+                                .font(.system(size: 10))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Text(WallColors.formatCount(vm.selectedMetric.value(for: agentUsage)))
+                                .font(.system(size: 10, weight: .medium, design: .monospaced))
                         }
                     }
                 }
@@ -228,9 +218,7 @@ struct MenuBarView: View {
                 HStack(spacing: 12) {
                     tokenLabel("In", WallColors.formatCount(day.usage.inputTokens), color: .teal)
                     tokenLabel("Out", WallColors.formatCount(day.usage.outputTokens), color: .blue)
-                    if day.usage.cacheCreationTokens + day.usage.cacheReadTokens > 0 {
-                        tokenLabel("Cache", WallColors.formatCount(day.usage.cacheCreationTokens + day.usage.cacheReadTokens), color: .orange)
-                    }
+                    tokenLabel("Cache", WallColors.formatCount(day.usage.cacheCreationTokens + day.usage.cacheReadTokens), color: .orange)
                 }
             }
         }
