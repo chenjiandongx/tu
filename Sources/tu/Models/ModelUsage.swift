@@ -32,12 +32,12 @@ private final class Resolver: @unchecked Sendable {
     private let tiers: Set<String> = ["sonnet", "opus", "haiku"]
 
     init() {
-        if let url = Bundle.main.url(forResource: "ModelNameRules", withExtension: "json"),
+        if let url = Bundle.module.url(forResource: "ModelNameRules", withExtension: "json"),
            let data = try? Data(contentsOf: url),
            let decoded = try? JSONDecoder().decode([ModelNameRule].self, from: data) {
             rules = Self.compile(decoded)
         } else {
-            rules = Self.compile(Self.defaults)
+            rules = []
         }
     }
 
@@ -110,28 +110,4 @@ private final class Resolver: @unchecked Sendable {
             return CompiledRule(regex: regex, template: rule.template)
         }
     }
-
-    private static let defaults: [ModelNameRule] = [
-        ModelNameRule(pattern: "^[a-zA-Z0-9_-]+/(.+)$", template: "{{1}}"),
-        ModelNameRule(pattern: "^claude-(sonnet|opus|haiku)-(.+)$", template: "{1}-{2}"),
-        ModelNameRule(pattern: "^claude-(.+)-(sonnet|opus|haiku)$", template: "{2}-{1}"),
-        ModelNameRule(pattern: "^gpt-(.+)$", template: "GPT-{1}"),
-        ModelNameRule(pattern: "^deepseek-(.+)$", template: "DeepSeek-{1}"),
-        ModelNameRule(pattern: "^gemini-(.+)$", template: "Gemini-{1}"),
-        ModelNameRule(pattern: "^glm-(.+)$", template: "GLM-{1}"),
-        ModelNameRule(pattern: "^grok-(.+)$", template: "Grok-{1}"),
-        ModelNameRule(pattern: "^kimi-(.+)$", template: "Kimi-{1}"),
-        ModelNameRule(pattern: "^minimax-(.+)$", template: "MiniMax-{1}"),
-        ModelNameRule(pattern: "^step-(.+)$", template: "Step-{1}"),
-        ModelNameRule(pattern: "^mimo-(.+)$", template: "MiMo-{1}"),
-        ModelNameRule(pattern: "^doubao-(.+)$", template: "Doubao-{1}"),
-        ModelNameRule(pattern: "^ark-code-(.+)$", template: "Ark-Code-{1}"),
-        ModelNameRule(pattern: "^qianfan-(.+)$", template: "Qianfan-{1}"),
-        ModelNameRule(pattern: "^ling-(.+)$", template: "Ling-{1}"),
-        ModelNameRule(pattern: "^longcat-(.+)$", template: "LongCat-{1}"),
-        ModelNameRule(pattern: "^kat-coder-(.+)$", template: "KAT-Coder-{1}"),
-        ModelNameRule(pattern: "^qwen-(.+)$", template: "Qwen-{1}"),
-        ModelNameRule(pattern: "^o([34])-mini$", template: "o{1}-Mini"),
-        ModelNameRule(pattern: "^o([34])$", template: "o{1}")
-    ]
 }
