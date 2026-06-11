@@ -31,10 +31,11 @@ private func writeFile(_ dir: URL, name: String, content: String) throws -> URL 
     let files = [(path: fileURL.path, mtime: 100)]
     let messages = try await provider.parseFiles(files)
 
-    // Only msg_001 and msg_003 should be kept; msg_002 is sidechain replay
-    #expect(messages.count == 2)
+    // All three messages have unique message IDs and are counted
+    // Subagent messages (isSidechain=true) represent real API calls
+    #expect(messages.count == 3)
     let totalInput = messages.reduce(0) { $0 + $1.inputTokens }
-    #expect(totalInput == 1500) // 1000 + 500, not 6500
+    #expect(totalInput == 6500)
 }
 
 @Test func testClaudeCodeStrictStopReasonFilter() async throws {

@@ -110,8 +110,7 @@ private enum FileParser {
         guard lineData.count > 30 else { return nil }
 
         guard let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
-              json["type"] as? String == "assistant",
-              json["isSidechain"] as? Bool != true else {
+              json["type"] as? String == "assistant" else {
             return nil
         }
 
