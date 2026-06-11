@@ -30,6 +30,7 @@ private final class Resolver: @unchecked Sendable {
 
     private let rules: [CompiledRule]
     private let tiers: Set<String> = ["sonnet", "opus", "haiku"]
+    private static let maxResolvePasses = 8
 
     init() {
         let url = Bundle.module.url(forResource: "ModelNameRules", withExtension: "json")
@@ -44,7 +45,7 @@ private final class Resolver: @unchecked Sendable {
 
     func resolve(_ name: String) -> String {
         var current = name
-        for _ in 0..<8 {
+        for _ in 0..<Self.maxResolvePasses {
             let (next, didMatch) = applyFirst(current)
             guard didMatch, current.contains(next), next != current else { return next }
             current = next
@@ -59,8 +60,6 @@ private final class Resolver: @unchecked Sendable {
                 return (applyTemplate(rule.template, match: match, in: name), true)
             }
         }
-        // Fallback: only split on dashes if the name hasn't been formatted yet (no spaces)
-        guard !name.contains(" ") else { return (name, false) }
         return (name.split(separator: "-").map { formatGroup(String($0)) }.joined(separator: "-"), false)
     }
 
