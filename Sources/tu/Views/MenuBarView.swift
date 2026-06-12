@@ -186,44 +186,17 @@ struct MenuBarView: View {
         return result
     }
 
-    // MARK: - Day Detail (compact)
+    // MARK: - Day Detail
 
     private func dayDetail(_ day: WallDay) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(day.date).font(.system(size: 11, weight: .regular))
+                Text(day.date)
+                    .font(.system(size: 12, weight: .semibold))
                 Spacer()
-                if day.usage.activeHours > 0 {
-                    Text("Active \(day.usage.activeHours)h")
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                    Text("·")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                }
-                if vm.selectedMetric != .cost {
-                    Text(formatMetric(day.value, metric: vm.selectedMetric))
-                        .font(.system(size: 11, weight: .regular, design: .monospaced))
-                    if day.usage.costUSD > 0 {
-                        Text("·")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                        Text("Cost")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                        Text(WallColors.formatCost(day.usage.costUSD))
-                            .font(.system(size: 11, weight: .regular, design: .monospaced))
-                    }
-                } else {
-                    Text(WallColors.formatCost(day.usage.costUSD))
-                        .font(.system(size: 11, weight: .regular, design: .monospaced))
-                    Text("·")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                    Text(WallColors.formatCount(day.usage.totalTokens) + " tokens")
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                }
+                Text(daySummary(day.usage))
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
             }
 
             Divider()
@@ -240,37 +213,77 @@ struct MenuBarView: View {
                                 .font(.system(size: 10))
                                 .foregroundStyle(.secondary)
                             Spacer()
+                            tokenLabel(WallColors.formatCount(agentUsage.totalTokens), color: .teal)
                             if agentUsage.costUSD > 0 {
-                                Text(WallColors.formatCost(agentUsage.costUSD))
-                                    .font(.system(size: 10, design: .monospaced))
+                                tokenLabel(WallColors.formatCost(agentUsage.costUSD), color: .secondary)
                             }
-                            Text(formatMetric(vm.selectedMetric.value(for: agentUsage), metric: vm.selectedMetric))
-                                .font(.system(size: 10, weight: .medium, design: .monospaced))
                         }
                     }
                 }
             } else {
-                HStack(spacing: 12) {
-                    tokenLabel("In", WallColors.formatCount(day.usage.inputTokens), color: .teal)
-                    tokenLabel("Out", WallColors.formatCount(day.usage.outputTokens), color: .blue)
-                    tokenLabel("Cache", WallColors.formatCount(day.usage.cacheCreationTokens + day.usage.cacheReadTokens), color: .orange)
-                    if day.usage.activeHours > 0 {
-                        tokenLabel("Active", "\(day.usage.activeHours)h", color: .purple)
-                    }
-                    if day.usage.costUSD > 0 {
-                        tokenLabel("Cost", WallColors.formatCost(day.usage.costUSD), color: .secondary)
-                    }
-                }
+                tokenBreakdown(day.usage)
             }
         }
         .padding(.horizontal, 10).padding(.vertical, 8)
         .background(RoundedRectangle(cornerRadius: 6).fill(.quaternary.opacity(0.5)))
     }
 
-    private func tokenLabel(_ title: String, _ value: String, color: Color) -> some View {
+    private func daySummary(_ usage: DailyUsage) -> String {
+        var parts: [String] = []
+        if usage.activeHours > 0 {
+            parts.append("Active \(usage.activeHours)h")
+        }
+        if usage.totalTokens > 0 {
+            parts.append(WallColors.formatCount(usage.totalTokens) + " tokens")
+        }
+        if usage.costUSD > 0 {
+            parts.append(WallColors.formatCost(usage.costUSD))
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private func tokenBreakdown(_ usage: DailyUsage) -> some View {
+        let cacheTotal = usage.cacheCreationTokens + usage.cacheReadTokens
+        let items: [(String, Int, Color)] = [
+            ("Input", usage.inputTokens, .teal),
+            ("Output", usage.outputTokens, .blue),
+            ("Cache", cacheTotal, .orange),
+        ].filter { $0.1 > 0 }
+
+        let maxVal = items.map(\.1).max() ?? 1
+
+        return VStack(spacing: 3) {
+            ForEach(items, id: \.0) { label, value, color in
+                HStack(spacing: 6) {
+                    Text(label)
+                        .font(.system(size: 9))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 34, alignment: .leading)
+
+                    GeometryReader { geo in
+                        let fraction = CGFloat(value) / CGFloat(maxVal)
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(color.opacity(0.35))
+                            .frame(width: geo.size.width * fraction, height: 8)
+                            .overlay(alignment: .trailing) {
+                                RoundedRectangle(cornerRadius: 2)
+                                    .fill(color)
+                                    .frame(width: 2, height: 8)
+                            }
+                    }
+                    .frame(height: 8)
+
+                    Text(WallColors.formatCount(value))
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .frame(width: 38, alignment: .trailing)
+                }
+            }
+        }
+    }
+
+    private func tokenLabel(_ value: String, color: Color) -> some View {
         HStack(spacing: 4) {
             Circle().fill(color).frame(width: 6, height: 6)
-            Text(title).font(.system(size: 10)).foregroundStyle(.secondary)
             Text(value).font(.system(size: 10, weight: .medium, design: .monospaced))
         }
     }
