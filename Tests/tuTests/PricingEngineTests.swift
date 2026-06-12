@@ -33,7 +33,7 @@ import Testing
 }
 
 @Test func testUnknownModelReturnsNil() {
-    let p = PricingEngine.shared.pricing(for: "deepseek-chat")
+    let p = PricingEngine.shared.pricing(for: "totally-fake-model-xyz")
     #expect(p == nil)
 }
 
@@ -53,7 +53,7 @@ import Testing
     let cost = PricingEngine.shared.cost(
         input: 1_000_000, output: 1_000_000,
         cacheCreation: 0, cacheRead: 0,
-        model: "deepseek-chat"
+        model: "totally-fake-model-xyz"
     )
     #expect(cost == 0)
 }
