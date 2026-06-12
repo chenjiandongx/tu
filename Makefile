@@ -7,7 +7,7 @@ RESOURCES   := Resources
 SCREENSHOT  := /tmp/$(APP_NAME)-screenshot.png
 
 .PHONY: help build install dev reload test check clean \
-        lint kill restart status screenshot
+        lint kill restart status screenshot sync-pricing
 
 help: ## Show available targets
 	@echo ""
@@ -89,3 +89,10 @@ screenshot: ## Open popover and capture screenshot
 		-e 'set s to size of window 1' \
 		-e 'return (item 1 of p as text) & "," & (item 2 of p as text) & "," & (item 1 of s as text) & "," & (item 2 of s as text)' \
 		-e 'end tell') && screencapture -R "$$BOUNDS" -x $(SCREENSHOT) && echo "Screenshot: $(SCREENSHOT)"
+
+# ── Pricing ──
+
+PRICING_FILE := Sources/tu/Resources/Pricing.json
+
+sync-pricing: ## Refresh Pricing.json from OpenRouter API (merge mode)
+	@python3 scripts/sync_pricing.py $(PRICING_FILE)
