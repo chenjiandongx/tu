@@ -2,6 +2,7 @@ import SwiftUI
 
 struct HeatmapView: View {
     let days: [WallDay]
+    let metric: Metric
     @Binding var selectedDate: String?
 
     private let cellSize: CGFloat = 14
@@ -73,7 +74,7 @@ struct HeatmapView: View {
                 let clampedX = max(halfTooltip, min(cellCenterX, width - halfTooltip))
                 let tooltipY = row == 0 ? cellTopY + cellSize + 4 : cellTopY - tooltipSize.height - 2
 
-                Text("\(day.date): \(WallColors.formatCount(day.value))")
+                Text("\(day.date): \(metric == .cost ? WallColors.formatCost(Double(day.value) / 1_000_000) : WallColors.formatCount(day.value))")
                     .font(.system(size: 10, weight: .medium))
                     .padding(.horizontal, 6).padding(.vertical, 3)
                     .background(
