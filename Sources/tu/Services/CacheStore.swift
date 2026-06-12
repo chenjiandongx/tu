@@ -353,83 +353,20 @@ final class CacheStore: @unchecked Sendable {
         }
 
         // Cost computation — group by date/project + normalized_model
-        let costDailySQL = """
-            SELECT date, normalized_model,
-                   SUM(input_tokens), SUM(output_tokens),
-                   SUM(cache_creation_tokens), SUM(cache_read_tokens)
-            FROM parsed_messages WHERE agent = ? AND normalized_model != ''
-            GROUP BY date, normalized_model
-            """
-        if let costStmt = prepare(costDailySQL) {
-            sqlite3_bind_text(costStmt, 1, agent.rawValue, -1, sqliteTransient)
-
-            var dateCosts = [String: Double]()
-            while sqlite3_step(costStmt) == SQLITE_ROW {
-                let date = String(cString: sqlite3_column_text(costStmt, 0))
-                let normalizedModel = String(cString: sqlite3_column_text(costStmt, 1))
-                let input = Int(sqlite3_column_int64(costStmt, 2))
-                let output = Int(sqlite3_column_int64(costStmt, 3))
-                let cacheCreate = Int(sqlite3_column_int64(costStmt, 4))
-                let cacheRead = Int(sqlite3_column_int64(costStmt, 5))
-                let cost = PricingEngine.shared.cost(
-                    input: input, output: output,
-                    cacheCreation: cacheCreate, cacheRead: cacheRead,
-                    model: normalizedModel
-                )
-                dateCosts[date, default: 0] += cost
-            }
-            sqlite3_finalize(costStmt)
-
-            if let updateStmt = prepare("UPDATE daily_usage SET cost_usd = ? WHERE date = ? AND agent = ?") {
-                defer { sqlite3_finalize(updateStmt) }
-                for (date, cost) in dateCosts {
-                    sqlite3_bind_double(updateStmt, 1, cost)
-                    sqlite3_bind_text(updateStmt, 2, date, -1, sqliteTransient)
-                    sqlite3_bind_text(updateStmt, 3, agent.rawValue, -1, sqliteTransient)
-                    sqlite3_step(updateStmt)
-                    sqlite3_reset(updateStmt)
-                }
-            }
-        }
-
-        let costProjSQL = """
-            SELECT project_path, normalized_model,
-                   SUM(input_tokens), SUM(output_tokens),
-                   SUM(cache_creation_tokens), SUM(cache_read_tokens)
-            FROM parsed_messages WHERE agent = ? AND project_path != '' AND normalized_model != ''
-            GROUP BY project_path, normalized_model
-            """
-        if let costStmt = prepare(costProjSQL) {
-            sqlite3_bind_text(costStmt, 1, agent.rawValue, -1, sqliteTransient)
-
-            var projCosts = [String: Double]()
-            while sqlite3_step(costStmt) == SQLITE_ROW {
-                let projectPath = String(cString: sqlite3_column_text(costStmt, 0))
-                let normalizedModel = String(cString: sqlite3_column_text(costStmt, 1))
-                let input = Int(sqlite3_column_int64(costStmt, 2))
-                let output = Int(sqlite3_column_int64(costStmt, 3))
-                let cacheCreate = Int(sqlite3_column_int64(costStmt, 4))
-                let cacheRead = Int(sqlite3_column_int64(costStmt, 5))
-                let cost = PricingEngine.shared.cost(
-                    input: input, output: output,
-                    cacheCreation: cacheCreate, cacheRead: cacheRead,
-                    model: normalizedModel
-                )
-                projCosts[projectPath, default: 0] += cost
-            }
-            sqlite3_finalize(costStmt)
-
-            if let updateStmt = prepare("UPDATE project_usage SET cost_usd = ? WHERE project_path = ? AND agent = ?") {
-                defer { sqlite3_finalize(updateStmt) }
-                for (projectPath, cost) in projCosts {
-                    sqlite3_bind_double(updateStmt, 1, cost)
-                    sqlite3_bind_text(updateStmt, 2, projectPath, -1, sqliteTransient)
-                    sqlite3_bind_text(updateStmt, 3, agent.rawValue, -1, sqliteTransient)
-                    sqlite3_step(updateStmt)
-                    sqlite3_reset(updateStmt)
-                }
-            }
-        }
+        computeCosts(
+            agent: agent,
+            groupBy: "date",
+            extraWhere: "",
+            updateTable: "daily_usage",
+            updateColumn: "date"
+        )
+        computeCosts(
+            agent: agent,
+            groupBy: "project_path",
+            extraWhere: " AND project_path != ''",
+            updateTable: "project_usage",
+            updateColumn: "project_path"
+        )
     }
 
     func getLastScanTime(agent: Agent) -> Int? {
@@ -751,13 +688,13 @@ final class CacheStore: @unchecked Sendable {
             guard let db else { return [] }
 
             var sql = """
-                SELECT model,
+                SELECT normalized_model,
                        SUM(input_tokens), SUM(output_tokens),
                        SUM(cache_creation_tokens), SUM(cache_read_tokens)
                 FROM parsed_messages WHERE model != ''
                 """
             if agent != nil { sql += " AND agent = ?" }
-            sql += " GROUP BY model ORDER BY SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) DESC"
+            sql += " GROUP BY normalized_model ORDER BY SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) DESC"
 
             var stmt: OpaquePointer?
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
@@ -768,7 +705,7 @@ final class CacheStore: @unchecked Sendable {
 
             var result = [ModelUsage]()
             while sqlite3_step(stmt) == SQLITE_ROW {
-                let model = String(cString: sqlite3_column_text(stmt, 0))
+                let normalizedModel = String(cString: sqlite3_column_text(stmt, 0))
                 let inputTokens = Int(sqlite3_column_int64(stmt, 1))
                 let outputTokens = Int(sqlite3_column_int64(stmt, 2))
                 let cacheCreate = Int(sqlite3_column_int64(stmt, 3))
@@ -776,10 +713,10 @@ final class CacheStore: @unchecked Sendable {
                 let cost = PricingEngine.shared.cost(
                     input: inputTokens, output: outputTokens,
                     cacheCreation: cacheCreate, cacheRead: cacheRead,
-                    model: model
+                    model: normalizedModel
                 )
                 result.append(ModelUsage(
-                    model: model,
+                    model: normalizedModel,
                     totalTokens: inputTokens + outputTokens + cacheCreate + cacheRead,
                     inputTokens: inputTokens,
                     outputTokens: outputTokens,
@@ -903,6 +840,46 @@ final class CacheStore: @unchecked Sendable {
         let data = (try? JSONEncoder().encode(set)) ?? Data("[]".utf8)
         data.withUnsafeBytes { buf in
             sqlite3_bind_text(stmt, index, buf.baseAddress!.assumingMemoryBound(to: CChar.self), Int32(data.count), sqliteTransient)
+        }
+    }
+
+    private func computeCosts(agent: Agent, groupBy: String, extraWhere: String, updateTable: String, updateColumn: String) {
+        let sql = """
+            SELECT \(groupBy), normalized_model,
+                   SUM(input_tokens), SUM(output_tokens),
+                   SUM(cache_creation_tokens), SUM(cache_read_tokens)
+            FROM parsed_messages WHERE agent = ? AND normalized_model != ''\(extraWhere)
+            GROUP BY \(groupBy), normalized_model
+            """
+        guard let stmt = prepare(sql) else { return }
+        sqlite3_bind_text(stmt, 1, agent.rawValue, -1, sqliteTransient)
+
+        var costs = [String: Double]()
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            let group = String(cString: sqlite3_column_text(stmt, 0))
+            let normalizedModel = String(cString: sqlite3_column_text(stmt, 1))
+            let input = Int(sqlite3_column_int64(stmt, 2))
+            let output = Int(sqlite3_column_int64(stmt, 3))
+            let cacheCreate = Int(sqlite3_column_int64(stmt, 4))
+            let cacheRead = Int(sqlite3_column_int64(stmt, 5))
+            let cost = PricingEngine.shared.cost(
+                input: input, output: output,
+                cacheCreation: cacheCreate, cacheRead: cacheRead,
+                model: normalizedModel
+            )
+            costs[group, default: 0] += cost
+        }
+        sqlite3_finalize(stmt)
+
+        let updateSQL = "UPDATE \(updateTable) SET cost_usd = ? WHERE \(updateColumn) = ? AND agent = ?"
+        guard let updateStmt = prepare(updateSQL) else { return }
+        defer { sqlite3_finalize(updateStmt) }
+        for (group, cost) in costs {
+            sqlite3_bind_double(updateStmt, 1, cost)
+            sqlite3_bind_text(updateStmt, 2, group, -1, sqliteTransient)
+            sqlite3_bind_text(updateStmt, 3, agent.rawValue, -1, sqliteTransient)
+            sqlite3_step(updateStmt)
+            sqlite3_reset(updateStmt)
         }
     }
 }
