@@ -48,11 +48,6 @@ struct ModelListView: View {
             Text("Tokens")
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
                 .foregroundStyle(.secondary)
-
-            Text("Share")
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundStyle(.secondary)
-                .frame(width: 42, alignment: .trailing)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 2)
@@ -79,6 +74,10 @@ struct ModelListView: View {
                     .font(.system(size: 12, weight: .medium))
                     .lineLimit(1)
 
+                Text(pct, format: .percent.precision(.fractionLength(1)))
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(.secondary)
+
                 Spacer()
 
                 Text(WallColors.formatCost(model.costUSD))
@@ -89,11 +88,6 @@ struct ModelListView: View {
 
                 Text(WallColors.formatCount(model.totalTokens))
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
-
-                Text(pct, format: .percent.precision(.fractionLength(1)))
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 42, alignment: .trailing)
             }
 
             GeometryReader { geo in
