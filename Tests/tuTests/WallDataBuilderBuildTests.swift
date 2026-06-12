@@ -79,7 +79,7 @@ private func daysAgo(_ n: Int) -> String {
         "2026-06-02": makeUsage(date: "2026-06-02", input: 50, output: 5),
         "2026-06-03": makeUsage(date: "2026-06-03", input: 200, output: 20),
     ]
-    let result = builder.build(dailyUsage: data, metric: .inputTokens)
+    let result = builder.build(dailyUsage: data, metric: .totalTokens)
 
     let d1 = result.days.first { $0.date == "2026-06-01" }
     let d2 = result.days.first { $0.date == "2026-06-02" }
@@ -217,14 +217,14 @@ private func daysAgo(_ n: Int) -> String {
     }
 }
 
-@Test func testBuildWithCacheTokensMetric() {
+@Test func testBuildWithTotalTokensMetric() {
     let builder = WallDataBuilder()
     let data: [String: DailyUsage] = [
         "2026-06-05": makeUsage(date: "2026-06-05", cacheCreation: 75, cacheRead: 25),
     ]
-    let result = builder.build(dailyUsage: data, metric: .cacheTokens)
+    let result = builder.build(dailyUsage: data, metric: .totalTokens)
     let day = result.days.first { $0.date == "2026-06-05" }
-    #expect(day?.value == 100) // 75 + 25
+    #expect(day?.value == 210)
 }
 
 @Test func testBuildExplicitDateRange() {
