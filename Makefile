@@ -31,6 +31,7 @@ bundle:
 	@printf 'APPL????' > $(BUILD_DIR)/$(BUNDLE)/Contents/PkgInfo
 	cp Sources/tu/Resources/Icons/*.svg $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/Icons/
 	cp Sources/tu/Resources/ModelNameRules.json $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/
+	cp Sources/tu/Resources/Pricing.json $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/
 
 install: ## Build and copy to /Applications
 install: build

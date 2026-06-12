@@ -1,0 +1,86 @@
+{
+  "claude-opus-4": {
+    "aliases": ["claude-3-opus"],
+    "pricing": { "input": 1.5e-05, "output": 7.5e-05, "cacheCreation": 1.875e-05, "cacheRead": 1.5e-06 }
+  },
+  "claude-opus-4.5": {
+    "aliases": [],
+    "pricing": { "input": 5e-06, "output": 2.5e-05, "cacheCreation": 6.25e-06, "cacheRead": 5e-07 }
+  },
+  "claude-opus-4.6": {
+    "aliases": [],
+    "pricing": { "input": 5e-06, "output": 2.5e-05, "cacheCreation": 6.25e-06, "cacheRead": 5e-07 }
+  },
+  "claude-opus-4.7": {
+    "aliases": [],
+    "pricing": { "input": 5e-06, "output": 2.5e-05, "cacheCreation": 6.25e-06, "cacheRead": 5e-07 }
+  },
+  "claude-opus-4.8": {
+    "aliases": [],
+    "pricing": { "input": 5e-06, "output": 2.5e-05, "cacheCreation": 6.25e-06, "cacheRead": 5e-07 }
+  },
+  "claude-sonnet-4": {
+    "aliases": ["claude-3-5-sonnet"],
+    "pricing": { "input": 3e-06, "output": 1.5e-05, "cacheCreation": 3.75e-06, "cacheRead": 3e-07 }
+  },
+  "claude-sonnet-4.5": {
+    "aliases": [],
+    "pricing": { "input": 3e-06, "output": 1.5e-05, "cacheCreation": 3.75e-06, "cacheRead": 3e-07 }
+  },
+  "claude-sonnet-4.6": {
+    "aliases": [],
+    "pricing": { "input": 3e-06, "output": 1.5e-05, "cacheCreation": 3.75e-06, "cacheRead": 3e-07 }
+  },
+  "claude-haiku-4.5": {
+    "aliases": ["claude-3-haiku"],
+    "pricing": { "input": 1e-06, "output": 5e-06, "cacheCreation": 1.25e-06, "cacheRead": 1e-07 }
+  },
+  "gpt-4.1": {
+    "aliases": [],
+    "pricing": { "input": 2e-06, "output": 8e-06, "cacheCreation": 0, "cacheRead": 5e-07 }
+  },
+  "gpt-4.1-mini": {
+    "aliases": [],
+    "pricing": { "input": 4e-07, "output": 1.6e-06, "cacheCreation": 0, "cacheRead": 1e-07 }
+  },
+  "gpt-4.1-nano": {
+    "aliases": [],
+    "pricing": { "input": 1e-07, "output": 4e-07, "cacheCreation": 0, "cacheRead": 2.5e-08 }
+  },
+  "gpt-4o-mini": {
+    "aliases": [],
+    "pricing": { "input": 1.5e-07, "output": 6e-07, "cacheCreation": 0, "cacheRead": 7.5e-08 }
+  },
+  "gpt-5": {
+    "aliases": [],
+    "pricing": { "input": 1.25e-06, "output": 1e-05, "cacheCreation": 0, "cacheRead": 1.25e-07 }
+  },
+  "gpt-5-mini": {
+    "aliases": [],
+    "pricing": { "input": 2.5e-07, "output": 2e-06, "cacheCreation": 0, "cacheRead": 2.5e-08 }
+  },
+  "o3": {
+    "aliases": [],
+    "pricing": { "input": 2e-06, "output": 8e-06, "cacheCreation": 0, "cacheRead": 5e-07 }
+  },
+  "o3-mini": {
+    "aliases": [],
+    "pricing": { "input": 1.1e-06, "output": 4.4e-06, "cacheCreation": 0, "cacheRead": 5.5e-07 }
+  },
+  "o4-mini": {
+    "aliases": [],
+    "pricing": { "input": 1.1e-06, "output": 4.4e-06, "cacheCreation": 0, "cacheRead": 2.75e-07 }
+  },
+  "gemini-2.5-pro": {
+    "aliases": [],
+    "pricing": { "input": 1.25e-06, "output": 1e-05, "cacheCreation": 3.75e-07, "cacheRead": 1.25e-07 }
+  },
+  "gemini-2.5-flash": {
+    "aliases": ["gemini-2.0-flash"],
+    "pricing": { "input": 3e-07, "output": 2.5e-06, "cacheCreation": 8.33e-08, "cacheRead": 3e-08 }
+  },
+  "gemini-3.5-flash": {
+    "aliases": [],
+    "pricing": { "input": 1.5e-06, "output": 9e-06, "cacheCreation": 8.333e-08, "cacheRead": 1.5e-07 }
+  }
+}
