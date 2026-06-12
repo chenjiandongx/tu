@@ -135,15 +135,14 @@ private enum FileParser {
               !parsed.date.isEmpty else {
             return nil
         }
-        let (date, hour) = (parsed.date, parsed.hour)
 
         let sessionId = json["sessionId"] as? String ?? ""
         let cwd = json["cwd"] as? String ?? ""
 
         let msg = AssistantMessage(
             agent: .claudeCode,
-            date: date,
-            hour: hour,
+            date: parsed.date,
+            hour: parsed.hour,
             sessionId: sessionId,
             projectPath: cwd,
             model: model,
@@ -152,7 +151,8 @@ private enum FileParser {
             cacheCreationTokens: cacheCreation,
             cacheReadTokens: cacheRead,
             dedupKey: messageId,
-            filePath: filePath
+            filePath: filePath,
+            timestamp: parsed.timestamp
         )
         return (msg, outputTokens, hasStopReason)
     }
