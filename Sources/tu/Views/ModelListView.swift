@@ -70,13 +70,24 @@ struct ModelListView: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 14)
 
-            Text(model.friendlyName)
-                .font(.system(size: 12, weight: .medium))
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 4) {
+                    Text(model.friendlyName)
+                        .font(.system(size: 12, weight: .medium))
+                        .lineLimit(1)
 
-            Text(pct, format: .percent.precision(.fractionLength(1)))
-                .font(.system(size: 10, design: .monospaced))
-                .foregroundStyle(.secondary)
+                    Text("(\(pct, format: .percent.precision(.fractionLength(1))))")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+
+                GeometryReader { geo in
+                    RoundedRectangle(cornerRadius: 1)
+                        .fill(Color.accentColor.opacity(0.4))
+                        .frame(width: geo.size.width * pct, height: 2)
+                }
+                .frame(height: 2)
+            }
 
             Spacer()
 
