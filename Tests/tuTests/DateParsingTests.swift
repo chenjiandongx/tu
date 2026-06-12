@@ -14,12 +14,14 @@ private func makeFormatters() -> (full: ISO8601DateFormatter, basic: ISO8601Date
     let fmt = makeFormatters()
     let result = parseTimestamp("2026-06-05T12:00:00.000Z", formatterFull: fmt.full, formatterBasic: fmt.basic)
     #expect(result != nil)
+    #expect(result?.timestamp ?? 0 > 0)
 }
 
 @Test func testParseTimestampBasicISO8601() {
     let fmt = makeFormatters()
     let result = parseTimestamp("2026-06-05T12:00:00Z", formatterFull: fmt.full, formatterBasic: fmt.basic)
     #expect(result != nil)
+    #expect(result?.timestamp ?? 0 > 0)
 }
 
 @Test func testParseTimestampDoubleSeconds() {
@@ -27,6 +29,7 @@ private func makeFormatters() -> (full: ISO8601DateFormatter, basic: ISO8601Date
     let result = parseTimestamp(1749124800.0, formatterFull: fmt.full, formatterBasic: fmt.basic)
     #expect(result != nil)
     #expect(result?.date.isEmpty == false)
+    #expect(result?.timestamp == 1749124800.0)
 }
 
 @Test func testParseTimestampDoubleMilliseconds() {
@@ -35,6 +38,7 @@ private func makeFormatters() -> (full: ISO8601DateFormatter, basic: ISO8601Date
     #expect(result != nil)
     let secondsResult = parseTimestamp(1749124800.0, formatterFull: fmt.full, formatterBasic: fmt.basic)
     #expect(result?.date == secondsResult?.date)
+    #expect(result?.timestamp == secondsResult?.timestamp)
 }
 
 @Test func testParseTimestampIntSeconds() {
@@ -42,6 +46,7 @@ private func makeFormatters() -> (full: ISO8601DateFormatter, basic: ISO8601Date
     let result = parseTimestamp(Int(1749124800), formatterFull: fmt.full, formatterBasic: fmt.basic)
     #expect(result != nil)
     #expect(result?.date.isEmpty == false)
+    #expect(result?.timestamp == 1749124800.0)
 }
 
 @Test func testParseTimestampIntMilliseconds() {
@@ -50,6 +55,7 @@ private func makeFormatters() -> (full: ISO8601DateFormatter, basic: ISO8601Date
     #expect(result != nil)
     let secondsResult = parseTimestamp(Int(1749124800), formatterFull: fmt.full, formatterBasic: fmt.basic)
     #expect(result?.date == secondsResult?.date)
+    #expect(result?.timestamp == secondsResult?.timestamp)
 }
 
 @Test func testParseTimestampNilReturnsNil() {

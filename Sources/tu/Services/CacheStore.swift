@@ -48,6 +48,7 @@ final class CacheStore: @unchecked Sendable {
             cache_read_tokens INTEGER NOT NULL DEFAULT 0,
             request_count INTEGER NOT NULL DEFAULT 0,
             session_count INTEGER NOT NULL DEFAULT 0,
+            active_time_seconds INTEGER NOT NULL DEFAULT 0,
             sessions_json TEXT NOT NULL DEFAULT '{}',
             models_json TEXT NOT NULL DEFAULT '[]',
             projects_json TEXT NOT NULL DEFAULT '[]',
@@ -90,6 +91,7 @@ final class CacheStore: @unchecked Sendable {
             output_tokens INTEGER NOT NULL DEFAULT 0,
             cache_creation_tokens INTEGER NOT NULL DEFAULT 0,
             cache_read_tokens INTEGER NOT NULL DEFAULT 0,
+            timestamp REAL NOT NULL DEFAULT 0,
             PRIMARY KEY (dedup_key, agent)
         )
         """)
@@ -170,8 +172,9 @@ final class CacheStore: @unchecked Sendable {
         let sql = """
             \(conflictClause) INTO parsed_messages (
                 dedup_key, agent, file_path, date, hour, session_id, project_path,
-                model, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                model, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens,
+                timestamp
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """
         guard let stmt = prepare(sql) else { return }
         defer { sqlite3_finalize(stmt) }
@@ -189,6 +192,7 @@ final class CacheStore: @unchecked Sendable {
             sqlite3_bind_int64(stmt, 10, Int64(msg.outputTokens))
             sqlite3_bind_int64(stmt, 11, Int64(msg.cacheCreationTokens))
             sqlite3_bind_int64(stmt, 12, Int64(msg.cacheReadTokens))
+            sqlite3_bind_double(stmt, 13, msg.timestamp)
             sqlite3_step(stmt)
             sqlite3_reset(stmt)
         }
@@ -205,6 +209,28 @@ final class CacheStore: @unchecked Sendable {
             defer { sqlite3_finalize(delStmt2) }
             sqlite3_bind_text(delStmt2, 1, agent.rawValue, -1, sqliteTransient)
             sqlite3_step(delStmt2)
+        }
+
+        // Compute active time per date
+        var activeTimeMap = [String: Int]()
+        let activeSQL = """
+            SELECT date, COALESCE(SUM(dur), 0) as active_seconds
+            FROM (
+                SELECT date, session_id,
+                       CAST(MAX(timestamp) - MIN(timestamp) AS INTEGER) as dur
+                FROM parsed_messages
+                WHERE agent = ? AND timestamp > 0 AND session_id != ''
+                GROUP BY date, session_id
+            ) GROUP BY date
+            """
+        if let activeStmt = prepare(activeSQL) {
+            sqlite3_bind_text(activeStmt, 1, agent.rawValue, -1, sqliteTransient)
+            while sqlite3_step(activeStmt) == SQLITE_ROW {
+                let date = String(cString: sqlite3_column_text(activeStmt, 0))
+                let seconds = Int(sqlite3_column_int64(activeStmt, 1))
+                activeTimeMap[date] = seconds
+            }
+            sqlite3_finalize(activeStmt)
         }
 
         // Daily usage — GROUP_CONCAT collects sets in the same query
@@ -225,8 +251,9 @@ final class CacheStore: @unchecked Sendable {
         let upsertSQL = """
             INSERT OR REPLACE INTO daily_usage (
                 date, agent, input_tokens, output_tokens, cache_creation_tokens,
-                cache_read_tokens, request_count, session_count, sessions_json, models_json, projects_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                cache_read_tokens, request_count, session_count, active_time_seconds,
+                sessions_json, models_json, projects_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """
         guard let upsertStmt = prepare(upsertSQL) else { return }
         defer { sqlite3_finalize(upsertStmt) }
@@ -246,9 +273,10 @@ final class CacheStore: @unchecked Sendable {
             sqlite3_bind_int64(upsertStmt, 6, sqlite3_column_int64(dailyStmt, 4))
             sqlite3_bind_int64(upsertStmt, 7, Int64(requestCount))
             sqlite3_bind_int64(upsertStmt, 8, Int64(sessions.count))
-            bindJSONSet(upsertStmt, index: 9, set: sessions)
-            bindJSONSet(upsertStmt, index: 10, set: models)
-            bindJSONSet(upsertStmt, index: 11, set: projects)
+            sqlite3_bind_int64(upsertStmt, 9, Int64(activeTimeMap[date] ?? 0))
+            bindJSONSet(upsertStmt, index: 10, set: sessions)
+            bindJSONSet(upsertStmt, index: 11, set: models)
+            bindJSONSet(upsertStmt, index: 12, set: projects)
             sqlite3_step(upsertStmt)
             sqlite3_reset(upsertStmt)
         }

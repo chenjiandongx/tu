@@ -13,5 +13,5 @@ struct AssistantMessage {
     let cacheReadTokens: Int
     let dedupKey: String
     let filePath: String
-    let timestamp: Double = 0
+    var timestamp: Double = 0
 }

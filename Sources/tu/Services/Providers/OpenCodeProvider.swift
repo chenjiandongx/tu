@@ -121,14 +121,14 @@ struct OpenCodeProvider: AgentProvider {
 
             guard inputTokens > 0 || outputTokens > 0 else { continue }
 
-            guard let dateHour = parseTimestamp(time?["created"], formatterFull: fmtFull, formatterBasic: fmtBasic) else { continue }
+            guard let parsed = parseTimestamp(time?["created"], formatterFull: fmtFull, formatterBasic: fmtBasic) else { continue }
 
             messages.append(ParsedMessage(
                 messageId: messageId,
                 msg: AssistantMessage(
                     agent: .openCode,
-                    date: dateHour.date,
-                    hour: dateHour.hour,
+                    date: parsed.date,
+                    hour: parsed.hour,
                     sessionId: sessionId,
                     projectPath: sessionDirs[sessionId] ?? "",
                     model: model,
@@ -137,7 +137,8 @@ struct OpenCodeProvider: AgentProvider {
                     cacheCreationTokens: cacheCreation,
                     cacheReadTokens: cacheRead,
                     dedupKey: messageId,
-                    filePath: dbURL.path
+                    filePath: dbURL.path,
+                    timestamp: parsed.timestamp
                 )
             ))
         }

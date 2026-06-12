@@ -219,7 +219,6 @@ private enum CodexFileParser {
               !parsed.date.isEmpty else {
             return nil
         }
-        let (dateStr, hour) = (parsed.date, parsed.hour)
 
         let dedupKey = [sessionId, rawTimestamp, model,
                         String(inputTokens), String(outputTokens),
@@ -227,8 +226,8 @@ private enum CodexFileParser {
 
         return AssistantMessage(
             agent: .codex,
-            date: dateStr,
-            hour: hour,
+            date: parsed.date,
+            hour: parsed.hour,
             sessionId: sessionId,
             projectPath: projectPath,
             model: model,
@@ -237,7 +236,8 @@ private enum CodexFileParser {
             cacheCreationTokens: cacheCreation,
             cacheReadTokens: cacheRead,
             dedupKey: dedupKey,
-            filePath: filePath
+            filePath: filePath,
+            timestamp: parsed.timestamp
         )
     }
 }
