@@ -199,11 +199,11 @@ struct MenuBarView: View {
             .overlay(alignment: .trailing) {
                 HStack(spacing: 0) {
                     Text("Tokens")
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
                         .foregroundStyle(.secondary)
                         .frame(width: 68, alignment: .leading)
                     Text("Cost")
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
                         .foregroundStyle(.secondary)
                         .frame(width: 50, alignment: .leading)
                 }

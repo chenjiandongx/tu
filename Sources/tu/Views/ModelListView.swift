@@ -34,19 +34,19 @@ struct ModelListView: View {
                 .frame(width: 14)
 
             Text("Model")
-                .font(.system(size: 10))
+                .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.secondary)
 
             Spacer()
 
             HStack(spacing: 2) {
                 Text("Cost")
-                    .font(.system(size: 10))
+                    .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .frame(width: 50, alignment: .trailing)
 
                 Text("Tokens")
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
                     .foregroundStyle(.secondary)
                     .frame(width: 68, alignment: .trailing)
             }
