@@ -360,7 +360,8 @@ final class CacheStore: @unchecked Sendable {
             var stmt: OpaquePointer?
             let sql = """
                 SELECT date, agent, input_tokens, output_tokens, cache_creation_tokens,
-                       cache_read_tokens, request_count, session_count, models_json, projects_json
+                       cache_read_tokens, request_count, session_count, active_time_seconds,
+                       models_json, projects_json
                 FROM daily_usage ORDER BY date
                 """
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [:] }
@@ -377,8 +378,9 @@ final class CacheStore: @unchecked Sendable {
                 let cacheReadTokens = Int(sqlite3_column_int64(stmt, 5))
                 let requestCount = Int(sqlite3_column_int64(stmt, 6))
                 let sessionCount = Int(sqlite3_column_int64(stmt, 7))
-                let models: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 8)).utf8))) ?? []
-                let projects: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 9)).utf8))) ?? []
+                let activeTimeSeconds = Int(sqlite3_column_int64(stmt, 8))
+                let models: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 9)).utf8))) ?? []
+                let projects: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 10)).utf8))) ?? []
 
                 let agentUsage = DailyUsage.AgentDayUsage(
                     inputTokens: inputTokens,
@@ -388,6 +390,7 @@ final class CacheStore: @unchecked Sendable {
                     totalTokens: inputTokens + outputTokens + cacheCreationTokens + cacheReadTokens,
                     sessionCount: sessionCount,
                     requestCount: requestCount,
+                    activeTimeSeconds: activeTimeSeconds,
                     models: models
                 )
 
@@ -399,6 +402,7 @@ final class CacheStore: @unchecked Sendable {
                     existing.totalTokens += inputTokens + outputTokens + cacheCreationTokens + cacheReadTokens
                     existing.sessionCount += sessionCount
                     existing.requestCount += requestCount
+                    existing.activeTimeSeconds += activeTimeSeconds
                     existing.models.formUnion(models)
                     existing.projects.formUnion(projects)
                     existing.perAgentBreakdown[agent] = agentUsage
@@ -413,6 +417,7 @@ final class CacheStore: @unchecked Sendable {
                         totalTokens: inputTokens + outputTokens + cacheCreationTokens + cacheReadTokens,
                         sessionCount: sessionCount,
                         requestCount: requestCount,
+                        activeTimeSeconds: activeTimeSeconds,
                         sessions: [],
                         models: models,
                         projects: projects,
@@ -433,7 +438,8 @@ final class CacheStore: @unchecked Sendable {
             var stmt: OpaquePointer?
             let sql = """
                 SELECT date, input_tokens, output_tokens, cache_creation_tokens,
-                       cache_read_tokens, request_count, session_count, models_json, projects_json
+                       cache_read_tokens, request_count, session_count, active_time_seconds,
+                       models_json, projects_json
                 FROM daily_usage WHERE agent = ? ORDER BY date
                 """
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [:] }
@@ -447,8 +453,10 @@ final class CacheStore: @unchecked Sendable {
                 let cacheCreationTokens = Int(sqlite3_column_int64(stmt, 3))
                 let cacheReadTokens = Int(sqlite3_column_int64(stmt, 4))
                 let requestCount = Int(sqlite3_column_int64(stmt, 5))
-                let models: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 7)).utf8))) ?? []
-                let projects: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 8)).utf8))) ?? []
+                let sessionCount = Int(sqlite3_column_int64(stmt, 6))
+                let activeTimeSeconds = Int(sqlite3_column_int64(stmt, 7))
+                let models: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 8)).utf8))) ?? []
+                let projects: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 9)).utf8))) ?? []
 
                 result[date] = DailyUsage(
                     date: date,
@@ -457,8 +465,9 @@ final class CacheStore: @unchecked Sendable {
                     cacheCreationTokens: cacheCreationTokens,
                     cacheReadTokens: cacheReadTokens,
                     totalTokens: inputTokens + outputTokens + cacheCreationTokens + cacheReadTokens,
-                    sessionCount: Int(sqlite3_column_int64(stmt, 6)),
+                    sessionCount: sessionCount,
                     requestCount: requestCount,
+                    activeTimeSeconds: activeTimeSeconds,
                     sessions: [],
                     models: models,
                     projects: projects,
