@@ -191,22 +191,13 @@ struct MenuBarView: View {
     private func dayDetail(_ day: WallDay) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text("Tokens")
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                Text("M")
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
                     .foregroundStyle(.clear)
                 Spacer()
             }
             .overlay(alignment: .trailing) {
-                HStack(spacing: 0) {
-                    Text("Tokens")
-                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 68, alignment: .leading)
-                    Text("Cost")
-                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 50, alignment: .leading)
-                }
+                detailColumnHeaders()
             }
 
             HStack(spacing: 4) {
@@ -220,7 +211,7 @@ struct MenuBarView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .trailing) {
-                tokenCostColumns(tokens: day.usage.totalTokens, cost: day.usage.costUSD)
+                detailColumns(tokens: day.usage.totalTokens, sessions: day.usage.sessionCount, requests: day.usage.requestCount, cost: day.usage.costUSD)
             }
 
             Divider()
@@ -237,7 +228,7 @@ struct MenuBarView: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .overlay(alignment: .trailing) {
-                            tokenCostColumns(tokens: agentUsage.totalTokens, cost: agentUsage.costUSD)
+                            detailColumns(tokens: agentUsage.totalTokens, sessions: agentUsage.sessionCount, requests: agentUsage.requestCount, cost: agentUsage.costUSD)
                         }
                     }
                 }
@@ -249,21 +240,52 @@ struct MenuBarView: View {
         .background(RoundedRectangle(cornerRadius: 6).fill(.quaternary.opacity(0.5)))
     }
 
-    private func tokenCostColumns(tokens: Int, cost: Double) -> some View {
-        HStack(spacing: 0) {
-            HStack(spacing: 4) {
-                Circle().fill(Color.teal).frame(width: 5, height: 5)
-                Text(WallColors.formatCount(tokens))
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
-            }
-            .frame(width: 68, alignment: .leading)
-            HStack(spacing: 4) {
-                Circle().fill(Color.purple).frame(width: 5, height: 5)
-                Text(WallColors.formatCost(cost))
-                    .font(.system(size: 10, design: .monospaced))
-            }
-            .frame(width: 50, alignment: .leading)
+    private func detailColumnHeaders() -> some View {
+        HStack(spacing: 10) {
+            colSlot("Tokens") { Text("Tokens") }
+            colSlot("Sess") { Text("Sess") }
+            colSlot("Reqs") { Text("Reqs") }
+            colSlot("Cost") { Text("Cost") }
         }
+        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+        .foregroundStyle(.secondary)
+    }
+
+    private func detailColumns(tokens: Int, sessions: Int, requests: Int, cost: Double) -> some View {
+        HStack(spacing: 10) {
+            colSlot("Tokens") {
+                HStack(spacing: 3) {
+                    Circle().fill(.teal).frame(width: 4, height: 4)
+                    Text(WallColors.formatCount(tokens))
+                }
+            }
+            colSlot("Sess") {
+                HStack(spacing: 3) {
+                    Circle().fill(.green).frame(width: 4, height: 4)
+                    Text(WallColors.formatCount(sessions))
+                }
+            }
+            colSlot("Reqs") {
+                HStack(spacing: 3) {
+                    Circle().fill(.orange).frame(width: 4, height: 4)
+                    Text(WallColors.formatCount(requests))
+                }
+            }
+            colSlot("Cost") {
+                HStack(spacing: 3) {
+                    Circle().fill(.purple).frame(width: 4, height: 4)
+                    Text(WallColors.formatCost(cost))
+                }
+            }
+        }
+        .font(.system(size: 10, weight: .medium, design: .monospaced))
+    }
+
+    private func colSlot(_ header: String, content: () -> some View) -> some View {
+        Text(header)
+            .hidden()
+            .padding(.trailing, 22)
+            .overlay(alignment: .leading) { content() }
     }
 
     private func tokenBreakdown(_ usage: DailyUsage) -> some View {

@@ -18,8 +18,8 @@ enum WallColors {
     }
 
     static func formatCost(_ usd: Double) -> String {
-        if usd >= 0.01 { return String(format: "$%.2f", usd) }
-        if usd > 0 { return String(format: "$%.4f", usd) }
-        return "$0.00"
+        if usd >= 0.01 { return String(format: "$%.1f", usd) }
+        if usd > 0 { return String(format: "$%.2f", usd) }
+        return "$0.0"
     }
 }
