@@ -191,6 +191,11 @@ struct MenuBarView: View {
             HStack {
                 Text(day.date).font(.system(size: 11, weight: .regular))
                 Spacer()
+                if day.usage.activeHours > 0 {
+                    Text("\(day.usage.activeHours)h active")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                }
                 Text(formatMetric(day.value, metric: vm.selectedMetric))
                     .font(.system(size: 11, weight: .regular, design: .monospaced))
             }
@@ -212,20 +217,6 @@ struct MenuBarView: View {
                             Text(formatMetric(vm.selectedMetric.value(for: agentUsage), metric: vm.selectedMetric))
                                 .font(.system(size: 10, weight: .medium, design: .monospaced))
                         }
-                    }
-                }
-                if day.usage.activeHours > 0 {
-                    HStack(spacing: 4) {
-                        Image(systemName: "clock")
-                            .font(.system(size: 9))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 14)
-                        Text("Active")
-                            .font(.system(size: 10))
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Text("\(day.usage.activeHours)h")
-                            .font(.system(size: 10, weight: .medium, design: .monospaced))
                     }
                 }
             } else {
