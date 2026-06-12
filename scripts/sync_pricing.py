@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Sync model pricing from OpenRouter API into Pricing.json (merge mode).
+"""Sync model pricing from OpenRouter API into Pricing.json (full overwrite).
 
-Preserves manually-added models not on OpenRouter, updates existing entries,
-and adds new ones. Sorts keys alphabetically for diff-friendly output.
+Fetches all models from OpenRouter, normalizes their IDs, skips entries with
+non-positive pricing, and writes the result sorted by key.
 """
 import json
 import re
@@ -20,46 +20,28 @@ def normalize(model_id: str) -> str:
 
 
 def main(path: str) -> None:
-    try:
-        with open(path) as f:
-            existing = json.load(f)
-    except FileNotFoundError:
-        existing = {}
-
     data = json.loads(urllib.request.urlopen(OPENROUTER_URL).read())
-    seen = {}
+    result = {}
     for m in data.get("data", []):
-        mid = m.get("id", "")
         p = m.get("pricing", {})
-        prompt = p.get("prompt", "")
-        completion = p.get("completion", "")
         try:
-            input_price = float(prompt)
-            output_price = float(completion)
+            input_price = float(p.get("prompt", ""))
+            output_price = float(p.get("completion", ""))
         except (TypeError, ValueError):
             continue
         if input_price <= 0 or output_price <= 0:
             continue
-        norm = normalize(mid)
-        if norm in seen:
-            canonical = seen[norm]
-            entry = existing.get(canonical, {"aliases": [], "pricing": {}})
-            if norm != canonical and norm not in entry["aliases"]:
-                entry["aliases"].append(norm)
-            existing[canonical] = entry
+        norm = normalize(m.get("id", ""))
+        if norm in result:
             continue
-        seen[norm] = norm
-        existing[norm] = {
-            "aliases": existing.get(norm, {}).get("aliases", []),
-            "pricing": {
-                "input": input_price,
-                "output": output_price,
-                "cacheCreation": float(p.get("input_cache_write") or 0),
-                "cacheRead": float(p.get("input_cache_read") or 0),
-            },
+        result[norm] = {
+            "input": input_price,
+            "output": output_price,
+            "cacheCreation": float(p.get("input_cache_write") or 0),
+            "cacheRead": float(p.get("input_cache_read") or 0),
         }
 
-    result = {k: existing[k] for k in sorted(existing)}
+    result = {k: result[k] for k in sorted(result)}
     with open(path, "w") as f:
         json.dump(result, f, indent=2)
         f.write("\n")

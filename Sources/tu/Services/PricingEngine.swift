@@ -7,11 +7,6 @@ struct ModelPricing: Codable, Sendable {
     let cacheRead: Double
 }
 
-private struct PricingEntry: Codable {
-    let aliases: [String]
-    let pricing: ModelPricing
-}
-
 final class PricingEngine: @unchecked Sendable {
     static let shared = PricingEngine()
 
@@ -23,13 +18,9 @@ final class PricingEngine: @unchecked Sendable {
 
         var table: [String: ModelPricing] = [:]
         if let url, let data = try? Data(contentsOf: url),
-           let entries = try? JSONDecoder().decode([String: PricingEntry].self, from: data) {
-            for (canonical, entry) in entries {
-                let key = canonical.lowercased()
-                table[key] = entry.pricing
-                for alias in entry.aliases {
-                    table[alias.lowercased()] = entry.pricing
-                }
+           let entries = try? JSONDecoder().decode([String: ModelPricing].self, from: data) {
+            for (key, pricing) in entries {
+                table[key.lowercased()] = pricing
             }
         }
         lookup = table
