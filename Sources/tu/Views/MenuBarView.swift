@@ -210,7 +210,7 @@ struct MenuBarView: View {
                             .foregroundStyle(.secondary)
                         Text(WallColors.formatCost(day.usage.costUSD))
                             .font(.system(size: 11, weight: .regular, design: .monospaced))
-                            .foregroundStyle(.green)
+                            .foregroundStyle(.green.opacity(0.8))
                     }
                 } else {
                     Text(WallColors.formatCost(day.usage.costUSD))
@@ -241,7 +241,7 @@ struct MenuBarView: View {
                             if agentUsage.costUSD > 0 {
                                 Text(WallColors.formatCost(agentUsage.costUSD))
                                     .font(.system(size: 10, design: .monospaced))
-                                    .foregroundStyle(.green)
+                                    .foregroundStyle(.green.opacity(0.8))
                             }
                             Text(formatMetric(vm.selectedMetric.value(for: agentUsage), metric: vm.selectedMetric))
                                 .font(.system(size: 10, weight: .medium, design: .monospaced))
@@ -257,7 +257,7 @@ struct MenuBarView: View {
                         tokenLabel("Active", "\(day.usage.activeHours)h", color: .purple)
                     }
                     if day.usage.costUSD > 0 {
-                        tokenLabel("Cost", WallColors.formatCost(day.usage.costUSD), color: .green)
+                        tokenLabel("Cost", WallColors.formatCost(day.usage.costUSD), color: .green.opacity(0.8))
                     }
                 }
             }

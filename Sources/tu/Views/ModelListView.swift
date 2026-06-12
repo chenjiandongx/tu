@@ -42,7 +42,7 @@ struct ModelListView: View {
                 if model.costUSD > 0 {
                     Text(WallColors.formatCost(model.costUSD))
                         .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(.green)
+                        .foregroundStyle(.green.opacity(0.8))
                 }
 
                 Text(WallColors.formatCount(model.totalTokens))
