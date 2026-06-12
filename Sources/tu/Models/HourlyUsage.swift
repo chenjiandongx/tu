@@ -7,6 +7,7 @@ struct HourlyUsage: Sendable, Identifiable {
     let cacheCreationTokens: Int
     let cacheReadTokens: Int
     let requestCount: Int
+    var costUSD: Double = 0
 
     var id: Int { hour }
 
@@ -22,6 +23,7 @@ struct HourlyUsage: Sendable, Identifiable {
         case .cacheTokens: cacheCreationTokens + cacheReadTokens
         case .sessionCount: 0
         case .requestCount: requestCount
+        case .cost: Int(costUSD * 1_000_000)
         }
     }
 
