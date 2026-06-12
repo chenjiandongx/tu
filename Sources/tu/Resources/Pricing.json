@@ -76,7 +76,7 @@
     "pricing": { "input": 1.25e-06, "output": 1e-05, "cacheCreation": 3.75e-07, "cacheRead": 1.25e-07 }
   },
   "gemini-2.5-flash": {
-    "aliases": ["gemini-2.0-flash"],
+    "aliases": [],
     "pricing": { "input": 3e-07, "output": 2.5e-06, "cacheCreation": 8.33e-08, "cacheRead": 3e-08 }
   },
   "gemini-3.5-flash": {

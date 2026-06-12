@@ -86,22 +86,22 @@ import Testing
     let codexMsg = AssistantMessage(agent: .codex, date: "2026-06-05", hour: 15, sessionId: "s4", projectPath: "/a", model: "gpt-4.1", inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "mu-d4", filePath: "/f3", timestamp: 0)
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [codexMsg], agent: .codex, fullReplace: true)
 
-    // All agents
+    // All agents (grouped by normalized_model)
     let all = cache.getModelUsage(agent: nil)
     #expect(all.count == 3)
     #expect(all[0].model == "gpt-4.1")
     #expect(all[0].totalTokens == 330)
-    #expect(all[1].model == "claude-opus-4-20250514")
+    #expect(all[1].model == "claude-opus-4")
     #expect(all[1].totalTokens == 220)
-    #expect(all[2].model == "claude-sonnet-4-20250514")
+    #expect(all[2].model == "claude-sonnet-4")
     #expect(all[2].totalTokens == 165)
 
     // Single agent
     let claude = cache.getModelUsage(agent: .claudeCode)
     #expect(claude.count == 2)
-    #expect(claude[0].model == "claude-opus-4-20250514")
+    #expect(claude[0].model == "claude-opus-4")
     #expect(claude[0].totalTokens == 220)
-    #expect(claude[1].model == "claude-sonnet-4-20250514")
+    #expect(claude[1].model == "claude-sonnet-4")
     #expect(claude[1].totalTokens == 165)
 }
 
