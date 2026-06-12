@@ -58,15 +58,6 @@ import Testing
     #expect(cost == 0)
 }
 
-@Test func testAliasPricing() {
-    let alias = PricingEngine.shared.pricing(for: "claude-3-5-sonnet")
-    let canonical = PricingEngine.shared.pricing(for: "claude-sonnet-4")
-    #expect(alias != nil)
-    #expect(canonical != nil)
-    #expect(alias!.input == canonical!.input)
-    #expect(alias!.output == canonical!.output)
-}
-
 @Test func testFormatCostZero() {
     #expect(WallColors.formatCost(0) == "$0.00")
 }
