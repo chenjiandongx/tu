@@ -190,27 +190,18 @@ struct MenuBarView: View {
 
     private func dayDetail(_ day: WallDay) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            // Row 1: column headers
             HStack {
+                Spacer()
                 Text("Tokens")
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
-                    .foregroundStyle(.clear)
-                Spacer()
-            }
-            .overlay(alignment: .trailing) {
-                HStack(spacing: 0) {
-                    Text("Tokens")
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 70, alignment: .leading)
-                    Text("Cost")
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 52, alignment: .leading)
-                }
+                    .foregroundStyle(.secondary)
+                    .frame(width: 70, alignment: .leading)
+                Text("Cost")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 52, alignment: .leading)
             }
 
-            // Row 2: date + active + values with dots
             HStack(spacing: 4) {
                 Text(day.date)
                     .font(.system(size: 12, weight: .semibold))
@@ -222,20 +213,7 @@ struct MenuBarView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .trailing) {
-                HStack(spacing: 0) {
-                    HStack(spacing: 4) {
-                        Circle().fill(Color.teal).frame(width: 6, height: 6)
-                        Text(WallColors.formatCount(day.usage.totalTokens))
-                            .font(.system(size: 10, weight: .medium, design: .monospaced))
-                    }
-                    .frame(width: 70, alignment: .leading)
-                    HStack(spacing: 4) {
-                        Circle().fill(Color.orange).frame(width: 6, height: 6)
-                        Text(WallColors.formatCost(day.usage.costUSD))
-                            .font(.system(size: 10, design: .monospaced))
-                    }
-                    .frame(width: 52, alignment: .leading)
-                }
+                tokenCostColumns(tokens: day.usage.totalTokens, cost: day.usage.costUSD)
             }
 
             Divider()
@@ -254,20 +232,7 @@ struct MenuBarView: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .overlay(alignment: .trailing) {
-                            HStack(spacing: 0) {
-                                HStack(spacing: 4) {
-                                    Circle().fill(Color.teal).frame(width: 6, height: 6)
-                                    Text(WallColors.formatCount(agentUsage.totalTokens))
-                                        .font(.system(size: 10, weight: .medium, design: .monospaced))
-                                }
-                                .frame(width: 70, alignment: .leading)
-                                HStack(spacing: 4) {
-                                    Circle().fill(Color.orange).frame(width: 6, height: 6)
-                                    Text(WallColors.formatCost(agentUsage.costUSD))
-                                        .font(.system(size: 10, design: .monospaced))
-                                }
-                                .frame(width: 52, alignment: .leading)
-                            }
+                            tokenCostColumns(tokens: agentUsage.totalTokens, cost: agentUsage.costUSD)
                         }
                     }
                 }
@@ -277,6 +242,23 @@ struct MenuBarView: View {
         }
         .padding(.horizontal, 10).padding(.vertical, 8)
         .background(RoundedRectangle(cornerRadius: 6).fill(.quaternary.opacity(0.5)))
+    }
+
+    private func tokenCostColumns(tokens: Int, cost: Double) -> some View {
+        HStack(spacing: 0) {
+            HStack(spacing: 4) {
+                Circle().fill(Color.teal).frame(width: 6, height: 6)
+                Text(WallColors.formatCount(tokens))
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+            }
+            .frame(width: 70, alignment: .leading)
+            HStack(spacing: 4) {
+                Circle().fill(Color.orange).frame(width: 6, height: 6)
+                Text(WallColors.formatCost(cost))
+                    .font(.system(size: 10, design: .monospaced))
+            }
+            .frame(width: 52, alignment: .leading)
+        }
     }
 
     private func tokenBreakdown(_ usage: DailyUsage) -> some View {
@@ -315,13 +297,6 @@ struct MenuBarView: View {
                         .frame(width: 42, alignment: .trailing)
                 }
             }
-        }
-    }
-
-    private func tokenLabel(_ value: String, color: Color) -> some View {
-        HStack(spacing: 4) {
-            Circle().fill(color).frame(width: 6, height: 6)
-            Text(value).font(.system(size: 10, weight: .medium, design: .monospaced))
         }
     }
 
