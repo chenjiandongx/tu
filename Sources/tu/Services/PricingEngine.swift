@@ -25,9 +25,10 @@ final class PricingEngine: @unchecked Sendable {
         if let url, let data = try? Data(contentsOf: url),
            let entries = try? JSONDecoder().decode([String: PricingEntry].self, from: data) {
             for (canonical, entry) in entries {
-                table[canonical] = entry.pricing
+                let key = canonical.lowercased()
+                table[key] = entry.pricing
                 for alias in entry.aliases {
-                    table[alias] = entry.pricing
+                    table[alias.lowercased()] = entry.pricing
                 }
             }
         }
