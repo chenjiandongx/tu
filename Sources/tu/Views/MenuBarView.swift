@@ -191,15 +191,22 @@ struct MenuBarView: View {
     private func dayDetail(_ day: WallDay) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Spacer()
                 Text("Tokens")
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 70, alignment: .leading)
-                Text("Cost")
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 52, alignment: .leading)
+                    .foregroundStyle(.clear)
+                Spacer()
+            }
+            .overlay(alignment: .trailing) {
+                HStack(spacing: 0) {
+                    Text("Tokens")
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 68, alignment: .leading)
+                    Text("Cost")
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 50, alignment: .leading)
+                }
             }
 
             HStack(spacing: 4) {
@@ -251,13 +258,13 @@ struct MenuBarView: View {
                 Text(WallColors.formatCount(tokens))
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
             }
-            .frame(width: 70, alignment: .leading)
+            .frame(width: 68, alignment: .leading)
             HStack(spacing: 4) {
                 Circle().fill(Color.orange).frame(width: 6, height: 6)
                 Text(WallColors.formatCost(cost))
                     .font(.system(size: 10, design: .monospaced))
             }
-            .frame(width: 52, alignment: .leading)
+            .frame(width: 50, alignment: .leading)
         }
     }
 

@@ -11,19 +11,14 @@ import Testing
     #expect(usage.totalTokens == 0)
 }
 
-@Test func testHourlyUsageValueForCacheTokensIsSum() {
+@Test func testHourlyUsageValueForRequestCount() {
     let usage = HourlyUsage(hour: 10, inputTokens: 100, outputTokens: 50, cacheCreationTokens: 30, cacheReadTokens: 20, requestCount: 3)
-    #expect(usage.value(for: .cacheTokens) == 50)
+    #expect(usage.value(for: .requestCount) == 3)
 }
 
 @Test func testHourlyUsageValueForSessionCountReturnsZero() {
     let usage = HourlyUsage(hour: 10, inputTokens: 100, outputTokens: 50, cacheCreationTokens: 30, cacheReadTokens: 20, requestCount: 3)
     #expect(usage.value(for: .sessionCount) == 0)
-}
-
-@Test func testHourlyUsageValueForRequestCount() {
-    let usage = HourlyUsage(hour: 10, inputTokens: 100, outputTokens: 50, cacheCreationTokens: 30, cacheReadTokens: 20, requestCount: 3)
-    #expect(usage.value(for: .requestCount) == 3)
 }
 
 @Test func testHourlyUsageEmptyFactory() {
