@@ -254,13 +254,13 @@ struct MenuBarView: View {
     private func tokenCostColumns(tokens: Int, cost: Double) -> some View {
         HStack(spacing: 0) {
             HStack(spacing: 4) {
-                Circle().fill(Color.teal).frame(width: 6, height: 6)
+                Circle().fill(Color.teal).frame(width: 5, height: 5)
                 Text(WallColors.formatCount(tokens))
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
             }
             .frame(width: 68, alignment: .leading)
             HStack(spacing: 4) {
-                Circle().fill(Color.orange).frame(width: 6, height: 6)
+                Circle().fill(Color.purple).frame(width: 5, height: 5)
                 Text(WallColors.formatCost(cost))
                     .font(.system(size: 10, design: .monospaced))
             }

@@ -38,15 +38,17 @@ struct ProjectListView: View {
 
             Spacer()
 
-            Text("Cost")
-                .font(.system(size: 10))
-                .foregroundStyle(.secondary)
+            HStack(spacing: 2) {
+                Text("Cost")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 50, alignment: .trailing)
 
-            columnDivider
-
-            Text("Tokens")
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundStyle(.secondary)
+                Text("Tokens")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 68, alignment: .trailing)
+            }
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 2)
@@ -56,7 +58,6 @@ struct ProjectListView: View {
         RoundedRectangle(cornerRadius: 0.5)
             .fill(Color.secondary.opacity(0.3))
             .frame(width: 1, height: 10)
-            .padding(.horizontal, 2)
     }
 
     private func projectRow(_ project: ProjectUsage) -> some View {
@@ -73,14 +74,17 @@ struct ProjectListView: View {
 
             Spacer()
 
-            Text(WallColors.formatCost(project.costUSD))
-                .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(.secondary)
+            HStack(spacing: 2) {
+                Text(WallColors.formatCost(project.costUSD))
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 50, alignment: .trailing)
 
-            columnDivider
-
-            Text(WallColors.formatCount(project.totalTokens))
-                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                Text(WallColors.formatCount(project.totalTokens))
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 68, alignment: .trailing)
+            }
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
