@@ -195,6 +195,9 @@ struct MenuBarView: View {
                     Text("Active \(day.usage.activeHours)h")
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(.secondary)
+                    Text("·")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
                 }
                 Text(formatMetric(day.value, metric: vm.selectedMetric))
                     .font(.system(size: 11, weight: .regular, design: .monospaced))
@@ -245,8 +248,8 @@ struct MenuBarView: View {
     // MARK: - Formatting
 
     private func formatMetric(_ value: Int, metric: Metric) -> String {
-        if metric == .sessionCount { return "\(value) Sessions" }
-        if metric == .requestCount { return "\(value) Requests" }
-        return WallColors.formatCount(value) + " Tokens"
+        if metric == .sessionCount { return "Sessions \(value)" }
+        if metric == .requestCount { return "Requests \(value)" }
+        return "Tokens " + WallColors.formatCount(value)
     }
 }
