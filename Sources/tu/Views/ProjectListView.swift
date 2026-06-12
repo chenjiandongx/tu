@@ -47,11 +47,6 @@ struct ProjectListView: View {
             Text("Tokens")
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
                 .foregroundStyle(.secondary)
-
-            Text("Sessions")
-                .font(.system(size: 10))
-                .foregroundStyle(.secondary)
-                .frame(width: 52, alignment: .trailing)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 2)
@@ -86,11 +81,6 @@ struct ProjectListView: View {
 
             Text(WallColors.formatCount(project.totalTokens))
                 .font(.system(size: 11, weight: .medium, design: .monospaced))
-
-            Text("\(project.sessionCount) sess")
-                .font(.system(size: 10))
-                .foregroundStyle(.tertiary)
-                .frame(width: 52, alignment: .trailing)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
