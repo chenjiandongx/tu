@@ -14,6 +14,7 @@ struct DailyUsage: Sendable {
     var models: Set<String>
     var projects: Set<String>
     var perAgentBreakdown: [Agent: AgentDayUsage]
+    var costUSD: Double = 0
 
     var isEmpty: Bool {
         totalTokens == 0 && sessionCount == 0
@@ -47,5 +48,6 @@ struct DailyUsage: Sendable {
         var requestCount: Int
         var activeHours: Int
         var models: Set<String>
+        var costUSD: Double = 0
     }
 }

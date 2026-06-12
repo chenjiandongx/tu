@@ -3,6 +3,11 @@ import Foundation
 struct ModelUsage: Sendable {
     let model: String
     let totalTokens: Int
+    var inputTokens: Int = 0
+    var outputTokens: Int = 0
+    var cacheCreationTokens: Int = 0
+    var cacheReadTokens: Int = 0
+    var costUSD: Double = 0
 
     var friendlyName: String { ModelUsage.friendlyName(model) }
 

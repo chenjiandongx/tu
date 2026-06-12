@@ -10,6 +10,7 @@ struct ProjectUsage: Sendable {
     var requestCount: Int
     var sessionCount: Int
     var sessions: Set<String>
+    var costUSD: Double = 0
 
     var displayName: String {
         URL(fileURLWithPath: projectPath).lastPathComponent
