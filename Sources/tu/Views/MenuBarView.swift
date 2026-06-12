@@ -224,7 +224,7 @@ struct MenuBarView: View {
                                 .font(.system(size: 9))
                                 .frame(width: 14)
                             Text(agent.displayName)
-                                .font(.system(size: 10))
+                                .font(.system(size: 11))
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .overlay(alignment: .trailing) {
@@ -247,7 +247,7 @@ struct MenuBarView: View {
             colSlot("Reqs") { Text("Reqs") }
             colSlot("Cost") { Text("Cost") }
         }
-        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+        .font(.system(size: 11, weight: .regular, design: .monospaced))
         .foregroundStyle(.secondary)
     }
 
@@ -278,7 +278,7 @@ struct MenuBarView: View {
                 }
             }
         }
-        .font(.system(size: 10, weight: .medium, design: .monospaced))
+        .font(.system(size: 11, weight: .medium, design: .monospaced))
     }
 
     private func colSlot(_ header: String, content: () -> some View) -> some View {
