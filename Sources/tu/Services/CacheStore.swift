@@ -29,7 +29,6 @@ final class CacheStore: @unchecked Sendable {
         self.db = db
         if dbPath == nil { sqlite3_busy_timeout(db, 5000) }
         createSchema()
-        backfillNormalizedModel()
     }
 
     deinit {
@@ -102,75 +101,9 @@ final class CacheStore: @unchecked Sendable {
         exec("CREATE INDEX IF NOT EXISTS idx_parsed_messages_file ON parsed_messages (file_path, agent)")
         exec("CREATE INDEX IF NOT EXISTS idx_parsed_messages_hourly ON parsed_messages (date, agent, hour)")
         exec("CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, model)")
-        exec("ALTER TABLE parsed_messages ADD COLUMN normalized_model TEXT NOT NULL DEFAULT ''")
-        exec("ALTER TABLE daily_usage ADD COLUMN cost_usd REAL NOT NULL DEFAULT 0")
-        exec("ALTER TABLE project_usage ADD COLUMN cost_usd REAL NOT NULL DEFAULT 0")
     }
 
     // MARK: - Incremental scan support
-
-    private func backfillNormalizedModel() {
-        guard let db else { return }
-
-        // Backfill normalized_model if empty
-        var stmt: OpaquePointer?
-        let sql = "SELECT DISTINCT model FROM parsed_messages WHERE normalized_model = '' AND model != ''"
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return }
-        defer { sqlite3_finalize(stmt) }
-
-        var updates: [(String, String)] = []
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            let model = String(cString: sqlite3_column_text(stmt, 0))
-            updates.append((model, PricingEngine.normalize(model)))
-        }
-
-        if !updates.isEmpty {
-            let updateSQL = "UPDATE parsed_messages SET normalized_model = ? WHERE model = ?"
-            guard let updateStmt = prepare(updateSQL) else { return }
-            defer { sqlite3_finalize(updateStmt) }
-
-            for (model, normalized) in updates {
-                sqlite3_bind_text(updateStmt, 1, normalized, -1, sqliteTransient)
-                sqlite3_bind_text(updateStmt, 2, model, -1, sqliteTransient)
-                sqlite3_step(updateStmt)
-                sqlite3_reset(updateStmt)
-            }
-        }
-
-        // One-time cost migration: if any daily_usage row has cost_usd = 0 but has tokens
-        migrateCosts()
-    }
-
-    private func migrateCosts() {
-        // Check if cost migration is needed
-        var checkStmt: OpaquePointer?
-        let checkSQL = "SELECT COUNT(*) FROM daily_usage WHERE cost_usd = 0 AND input_tokens + output_tokens > 0 LIMIT 1"
-        guard let db,
-              sqlite3_prepare_v2(db, checkSQL, -1, &checkStmt, nil) == SQLITE_OK,
-              sqlite3_step(checkStmt) == SQLITE_ROW,
-              sqlite3_column_int64(checkStmt, 0) > 0 else {
-            sqlite3_finalize(checkStmt)
-            return
-        }
-        sqlite3_finalize(checkStmt)
-
-        for agent in Agent.allCases {
-            computeCosts(
-                agent: agent,
-                groupBy: "date",
-                extraWhere: "",
-                updateTable: "daily_usage",
-                updateColumn: "date"
-            )
-            computeCosts(
-                agent: agent,
-                groupBy: "project_path",
-                extraWhere: " AND project_path != ''",
-                updateTable: "project_usage",
-                updateColumn: "project_path"
-            )
-        }
-    }
 
     func getChangedFiles(allFiles: [(path: String, mtime: Int)], agent: Agent) -> [(path: String, mtime: Int)] {
         queue.sync {
