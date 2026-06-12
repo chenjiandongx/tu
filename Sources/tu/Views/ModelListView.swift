@@ -64,47 +64,33 @@ struct ModelListView: View {
     private func modelRow(_ model: ModelUsage, total: Int) -> some View {
         let pct = total > 0 ? Double(model.totalTokens) / Double(total) : 0
 
-        return VStack(spacing: 2) {
-            HStack(spacing: 6) {
-                Image(systemName: "cpu")
-                    .font(.system(size: 11))
+        return HStack(spacing: 6) {
+            Image(systemName: "cpu")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .frame(width: 14)
+
+            Text(model.friendlyName)
+                .font(.system(size: 12, weight: .medium))
+                .lineLimit(1)
+
+            Text(pct, format: .percent.precision(.fractionLength(1)))
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(.secondary)
+
+            Spacer()
+
+            HStack(spacing: 2) {
+                Text(WallColors.formatCost(model.costUSD))
+                    .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(.secondary)
-                    .frame(width: 14)
+                    .frame(width: 50, alignment: .trailing)
 
-                Text(model.friendlyName)
-                    .font(.system(size: 12, weight: .medium))
-                    .lineLimit(1)
-
-                Text(pct, format: .percent.precision(.fractionLength(1)))
-                    .font(.system(size: 10, design: .monospaced))
+                Text(WallColors.formatCount(model.totalTokens))
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
                     .foregroundStyle(.secondary)
-
-                Spacer()
-
-                HStack(spacing: 2) {
-                    Text(WallColors.formatCost(model.costUSD))
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 50, alignment: .trailing)
-
-                    Text(WallColors.formatCount(model.totalTokens))
-                        .font(.system(size: 11, weight: .medium, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 68, alignment: .trailing)
-                }
+                    .frame(width: 68, alignment: .trailing)
             }
-
-            GeometryReader { geo in
-                let barWidth = max(geo.size.width * pct, pct > 0 ? 3 : 0)
-                HStack(spacing: 0) {
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(WallColors.levelColors[3])
-                        .frame(width: barWidth, height: 6)
-                    Spacer(minLength: 0)
-                }
-            }
-            .frame(height: 6)
-            .padding(.leading, 20)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
