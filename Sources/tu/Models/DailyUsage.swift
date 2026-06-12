@@ -9,7 +9,7 @@ struct DailyUsage: Sendable {
     var totalTokens: Int
     var sessionCount: Int
     var requestCount: Int
-    var activeTimeSeconds: Int
+    var activeHours: Int
     var sessions: Set<String>
     var models: Set<String>
     var projects: Set<String>
@@ -29,7 +29,7 @@ struct DailyUsage: Sendable {
             totalTokens: 0,
             sessionCount: 0,
             requestCount: 0,
-            activeTimeSeconds: 0,
+            activeHours: 0,
             sessions: [],
             models: [],
             projects: [],
@@ -45,7 +45,7 @@ struct DailyUsage: Sendable {
         var totalTokens: Int
         var sessionCount: Int
         var requestCount: Int
-        var activeTimeSeconds: Int
+        var activeHours: Int
         var models: Set<String>
     }
 }
