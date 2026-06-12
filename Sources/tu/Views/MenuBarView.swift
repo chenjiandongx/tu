@@ -231,11 +231,9 @@ struct MenuBarView: View {
                         HStack(spacing: 8) {
                             Image(systemName: agent.icon)
                                 .font(.system(size: 9))
-                                .foregroundStyle(.secondary)
                                 .frame(width: 14)
                             Text(agent.displayName)
                                 .font(.system(size: 10))
-                                .foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .overlay(alignment: .trailing) {
