@@ -39,7 +39,7 @@ struct ProjectListView: View {
             if project.costUSD > 0 {
                 Text(WallColors.formatCost(project.costUSD))
                     .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(.green.opacity(0.8))
+                    .foregroundStyle(.primary)
             }
 
             Text(WallColors.formatCount(project.totalTokens))
