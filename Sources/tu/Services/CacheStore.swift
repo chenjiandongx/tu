@@ -616,8 +616,8 @@ final class CacheStore: @unchecked Sendable {
                 let cacheCreationTokens = Int(sqlite3_column_int64(stmt, 4))
                 let cacheReadTokens = Int(sqlite3_column_int64(stmt, 5))
                 let requestCount = Int(sqlite3_column_int64(stmt, 6))
-                let costUSD = sqlite3_column_double(stmt, 9)
-                let sessions: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 10)).utf8))) ?? []
+                let costUSD = sqlite3_column_double(stmt, 8)
+                let sessions: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 9)).utf8))) ?? []
 
                 if var existing = grouped[path] {
                     existing.inputTokens += inputTokens
