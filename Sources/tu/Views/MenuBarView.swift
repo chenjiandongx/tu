@@ -90,7 +90,9 @@ struct MenuBarView: View {
                                 }
                                 .frame(width: 24)
 
-                                HeatmapView(days: data.days, selectedDate: Binding(
+                                HeatmapView(days: data.days, formatValue: { value in
+                                    formatMetric(value, metric: vm.selectedMetric)
+                                }, selectedDate: Binding(
                                     get: { vm.selectedDate },
                                     set: { vm.selectDate($0) }
                                 ))
@@ -211,7 +213,7 @@ struct MenuBarView: View {
                                 .font(.system(size: 10))
                                 .foregroundStyle(.secondary)
                             Spacer()
-                            Text(WallColors.formatCount(vm.selectedMetric.value(for: agentUsage)))
+                            Text(formatMetric(vm.selectedMetric.value(for: agentUsage), metric: vm.selectedMetric))
                                 .font(.system(size: 10, weight: .medium, design: .monospaced))
                         }
                     }
