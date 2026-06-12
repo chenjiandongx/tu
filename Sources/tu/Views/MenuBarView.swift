@@ -193,7 +193,7 @@ struct MenuBarView: View {
                 Spacer()
                 if day.usage.activeHours > 0 {
                     Text("Active \(day.usage.activeHours)h")
-                        .font(.system(size: 11))
+                        .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(.secondary)
                 }
                 Text(formatMetric(day.value, metric: vm.selectedMetric))
