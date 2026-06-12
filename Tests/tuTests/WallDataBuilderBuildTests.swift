@@ -29,7 +29,7 @@ private func makeUsage(
         totalTokens: input + output + cacheCreation + cacheRead,
         sessionCount: sessions.count,
         requestCount: requestCount,
-        activeTimeSeconds: 0,
+        activeHours: 0,
         sessions: sessions,
         models: models,
         projects: projects,

@@ -90,9 +90,7 @@ struct MenuBarView: View {
                                 }
                                 .frame(width: 24)
 
-                                HeatmapView(days: data.days, formatValue: { value in
-                                    formatMetric(value, metric: vm.selectedMetric)
-                                }, selectedDate: Binding(
+                                HeatmapView(days: data.days, selectedDate: Binding(
                                     get: { vm.selectedDate },
                                     set: { vm.selectDate($0) }
                                 ))
@@ -103,7 +101,7 @@ struct MenuBarView: View {
                     if let selected = vm.selectedDate,
                        let day = data.days.first(where: { $0.date == selected }) {
                         dayDetail(day)
-                        if !vm.hourlyData.isEmpty && vm.selectedMetric != .sessionCount && vm.selectedMetric != .activeTime {
+                        if !vm.hourlyData.isEmpty && vm.selectedMetric != .sessionCount {
                             HourlyChartView(data: vm.hourlyData, metric: vm.selectedMetric)
                                 .id(vm.selectedDate)
                         }
@@ -139,8 +137,6 @@ struct MenuBarView: View {
             base = "\(summary.totalSessions) sessions in \(summary.activeDays) active days"
         } else if vm.selectedMetric == .requestCount {
             base = "\(summary.totalRequests) requests in \(summary.activeDays) active days"
-        } else if vm.selectedMetric == .activeTime {
-            base = "Active \(DurationFormatter.format(summary.totalActiveTimeSeconds)) in \(summary.activeDays) active days"
         } else {
             base = "\(WallColors.formatCount(summary.totalTokens)) tokens in \(summary.activeDays) active days"
         }
@@ -218,7 +214,7 @@ struct MenuBarView: View {
                         }
                     }
                 }
-                if day.usage.activeTimeSeconds > 0 {
+                if day.usage.activeHours > 0 {
                     HStack(spacing: 4) {
                         Image(systemName: "clock")
                             .font(.system(size: 9))
@@ -228,7 +224,7 @@ struct MenuBarView: View {
                             .font(.system(size: 10))
                             .foregroundStyle(.secondary)
                         Spacer()
-                        Text(DurationFormatter.format(day.usage.activeTimeSeconds))
+                        Text("\(day.usage.activeHours)h")
                             .font(.system(size: 10, weight: .medium, design: .monospaced))
                     }
                 }
@@ -237,8 +233,8 @@ struct MenuBarView: View {
                     tokenLabel("In", WallColors.formatCount(day.usage.inputTokens), color: .teal)
                     tokenLabel("Out", WallColors.formatCount(day.usage.outputTokens), color: .blue)
                     tokenLabel("Cache", WallColors.formatCount(day.usage.cacheCreationTokens + day.usage.cacheReadTokens), color: .orange)
-                    if day.usage.activeTimeSeconds > 0 {
-                        tokenLabel("Active", DurationFormatter.format(day.usage.activeTimeSeconds), color: .purple)
+                    if day.usage.activeHours > 0 {
+                        tokenLabel("Active", "\(day.usage.activeHours)h", color: .purple)
                     }
                 }
             }
@@ -260,7 +256,6 @@ struct MenuBarView: View {
     private func formatMetric(_ value: Int, metric: Metric) -> String {
         if metric == .sessionCount { return "\(value) sessions" }
         if metric == .requestCount { return "\(value) requests" }
-        if metric == .activeTime { return DurationFormatter.format(value) }
         return WallColors.formatCount(value) + " tokens"
     }
 }

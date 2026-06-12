@@ -22,7 +22,6 @@ struct HourlyUsage: Sendable, Identifiable {
         case .cacheTokens: cacheCreationTokens + cacheReadTokens
         case .sessionCount: 0
         case .requestCount: requestCount
-        case .activeTime: 0
         }
     }
 

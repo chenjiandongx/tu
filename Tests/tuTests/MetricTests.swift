@@ -11,7 +11,7 @@ private func makeTestDailyUsage() -> DailyUsage {
         totalTokens: 200,
         sessionCount: 3,
         requestCount: 7,
-        activeTimeSeconds: 0,
+        activeHours: 0,
         sessions: ["s1", "s2", "s3"],
         models: ["m1"],
         projects: ["/a"],
@@ -38,7 +38,7 @@ private func makeTestDailyUsage() -> DailyUsage {
         totalTokens: 145,
         sessionCount: 2,
         requestCount: 5,
-        activeTimeSeconds: 0,
+        activeHours: 0,
         models: ["m1"]
     )
     #expect(Metric.totalTokens.value(for: usage) == 145)
