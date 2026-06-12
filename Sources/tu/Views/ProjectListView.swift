@@ -78,15 +78,11 @@ struct ProjectListView: View {
 
             Spacer()
 
-            if project.costUSD > 0 {
-                Text(WallColors.formatCost(project.costUSD))
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(.secondary)
-            }
+            Text(WallColors.formatCost(project.costUSD))
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundStyle(.secondary)
 
-            if project.costUSD > 0 {
-                columnDivider
-            }
+            columnDivider
 
             Text(WallColors.formatCount(project.totalTokens))
                 .font(.system(size: 11, weight: .medium, design: .monospaced))
