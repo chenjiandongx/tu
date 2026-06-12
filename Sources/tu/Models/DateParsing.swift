@@ -13,22 +13,26 @@ func parseTimestamp(
     _ value: Any?,
     formatterFull: ISO8601DateFormatter,
     formatterBasic: ISO8601DateFormatter
-) -> (date: String, hour: Int)? {
+) -> (date: String, hour: Int, timestamp: Double)? {
     guard let value else { return nil }
     if let ts = value as? String {
         if let dt = formatterFull.date(from: ts) {
-            return dateAndHour(from: dt)
+            let dh = dateAndHour(from: dt)
+            return (dh.date, dh.hour, dt.timeIntervalSince1970)
         }
         if let dt = formatterBasic.date(from: ts) {
-            return dateAndHour(from: dt)
+            let dh = dateAndHour(from: dt)
+            return (dh.date, dh.hour, dt.timeIntervalSince1970)
         }
         return nil
     } else if let ts = value as? Double {
         let interval = ts > 1_000_000_000_000 ? ts / 1000 : ts
-        return dateAndHour(from: Date(timeIntervalSince1970: interval))
+        let dh = dateAndHour(from: Date(timeIntervalSince1970: interval))
+        return (dh.date, dh.hour, interval)
     } else if let ts = value as? Int {
         let interval = ts > 999_999_999_999 ? Double(ts) / 1000 : Double(ts)
-        return dateAndHour(from: Date(timeIntervalSince1970: interval))
+        let dh = dateAndHour(from: Date(timeIntervalSince1970: interval))
+        return (dh.date, dh.hour, interval)
     }
     return nil
 }
