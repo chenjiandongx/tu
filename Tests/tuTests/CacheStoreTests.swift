@@ -105,6 +105,47 @@ import Testing
     #expect(claude[1].totalTokens == 165)
 }
 
+@Test func testProjectUsageQuery() {
+    let cache = CacheStore(dbPath: ":memory:")
+
+    let claudeMsgs = [
+        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/repos/project-a", model: "claude-sonnet-4-20250514", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "pu-d1", filePath: "/f1", timestamp: 0),
+        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 14, sessionId: "s2", projectPath: "/repos/project-a", model: "claude-sonnet-4-20250514", inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "pu-d2", filePath: "/f1", timestamp: 0),
+        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 16, sessionId: "s3", projectPath: "/repos/project-b", model: "claude-opus-4-20250514", inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "pu-d3", filePath: "/f2", timestamp: 0)
+    ]
+    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: claudeMsgs, agent: .claudeCode, fullReplace: true)
+
+    let codexMsg = AssistantMessage(agent: .codex, date: "2026-06-05", hour: 11, sessionId: "s4", projectPath: "/repos/project-a", model: "gpt-4.1", inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "pu-d4", filePath: "/f3", timestamp: 0)
+    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [codexMsg], agent: .codex, fullReplace: true)
+
+    // All agents — project-a merges across Claude and Codex (regression for off-by-one column index crash)
+    let all = cache.getProjectUsage(agent: nil)
+    #expect(all.count == 2)
+    #expect(all[0].projectPath == "/repos/project-a")
+    #expect(all[0].inputTokens == 450)
+    #expect(all[0].outputTokens == 45)
+    #expect(all[0].totalTokens == 495)
+    #expect(all[0].sessionCount == 3)
+    #expect(all[0].costUSD > 0)
+    #expect(all[1].projectPath == "/repos/project-b")
+    #expect(all[1].totalTokens == 220)
+    #expect(all[1].sessionCount == 1)
+    #expect(all[1].costUSD > 0)
+
+    // Single agent — Claude only
+    let claude = cache.getProjectUsage(agent: .claudeCode)
+    #expect(claude.count == 2)
+    #expect(claude[0].projectPath == "/repos/project-b")
+    #expect(claude[0].totalTokens == 220)
+    #expect(claude[0].sessionCount == 1)
+    #expect(claude[1].projectPath == "/repos/project-a")
+    #expect(claude[1].inputTokens == 150)
+    #expect(claude[1].outputTokens == 15)
+    #expect(claude[1].totalTokens == 165)
+    #expect(claude[1].sessionCount == 2)
+    #expect(claude[1].costUSD > 0)
+}
+
 @Test func testModelFriendlyName() {
     // Claude
     #expect(ModelUsage.friendlyName("claude-sonnet-4-20250514") == "Sonnet-4")
