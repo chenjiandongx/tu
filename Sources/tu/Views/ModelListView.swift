@@ -39,6 +39,12 @@ struct ModelListView: View {
 
                 Spacer()
 
+                if model.costUSD > 0 {
+                    Text(WallColors.formatCost(model.costUSD))
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.green)
+                }
+
                 Text(WallColors.formatCount(model.totalTokens))
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
 
