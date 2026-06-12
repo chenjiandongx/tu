@@ -288,12 +288,4 @@ struct MenuBarView: View {
         }
     }
 
-    // MARK: - Formatting
-
-    private func formatMetric(_ value: Int, metric: Metric) -> String {
-        if metric == .sessionCount { return "Sessions \(value)" }
-        if metric == .requestCount { return "Requests \(value)" }
-        if metric == .cost { return WallColors.formatCost(Double(value) / 1_000_000) }
-        return "Tokens " + WallColors.formatCount(value)
-    }
 }
