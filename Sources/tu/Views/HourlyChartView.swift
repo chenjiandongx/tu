@@ -45,7 +45,7 @@ struct HourlyChartView: View {
                     gridPath.addLine(to: CGPoint(x: chartWidth - rightMargin, y: yPos))
                     context.stroke(gridPath, with: .color(Color.gray.opacity(0.3)), lineWidth: 0.5)
 
-                    let label = Text(WallColors.formatCount(y)).font(.system(size: 8)).foregroundStyle(.secondary)
+                    let label = Text(metric == .cost ? WallColors.formatCost(Double(y) / 1_000_000) : WallColors.formatCount(y)).font(.system(size: 8)).foregroundStyle(.secondary)
                     let labelSize = label.measure(in: context)
                     context.draw(label, at: CGPoint(x: leftMargin - 4 - labelSize.width / 2, y: yPos))
                     y += yTickStride
@@ -147,7 +147,8 @@ struct HourlyChartView: View {
     }
 
     private func tooltipView(hour: Int, value: Int) -> some View {
-        Text("\(hour):00  \(WallColors.formatCount(value))")
+        let formatted = metric == .cost ? WallColors.formatCost(Double(value) / 1_000_000) : WallColors.formatCount(value)
+        return Text("\(hour):00  \(formatted)")
             .font(.system(size: 9, weight: .medium))
             .padding(.horizontal, 5)
             .padding(.vertical, 2)

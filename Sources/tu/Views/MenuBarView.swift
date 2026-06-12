@@ -137,6 +137,8 @@ struct MenuBarView: View {
             base = "\(summary.totalSessions) sessions in \(summary.activeDays) active days"
         } else if vm.selectedMetric == .requestCount {
             base = "\(summary.totalRequests) requests in \(summary.activeDays) active days"
+        } else if vm.selectedMetric == .cost {
+            base = "\(WallColors.formatCost(summary.totalCostUSD)) in \(summary.activeDays) active days"
         } else {
             base = "\(WallColors.formatCount(summary.totalTokens)) tokens in \(summary.activeDays) active days"
         }
@@ -199,8 +201,27 @@ struct MenuBarView: View {
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
-                Text(formatMetric(day.value, metric: vm.selectedMetric))
-                    .font(.system(size: 11, weight: .regular, design: .monospaced))
+                if vm.selectedMetric != .cost {
+                    Text(formatMetric(day.value, metric: vm.selectedMetric))
+                        .font(.system(size: 11, weight: .regular, design: .monospaced))
+                    if day.usage.costUSD > 0 {
+                        Text("·")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                        Text(WallColors.formatCost(day.usage.costUSD))
+                            .font(.system(size: 11, weight: .regular, design: .monospaced))
+                            .foregroundStyle(.green)
+                    }
+                } else {
+                    Text(WallColors.formatCost(day.usage.costUSD))
+                        .font(.system(size: 11, weight: .regular, design: .monospaced))
+                    Text("·")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                    Text(WallColors.formatCount(day.usage.totalTokens) + " tokens")
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
             }
 
             Divider()
@@ -217,6 +238,11 @@ struct MenuBarView: View {
                                 .font(.system(size: 10))
                                 .foregroundStyle(.secondary)
                             Spacer()
+                            if agentUsage.costUSD > 0 {
+                                Text(WallColors.formatCost(agentUsage.costUSD))
+                                    .font(.system(size: 10, design: .monospaced))
+                                    .foregroundStyle(.green)
+                            }
                             Text(formatMetric(vm.selectedMetric.value(for: agentUsage), metric: vm.selectedMetric))
                                 .font(.system(size: 10, weight: .medium, design: .monospaced))
                         }
@@ -229,6 +255,9 @@ struct MenuBarView: View {
                     tokenLabel("Cache", WallColors.formatCount(day.usage.cacheCreationTokens + day.usage.cacheReadTokens), color: .orange)
                     if day.usage.activeHours > 0 {
                         tokenLabel("Active", "\(day.usage.activeHours)h", color: .purple)
+                    }
+                    if day.usage.costUSD > 0 {
+                        tokenLabel("Cost", WallColors.formatCost(day.usage.costUSD), color: .green)
                     }
                 }
             }
@@ -250,6 +279,7 @@ struct MenuBarView: View {
     private func formatMetric(_ value: Int, metric: Metric) -> String {
         if metric == .sessionCount { return "Sessions \(value)" }
         if metric == .requestCount { return "Requests \(value)" }
+        if metric == .cost { return WallColors.formatCost(Double(value) / 1_000_000) }
         return "Tokens " + WallColors.formatCount(value)
     }
 }

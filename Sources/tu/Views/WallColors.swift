@@ -16,4 +16,12 @@ enum WallColors {
         if n >= 1_000 { return String(format: "%.1fK", Double(n) / 1_000) }
         return "\(n)"
     }
+
+    static func formatCost(_ usd: Double) -> String {
+        if usd >= 1000 { return String(format: "$%.2f", usd) }
+        if usd >= 1 { return String(format: "$%.2f", usd) }
+        if usd >= 0.01 { return String(format: "$%.2f", usd) }
+        if usd > 0 { return String(format: "$%.4f", usd) }
+        return "$0.00"
+    }
 }
