@@ -101,7 +101,7 @@ struct MenuBarView: View {
                     if let selected = vm.selectedDate,
                        let day = data.days.first(where: { $0.date == selected }) {
                         dayDetail(day)
-                        if !vm.hourlyData.isEmpty && vm.selectedMetric != .sessionCount {
+                        if !vm.hourlyData.isEmpty {
                             HourlyChartView(data: vm.hourlyData, metric: vm.selectedMetric)
                                 .id(vm.selectedDate)
                         }
@@ -133,9 +133,7 @@ struct MenuBarView: View {
 
     private func summaryText(_ summary: UsageSummary) -> String {
         let base: String
-        if vm.selectedMetric == .sessionCount {
-            base = "\(summary.totalSessions) sessions in \(summary.activeDays) active days"
-        } else if vm.selectedMetric == .requestCount {
+        if vm.selectedMetric == .requestCount {
             base = "\(summary.totalRequests) requests in \(summary.activeDays) active days"
         } else if vm.selectedMetric == .cost {
             base = "\(WallColors.formatCost(summary.totalCostUSD)) in \(summary.activeDays) active days"
