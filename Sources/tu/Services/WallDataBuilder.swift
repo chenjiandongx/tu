@@ -1,13 +1,25 @@
 import Foundation
 
 struct WallDataBuilder {
-    static let formatter: DateFormatter = {
+    private static let formatter: DateFormatter = {
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd"
         f.locale = Locale(identifier: "en_US_POSIX")
         return f
     }()
-    static let calendar = Calendar(identifier: .gregorian)
+    private static let calendar = Calendar(identifier: .gregorian)
+
+    /// Rolling `weekCount`-week window of full Sunday→Saturday columns. The rightmost
+    /// column is the current week; future days past today render as empty cells.
+    static func weekWindow(weekCount: Int) -> (first: String, last: String) {
+        let today = Date.now
+        let weekday = calendar.component(.weekday, from: today) // 1=Sunday
+        let daysBackToSunday = weekday - 1
+        let thisSunday = calendar.date(byAdding: .day, value: -daysBackToSunday, to: today)!
+        let windowStart = calendar.date(byAdding: .weekOfYear, value: -(weekCount - 1), to: thisSunday)!
+        let windowEnd = calendar.date(byAdding: .day, value: 6, to: thisSunday)!
+        return (formatter.string(from: windowStart), formatter.string(from: windowEnd))
+    }
 
     func build(dailyUsage: [String: DailyUsage], metric: Metric, dateRange: (first: String, last: String)? = nil) -> WallData {
         guard !dailyUsage.isEmpty else {
