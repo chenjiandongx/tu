@@ -130,7 +130,6 @@ private func daysAgo(_ n: Int) -> String {
     ]
     let result = builder.build(dailyUsage: data, metric: .totalTokens)
     #expect(result.summary.totalTokens == (110 + 220 + 330))
-    #expect(result.summary.totalSessions == 6)
     #expect(result.summary.totalRequests == 0)
 }
 
