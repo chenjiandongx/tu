@@ -85,7 +85,6 @@ struct WallDataBuilder {
         return UsageSummary(
             activeDays: activeDays.count,
             totalTokens: activeDays.reduce(0) { $0 + $1.totalTokens },
-            totalSessions: activeDays.reduce(0) { $0 + $1.sessionCount },
             totalRequests: activeDays.reduce(0) { $0 + $1.requestCount },
             totalActiveHours: activeDays.reduce(0) { $0 + $1.activeHours },
             totalCostUSD: activeDays.reduce(0) { $0 + $1.costUSD },
