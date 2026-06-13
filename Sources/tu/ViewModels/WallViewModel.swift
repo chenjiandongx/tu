@@ -115,7 +115,6 @@ final class WallViewModel {
         }
 
         // Track the overall date range from "All" mode so individual agents use the same range.
-        // Fixed rolling 24-week window (today's Sunday − 23 weeks → today). Older data scrolls off.
         if case .all = selectedAgent {
             overallDateRange = rollingWindowWeeks(24)
         }
@@ -136,30 +135,18 @@ final class WallViewModel {
         hourlyData = cache.getHourlyUsage(date: date, agent: agent)
     }
 
-    private static let iso8601DateFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd"
-        f.locale = Locale(identifier: "en_US_POSIX")
-        return f
-    }()
-
-    private static let gregorian = Calendar(identifier: .gregorian)
-
-    /// Returns `(first, last)` where `last` is today and `first` is the Sunday
-    /// that starts the week `weekCount - 1` weeks before today's week. This
-    /// produces exactly `weekCount` columns with the rightmost being partial
-    /// (today's week so far).
+    /// Rolling `weekCount`-week window ending today; rightmost column is the current (partial) week.
     private func rollingWindowWeeks(_ weekCount: Int) -> (first: String, last: String) {
         let today = Date.now
-        let weekday = Self.gregorian.component(.weekday, from: today) // 1=Sunday
+        let weekday = WallDataBuilder.calendar.component(.weekday, from: today) // 1=Sunday
         let daysBackToSunday = weekday - 1
-        guard let thisSunday = Self.gregorian.date(byAdding: .day, value: -daysBackToSunday, to: today),
-              let windowStart = Self.gregorian.date(byAdding: .weekOfYear, value: -(weekCount - 1), to: thisSunday) else {
-            let s = Self.iso8601DateFormatter.string(from: today)
+        guard let thisSunday = WallDataBuilder.calendar.date(byAdding: .day, value: -daysBackToSunday, to: today),
+              let windowStart = WallDataBuilder.calendar.date(byAdding: .weekOfYear, value: -(weekCount - 1), to: thisSunday) else {
+            let s = WallDataBuilder.formatter.string(from: today)
             return (s, s)
         }
-        return (Self.iso8601DateFormatter.string(from: windowStart),
-                Self.iso8601DateFormatter.string(from: today))
+        return (WallDataBuilder.formatter.string(from: windowStart),
+                WallDataBuilder.formatter.string(from: today))
     }
 
     private func rebuildTabData() {

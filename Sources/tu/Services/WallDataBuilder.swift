@@ -1,13 +1,13 @@
 import Foundation
 
 struct WallDataBuilder {
-    private static let formatter: DateFormatter = {
+    static let formatter: DateFormatter = {
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd"
         f.locale = Locale(identifier: "en_US_POSIX")
         return f
     }()
-    private static let calendar = Calendar(identifier: .gregorian)
+    static let calendar = Calendar(identifier: .gregorian)
 
     func build(dailyUsage: [String: DailyUsage], metric: Metric, dateRange: (first: String, last: String)? = nil) -> WallData {
         guard !dailyUsage.isEmpty else {
@@ -141,13 +141,9 @@ struct WallDataBuilder {
             alignedStart = start
         }
 
-        // End strictly at the provided boundary — no padding to Saturday.
-        // The rightmost column is intentionally partial (today's week so far).
-        let alignedEnd = end
-
         var dates: [String] = []
         var current = alignedStart
-        while current <= alignedEnd {
+        while current <= end {
             dates.append(current)
             guard let next = addDays(current, 1) else { break }
             current = next
