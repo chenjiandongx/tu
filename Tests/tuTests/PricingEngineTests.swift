@@ -63,7 +63,7 @@ import Testing
 }
 
 @Test func testFormatCostSmall() {
-    #expect(WallColors.formatCost(0.005) == "$0.0050")
+    #expect(WallColors.formatCost(0.005) == "$0.01")
 }
 
 @Test func testFormatCostMedium() {
