@@ -264,7 +264,7 @@ struct MenuBarView: View {
             }
             colSlot("Reqs") {
                 HStack(spacing: 3) {
-                    Circle().fill(.orange).frame(width: 4, height: 4)
+                    Circle().fill(.indigo).frame(width: 4, height: 4)
                     Text(WallColors.formatCount(requests))
                 }
             }
