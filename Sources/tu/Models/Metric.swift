@@ -9,7 +9,7 @@ enum Metric: String, CaseIterable, Identifiable, Codable {
 
     var displayName: String {
         switch self {
-        case .totalTokens: "Total Tokens"
+        case .totalTokens: "Tokens"
         case .requestCount: "Requests"
         case .cost: "Cost"
         }
