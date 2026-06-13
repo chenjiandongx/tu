@@ -170,16 +170,15 @@ struct MenuBarView: View {
 
     private func computeMonths(days: [WallDay]) -> [MonthLabel] {
         var result: [MonthLabel] = []
-        var seen = Set<String>()
+        var lastCol: Int = -1
 
         for (index, day) in days.enumerated() {
             let col = index / 7
-            let month = String(day.date.prefix(7))
-            if seen.insert(month).inserted {
-                let mm = Int(day.date.dropFirst(5).prefix(2)) ?? 0
-                let name = (mm >= 1 && mm <= 12) ? englishMonths[mm - 1] : month
-                result.append(MonthLabel(name: name, col: col))
-            }
+            guard col != lastCol else { continue }
+            let mm = Int(day.date.dropFirst(5).prefix(2)) ?? 0
+            let name = (mm >= 1 && mm <= 12) ? englishMonths[mm - 1] : String(day.date.prefix(7))
+            result.append(MonthLabel(name: name, col: col))
+            lastCol = col
         }
         return result
     }
