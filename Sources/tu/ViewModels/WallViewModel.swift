@@ -135,18 +135,20 @@ final class WallViewModel {
         hourlyData = cache.getHourlyUsage(date: date, agent: agent)
     }
 
-    /// Rolling `weekCount`-week window ending today; rightmost column is the current (partial) week.
+    /// Rolling `weekCount`-week window of full Sunday→Saturday columns. The rightmost
+    /// column is the current week; future days past today render as empty cells.
     private func rollingWindowWeeks(_ weekCount: Int) -> (first: String, last: String) {
         let today = Date.now
         let weekday = WallDataBuilder.calendar.component(.weekday, from: today) // 1=Sunday
         let daysBackToSunday = weekday - 1
         guard let thisSunday = WallDataBuilder.calendar.date(byAdding: .day, value: -daysBackToSunday, to: today),
-              let windowStart = WallDataBuilder.calendar.date(byAdding: .weekOfYear, value: -(weekCount - 1), to: thisSunday) else {
+              let windowStart = WallDataBuilder.calendar.date(byAdding: .weekOfYear, value: -(weekCount - 1), to: thisSunday),
+              let windowEnd = WallDataBuilder.calendar.date(byAdding: .day, value: 6, to: thisSunday) else {
             let s = WallDataBuilder.formatter.string(from: today)
             return (s, s)
         }
         return (WallDataBuilder.formatter.string(from: windowStart),
-                WallDataBuilder.formatter.string(from: today))
+                WallDataBuilder.formatter.string(from: windowEnd))
     }
 
     private func rebuildTabData() {
