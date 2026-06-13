@@ -18,7 +18,6 @@ struct HourlyUsage: Sendable, Identifiable {
     func value(for metric: Metric) -> Int {
         switch metric {
         case .totalTokens: totalTokens
-        case .sessionCount: 0
         case .requestCount: requestCount
         case .cost: Int(costUSD * 1_000_000)
         }

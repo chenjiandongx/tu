@@ -22,7 +22,6 @@ private func makeTestDailyUsage() -> DailyUsage {
 @Test func testMetricValueForDailyUsage() {
     let usage = makeTestDailyUsage()
     #expect(Metric.totalTokens.value(for: usage) == 200)
-    #expect(Metric.sessionCount.value(for: usage) == 3)
     #expect(Metric.requestCount.value(for: usage) == 7)
 }
 
@@ -39,7 +38,6 @@ private func makeTestDailyUsage() -> DailyUsage {
         models: ["m1"]
     )
     #expect(Metric.totalTokens.value(for: usage) == 145)
-    #expect(Metric.sessionCount.value(for: usage) == 2)
     #expect(Metric.requestCount.value(for: usage) == 5)
 }
 
