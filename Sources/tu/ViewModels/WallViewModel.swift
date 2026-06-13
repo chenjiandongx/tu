@@ -116,7 +116,7 @@ final class WallViewModel {
 
         // Track the overall date range from "All" mode so individual agents use the same range.
         if case .all = selectedAgent {
-            overallDateRange = rollingWindowWeeks(24)
+            overallDateRange = rollingWindowWeeks(25)
         }
 
         wallData = builder.build(dailyUsage: dailyUsage, metric: selectedMetric, dateRange: overallDateRange)
