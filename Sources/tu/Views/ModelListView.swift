@@ -83,7 +83,7 @@ struct ModelListView: View {
 
                 GeometryReader { geo in
                     RoundedRectangle(cornerRadius: 1)
-                        .fill(Color.accentColor.opacity(0.4))
+                        .fill(WallColors.levelColors[1])
                         .frame(width: geo.size.width * pct, height: 2)
                 }
                 .frame(height: 2)
