@@ -21,7 +21,7 @@ struct WallDataBuilder {
 
         let rangeFirst = dateRange?.first ?? firstDate
         let rangeLast = max(dateRange?.last ?? lastDate, lastDate, todayString())
-        let allDates = enumerateDates(from: min(rangeFirst, firstDate), to: rangeLast)
+        let allDates = enumerateDates(from: rangeFirst, to: rangeLast)
 
         let days = allDates.map { date -> WallDay in
             let usage = dailyUsage[date] ?? .empty(date: date)
@@ -141,19 +141,9 @@ struct WallDataBuilder {
             alignedStart = start
         }
 
-        // Extend end to the Saturday of that week so every column is complete
-        let alignedEnd: String
-        if let endDate = parseDate(end) {
-            let weekday = Self.calendar.component(.weekday, from: endDate) // 1=Sun ... 7=Sat
-            let daysForward = 7 - weekday
-            if daysForward > 0, let saturday = Self.calendar.date(byAdding: .day, value: daysForward, to: endDate) {
-                alignedEnd = formatDateString(saturday)
-            } else {
-                alignedEnd = end
-            }
-        } else {
-            alignedEnd = end
-        }
+        // End strictly at the provided boundary — no padding to Saturday.
+        // The rightmost column is intentionally partial (today's week so far).
+        let alignedEnd = end
 
         var dates: [String] = []
         var current = alignedStart
