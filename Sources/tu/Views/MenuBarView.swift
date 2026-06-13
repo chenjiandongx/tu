@@ -209,7 +209,7 @@ struct MenuBarView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .trailing) {
-                detailColumns(tokens: day.usage.totalTokens, sessions: day.usage.sessionCount, requests: day.usage.requestCount, cost: day.usage.costUSD)
+                detailColumns(tokens: day.usage.totalTokens, requests: day.usage.requestCount, cost: day.usage.costUSD)
             }
 
             Divider()
@@ -226,7 +226,7 @@ struct MenuBarView: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .overlay(alignment: .trailing) {
-                            detailColumns(tokens: agentUsage.totalTokens, sessions: agentUsage.sessionCount, requests: agentUsage.requestCount, cost: agentUsage.costUSD)
+                            detailColumns(tokens: agentUsage.totalTokens, requests: agentUsage.requestCount, cost: agentUsage.costUSD)
                         }
                     }
                 }
@@ -241,7 +241,6 @@ struct MenuBarView: View {
     private func detailColumnHeaders() -> some View {
         HStack(spacing: 10) {
             colSlot("Tokens") { Text("Tokens") }
-            colSlot("Sess") { Text("Sess") }
             colSlot("Reqs") { Text("Reqs") }
             colSlot("Cost") { Text("Cost") }
         }
@@ -249,18 +248,12 @@ struct MenuBarView: View {
         .foregroundStyle(.secondary)
     }
 
-    private func detailColumns(tokens: Int, sessions: Int, requests: Int, cost: Double) -> some View {
+    private func detailColumns(tokens: Int, requests: Int, cost: Double) -> some View {
         HStack(spacing: 10) {
             colSlot("Tokens") {
                 HStack(spacing: 3) {
                     Circle().fill(.teal).frame(width: 4, height: 4)
                     Text(WallColors.formatCount(tokens))
-                }
-            }
-            colSlot("Sess") {
-                HStack(spacing: 3) {
-                    Circle().fill(.green).frame(width: 4, height: 4)
-                    Text(WallColors.formatCount(sessions))
                 }
             }
             colSlot("Reqs") {
