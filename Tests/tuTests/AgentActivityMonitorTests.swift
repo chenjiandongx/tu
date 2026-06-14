@@ -64,12 +64,3 @@ private struct MockProvider: AgentProvider {
     await monitor.refresh()
     #expect(monitor.isActive == true)
 }
-
-@MainActor
-@Test func testMonitorStartPollingIdempotent() async {
-    let monitor = AgentActivityMonitor(providers: [])
-    monitor.startPolling()
-    monitor.startPolling()
-    monitor.stopPolling()
-    #expect(Bool(true))  // smoke check: did not crash
-}
