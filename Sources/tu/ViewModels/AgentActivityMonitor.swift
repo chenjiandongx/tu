@@ -35,12 +35,11 @@ final class AgentActivityMonitor {
 
     func refresh() async {
         let now = Int(Date.now.timeIntervalSince1970)
-        let snapshot = providers
-        isActive = await Self.anyWorking(providers: snapshot, now: now)
+        let next = await Self.anyWorking(providers: providers, now: now)
+        guard isActive != next else { return }
+        isActive = next
     }
 
-    // Off-MainActor. The class's `providers` is a `let` of Sendable type, so the
-    // snapshot captured by refresh() can be passed here safely.
     private nonisolated static func anyWorking(providers: [any AgentProvider], now: Int) async -> Bool {
         await withTaskGroup(of: Bool.self) { group in
             for provider in providers where provider.isAvailable {
@@ -49,9 +48,13 @@ final class AgentActivityMonitor {
                     return ActiveSessionDetector.isWorking(files: files, now: now)
                 }
             }
-            var result = false
-            for await working in group where working { result = true }
-            return result
+            for await working in group {
+                if working {
+                    group.cancelAll()
+                    return true
+                }
+            }
+            return false
         }
     }
 }
