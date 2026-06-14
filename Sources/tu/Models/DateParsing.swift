@@ -1,16 +1,19 @@
 import Foundation
 
 enum TimestampFormatters {
-    nonisolated(unsafe) static let full: ISO8601DateFormatter = {
+    // ISO8601DateFormatter is not Sendable and not documented as thread-safe, so each
+    // access returns a fresh instance. Provider parseFile runs in concurrent task groups,
+    // and per-call instantiation matches the pre-extraction cost (two inits per file).
+    static var full: ISO8601DateFormatter {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return f
-    }()
-    nonisolated(unsafe) static let basic: ISO8601DateFormatter = {
+    }
+    static var basic: ISO8601DateFormatter {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime]
         return f
-    }()
+    }
 }
 
 func dateAndHour(from date: Date) -> (date: String, hour: Int) {
