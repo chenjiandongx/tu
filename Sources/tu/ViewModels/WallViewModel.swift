@@ -20,15 +20,16 @@ final class WallViewModel {
 
     private let providers: [any AgentProvider]
     private let builder = WallDataBuilder()
-    private let cache = CacheStore()
+    private let cache: CacheStore
 
-    init() {
-        self.providers = [
+    init(providers: [any AgentProvider]? = nil, cache: CacheStore? = nil) {
+        self.providers = providers ?? [
             ClaudeCodeProvider(),
             CodexProvider(),
             OpenCodeProvider()
         ]
-        self.availableAgents = providers.filter { $0.isAvailable }.map(\.agent).sorted { $0.rawValue < $1.rawValue }
+        self.cache = cache ?? CacheStore()
+        self.availableAgents = self.providers.filter { $0.isAvailable }.map(\.agent).sorted { $0.rawValue < $1.rawValue }
     }
 
     func forceRefresh() async {
