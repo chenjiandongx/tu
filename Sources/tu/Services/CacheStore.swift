@@ -11,24 +11,129 @@ final class CacheStore: @unchecked Sendable {
 
     private static let logger = Logger(subsystem: "com.tu", category: "CacheStore")
 
+    // Single source of truth for the cache schema. Any change here flips
+    // schemaVersion, which triggers a wipe + rebuild on the next launch
+    // (see init). Semicolons separate statements for sqlite3_exec.
+    private static let schemaSQL = """
+CREATE TABLE IF NOT EXISTS daily_usage (
+    date TEXT NOT NULL,
+    agent TEXT NOT NULL,
+    input_tokens INTEGER NOT NULL DEFAULT 0,
+    output_tokens INTEGER NOT NULL DEFAULT 0,
+    cache_creation_tokens INTEGER NOT NULL DEFAULT 0,
+    cache_read_tokens INTEGER NOT NULL DEFAULT 0,
+    request_count INTEGER NOT NULL DEFAULT 0,
+    session_count INTEGER NOT NULL DEFAULT 0,
+    active_hours INTEGER NOT NULL DEFAULT 0,
+    cost_usd REAL NOT NULL DEFAULT 0,
+    sessions_json TEXT NOT NULL DEFAULT '{}',
+    models_json TEXT NOT NULL DEFAULT '[]',
+    projects_json TEXT NOT NULL DEFAULT '[]',
+    PRIMARY KEY (date, agent)
+);
+CREATE TABLE IF NOT EXISTS file_scan_log (
+    path TEXT PRIMARY KEY,
+    agent TEXT NOT NULL,
+    mtime INTEGER NOT NULL,
+    scanned_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS project_usage (
+    project_path TEXT NOT NULL,
+    agent TEXT NOT NULL,
+    input_tokens INTEGER NOT NULL DEFAULT 0,
+    output_tokens INTEGER NOT NULL DEFAULT 0,
+    cache_creation_tokens INTEGER NOT NULL DEFAULT 0,
+    cache_read_tokens INTEGER NOT NULL DEFAULT 0,
+    request_count INTEGER NOT NULL DEFAULT 0,
+    session_count INTEGER NOT NULL DEFAULT 0,
+    cost_usd REAL NOT NULL DEFAULT 0,
+    sessions_json TEXT NOT NULL DEFAULT '{}',
+    PRIMARY KEY (project_path, agent)
+);
+CREATE TABLE IF NOT EXISTS parsed_messages (
+    dedup_key TEXT NOT NULL,
+    agent TEXT NOT NULL,
+    file_path TEXT NOT NULL,
+    date TEXT NOT NULL,
+    hour INTEGER NOT NULL DEFAULT 0,
+    session_id TEXT NOT NULL DEFAULT '',
+    project_path TEXT NOT NULL DEFAULT '',
+    model TEXT NOT NULL DEFAULT '',
+    input_tokens INTEGER NOT NULL DEFAULT 0,
+    output_tokens INTEGER NOT NULL DEFAULT 0,
+    cache_creation_tokens INTEGER NOT NULL DEFAULT 0,
+    cache_read_tokens INTEGER NOT NULL DEFAULT 0,
+    timestamp REAL NOT NULL DEFAULT 0,
+    normalized_model TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (dedup_key, agent)
+);
+CREATE INDEX IF NOT EXISTS idx_parsed_messages_file ON parsed_messages (file_path, agent);
+CREATE INDEX IF NOT EXISTS idx_parsed_messages_hourly ON parsed_messages (date, agent, hour);
+CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, model);
+"""
+
+    // FNV-1a 32-bit hash of schemaSQL. Stored as PRAGMA user_version; mismatch
+    // triggers a wipe. internal so @testable tests can assert against it.
+    internal static let schemaVersion: Int32 = {
+        var hash: UInt32 = 2166136261
+        for byte in CacheStore.schemaSQL.utf8 {
+            hash ^= UInt32(byte)
+            hash &*= 16777619
+        }
+        return Int32(bitPattern: hash)
+    }()
+
     init(dbPath: String? = nil) {
-        let path = dbPath ?? {
+        let path: String
+        if let dbPath {
+            path = dbPath
+        } else {
             let dbDir = FileManager.default.homeDirectoryForCurrentUser
                 .appendingPathComponent("Library/Application Support/tu")
             try? FileManager.default.createDirectory(at: dbDir, withIntermediateDirectories: true)
-            return dbDir.appendingPathComponent("cache.db").path
-        }()
+            path = dbDir.appendingPathComponent("cache.db").path
+        }
+
+        // ":memory:" is ephemeral; any other path (production nil included,
+        // or test temp files) is file-backed and gets version-checked.
+        let isFileBacked = path != ":memory:"
+        // Must snapshot BEFORE open: SQLITE_OPEN_CREATE touches the file on open,
+        // so without this flag first-ever install would close-delete-reopen needlessly.
+        let fileExistedBefore = FileManager.default.fileExists(atPath: path)
 
         var db: OpaquePointer?
         let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX
-        guard sqlite3_open_v2(path, &db, flags, nil) == SQLITE_OK, let db else {
+        guard sqlite3_open_v2(path, &db, flags, nil) == SQLITE_OK, var db else {
             Self.logger.fault("Failed to open database at \(path)")
             self.db = nil
             return
         }
+
+        var currentVersion: Int32 = 0
+        var versionStmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, "PRAGMA user_version", -1, &versionStmt, nil) == SQLITE_OK {
+            if sqlite3_step(versionStmt) == SQLITE_ROW {
+                currentVersion = sqlite3_column_int(versionStmt, 0)
+            }
+            sqlite3_finalize(versionStmt)
+        }
+
+        if isFileBacked && fileExistedBefore && currentVersion != Self.schemaVersion {
+            sqlite3_close(db)
+            try? FileManager.default.removeItem(atPath: path)
+            var newDB: OpaquePointer?
+            guard sqlite3_open_v2(path, &newDB, flags, nil) == SQLITE_OK, let newDB else {
+                Self.logger.fault("Failed to reopen database at \(path)")
+                self.db = nil
+                return
+            }
+            db = newDB
+        }
+
         self.db = db
         if dbPath == nil { sqlite3_busy_timeout(db, 5000) }
         createSchema()
+        exec("PRAGMA user_version = \(Self.schemaVersion)")
     }
 
     deinit {
@@ -38,69 +143,7 @@ final class CacheStore: @unchecked Sendable {
     // MARK: - Schema
 
     private func createSchema() {
-        exec("""
-        CREATE TABLE IF NOT EXISTS daily_usage (
-            date TEXT NOT NULL,
-            agent TEXT NOT NULL,
-            input_tokens INTEGER NOT NULL DEFAULT 0,
-            output_tokens INTEGER NOT NULL DEFAULT 0,
-            cache_creation_tokens INTEGER NOT NULL DEFAULT 0,
-            cache_read_tokens INTEGER NOT NULL DEFAULT 0,
-            request_count INTEGER NOT NULL DEFAULT 0,
-            session_count INTEGER NOT NULL DEFAULT 0,
-            active_hours INTEGER NOT NULL DEFAULT 0,
-            cost_usd REAL NOT NULL DEFAULT 0,
-            sessions_json TEXT NOT NULL DEFAULT '{}',
-            models_json TEXT NOT NULL DEFAULT '[]',
-            projects_json TEXT NOT NULL DEFAULT '[]',
-            PRIMARY KEY (date, agent)
-        )
-        """)
-        exec("""
-        CREATE TABLE IF NOT EXISTS file_scan_log (
-            path TEXT PRIMARY KEY,
-            agent TEXT NOT NULL,
-            mtime INTEGER NOT NULL,
-            scanned_at INTEGER NOT NULL
-        )
-        """)
-        exec("""
-        CREATE TABLE IF NOT EXISTS project_usage (
-            project_path TEXT NOT NULL,
-            agent TEXT NOT NULL,
-            input_tokens INTEGER NOT NULL DEFAULT 0,
-            output_tokens INTEGER NOT NULL DEFAULT 0,
-            cache_creation_tokens INTEGER NOT NULL DEFAULT 0,
-            cache_read_tokens INTEGER NOT NULL DEFAULT 0,
-            request_count INTEGER NOT NULL DEFAULT 0,
-            session_count INTEGER NOT NULL DEFAULT 0,
-            cost_usd REAL NOT NULL DEFAULT 0,
-            sessions_json TEXT NOT NULL DEFAULT '{}',
-            PRIMARY KEY (project_path, agent)
-        )
-        """)
-        exec("""
-        CREATE TABLE IF NOT EXISTS parsed_messages (
-            dedup_key TEXT NOT NULL,
-            agent TEXT NOT NULL,
-            file_path TEXT NOT NULL,
-            date TEXT NOT NULL,
-            hour INTEGER NOT NULL DEFAULT 0,
-            session_id TEXT NOT NULL DEFAULT '',
-            project_path TEXT NOT NULL DEFAULT '',
-            model TEXT NOT NULL DEFAULT '',
-            input_tokens INTEGER NOT NULL DEFAULT 0,
-            output_tokens INTEGER NOT NULL DEFAULT 0,
-            cache_creation_tokens INTEGER NOT NULL DEFAULT 0,
-            cache_read_tokens INTEGER NOT NULL DEFAULT 0,
-            timestamp REAL NOT NULL DEFAULT 0,
-            normalized_model TEXT NOT NULL DEFAULT '',
-            PRIMARY KEY (dedup_key, agent)
-        )
-        """)
-        exec("CREATE INDEX IF NOT EXISTS idx_parsed_messages_file ON parsed_messages (file_path, agent)")
-        exec("CREATE INDEX IF NOT EXISTS idx_parsed_messages_hourly ON parsed_messages (date, agent, hour)")
-        exec("CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, model)")
+        exec(Self.schemaSQL)
     }
 
     // MARK: - Incremental scan support
@@ -783,9 +826,13 @@ final class CacheStore: @unchecked Sendable {
 
     private func exec(_ sql: String) {
         guard let db else { return }
-        guard let stmt = prepare(sql) else { return }
-        sqlite3_step(stmt)
-        sqlite3_finalize(stmt)
+        var errMsg: UnsafeMutablePointer<CChar>?
+        if sqlite3_exec(db, sql, nil, nil, &errMsg) != SQLITE_OK {
+            if let errMsg {
+                Self.logger.error("Exec failed: \(sql) — \(String(cString: errMsg))")
+                sqlite3_free(errMsg)
+            }
+        }
     }
 
     private func prepare(_ sql: String) -> OpaquePointer? {
