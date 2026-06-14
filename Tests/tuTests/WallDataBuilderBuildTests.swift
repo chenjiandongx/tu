@@ -261,3 +261,35 @@ private func daysAgo(_ n: Int) -> String {
     #expect(result.summary.totalRequests == 45)
     #expect(result.summary.activeDays == 3)
 }
+
+@Test func testEnumerateDatesEndBeforeStartReturnsEmpty() {
+    let builder = WallDataBuilder()
+    // 2026-06-10 aligns back to Sunday 2026-06-07, which is past end (2026-06-01).
+    let result = builder.enumerateDates(from: "2026-06-10", to: "2026-06-01")
+    #expect(result.isEmpty)
+}
+
+@Test func testEnumerateDatesSingleDayRange() {
+    let builder = WallDataBuilder()
+    // 2026-06-05 is a Friday; Sunday on-or-before is 2026-05-31.
+    let result = builder.enumerateDates(from: "2026-06-05", to: "2026-06-05")
+    #expect(result.first == "2026-05-31")
+    #expect(result.last == "2026-06-05")
+    #expect(result.count == 6)
+}
+
+@Test func testEnumerateDatesCrossesMonthBoundary() {
+    let builder = WallDataBuilder()
+    let result = builder.enumerateDates(from: "2026-01-30", to: "2026-02-02")
+    for date in ["2026-01-30", "2026-01-31", "2026-02-01", "2026-02-02"] {
+        #expect(result.contains(date))
+    }
+}
+
+@Test func testEnumerateDatesCrossesYearBoundary() {
+    let builder = WallDataBuilder()
+    let result = builder.enumerateDates(from: "2025-12-30", to: "2026-01-02")
+    for date in ["2025-12-30", "2025-12-31", "2026-01-01", "2026-01-02"] {
+        #expect(result.contains(date))
+    }
+}
