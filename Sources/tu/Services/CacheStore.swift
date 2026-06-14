@@ -72,8 +72,10 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_hourly ON parsed_messages (date, 
 CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, model);
 """
 
-    // FNV-1a 32-bit hash of schemaSQL. Stored as PRAGMA user_version; mismatch
-    // triggers a wipe. internal so @testable tests can assert against it.
+    // FNV-1a 32-bit hash of schemaSQL. Deterministic (Foundation.Hasher is
+    // per-process randomized, so unusable for a persisted value). Stored as
+    // PRAGMA user_version; mismatch triggers a wipe. internal so @testable
+    // tests can assert against it.
     internal static let schemaVersion: Int32 = {
         var hash: UInt32 = 2166136261
         for byte in CacheStore.schemaSQL.utf8 {
