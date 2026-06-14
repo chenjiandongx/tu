@@ -84,8 +84,9 @@ private func daysAgo(_ n: Int) -> String {
     let d1 = result.days.first { $0.date == "2026-06-01" }
     let d2 = result.days.first { $0.date == "2026-06-02" }
     let d3 = result.days.first { $0.date == "2026-06-03" }
-    #expect(d1?.level == 1) // 10 <= q1
-    #expect(d3?.level == 4) // 200 > q3
+    #expect(d1?.level == 1) // 11 <= q1 (~33)
+    #expect(d2?.level == 2) // 55 <= q2 (55)
+    #expect(d3?.level == 4) // 220 > q3 (~137)
 }
 
 @Test func testBuildDateAlignmentToSundayStart() {
