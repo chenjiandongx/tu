@@ -283,3 +283,26 @@ import Testing
     #expect(result["2026-06-06"]?.inputTokens == 50)
     #expect(result["2026-06-06"]?.sessionCount == 1)
 }
+
+@Test func testUnionActiveHoursAcrossAgents() {
+    let cache = CacheStore(dbPath: ":memory:")
+
+    let claudeMsgs = [
+        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 9, sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "u1", filePath: "/f1", timestamp: 0),
+        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s2", projectPath: "/a", model: "m1", inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "u2", filePath: "/f1", timestamp: 0)
+    ]
+    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: claudeMsgs, agent: .claudeCode, fullReplace: true)
+
+    let codexMsgs = [
+        AssistantMessage(agent: .codex, date: "2026-06-05", hour: 10, sessionId: "s3", projectPath: "/a", model: "m2", inputTokens: 80, outputTokens: 8, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "u3", filePath: "/f2", timestamp: 0),
+        AssistantMessage(agent: .codex, date: "2026-06-05", hour: 14, sessionId: "s4", projectPath: "/a", model: "m2", inputTokens: 60, outputTokens: 6, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "u4", filePath: "/f2", timestamp: 0)
+    ]
+    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: codexMsgs, agent: .codex, fullReplace: true)
+
+    let result = cache.getDailyUsageWithBreakdown()
+    // Union across agents counts DISTINCT hours regardless of agent: {9, 10, 14} = 3.
+    // Do NOT replace with MAX(per-agent) — that would yield 2.
+    #expect(result["2026-06-05"]?.activeHours == 3)
+    #expect(result["2026-06-05"]?.perAgentBreakdown[.claudeCode]?.activeHours == 2)
+    #expect(result["2026-06-05"]?.perAgentBreakdown[.codex]?.activeHours == 2)
+}
