@@ -20,14 +20,9 @@ private struct MenuBarLabel: View {
     let monitor: AgentActivityMonitor
 
     var body: some View {
-        HStack(spacing: 2) {
-            Image(systemName: "square.grid.2x2.fill")
-            Circle()
-                .fill(.green)
-                .frame(width: 6, height: 6)
-                .opacity(monitor.isActive ? 1 : 0)
-        }
-        .animation(.easeInOut, value: monitor.isActive)
-        .task { monitor.startPolling() }
+        Image(systemName: "square.grid.2x2.fill")
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(monitor.isActive ? .green : .primary)
+            .animation(.easeInOut, value: monitor.isActive)
     }
 }

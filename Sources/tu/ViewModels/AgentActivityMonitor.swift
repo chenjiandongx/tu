@@ -15,6 +15,7 @@ final class AgentActivityMonitor {
             CodexProvider(),
             OpenCodeProvider()
         ]
+        startPolling()
     }
 
     func startPolling(every interval: Duration = .seconds(10)) {
