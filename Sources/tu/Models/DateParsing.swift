@@ -1,5 +1,18 @@
 import Foundation
 
+enum TimestampFormatters {
+    nonisolated(unsafe) static let full: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
+    nonisolated(unsafe) static let basic: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime]
+        return f
+    }()
+}
+
 func dateAndHour(from date: Date) -> (date: String, hour: Int) {
     let cal = Calendar.current
     let comps = cal.dateComponents([.year, .month, .day, .hour], from: date)
