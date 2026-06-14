@@ -13,7 +13,7 @@ struct ModelListView: View {
         } else {
             let total = stats.reduce(0) { $0 + $1.totalTokens }
             VStack(spacing: 2) {
-                columnHeader
+                ListColumnHeader(icon: "cpu", title: "Model")
                 ScrollView {
                     LazyVStack(spacing: 2) {
                         ForEach(stats, id: \.model) { model in
@@ -25,40 +25,6 @@ struct ModelListView: View {
             }
             .frame(maxHeight: 300)
         }
-    }
-
-    private var columnHeader: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "cpu")
-                .foregroundStyle(.clear)
-                .frame(width: 14)
-
-            Text("Model")
-                .font(.system(size: 11, weight: .regular))
-                .foregroundStyle(.secondary)
-
-            Spacer()
-
-            HStack(spacing: 2) {
-                Text("Cost")
-                    .font(.system(size: 11, weight: .regular))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 50, alignment: .trailing)
-
-                Text("Tokens")
-                    .font(.system(size: 11, weight: .regular, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 68, alignment: .trailing)
-            }
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 2)
-    }
-
-    private var columnDivider: some View {
-        RoundedRectangle(cornerRadius: 0.5)
-            .fill(Color.secondary.opacity(0.3))
-            .frame(width: 1, height: 10)
     }
 
     private func modelRow(_ model: ModelUsage, total: Int) -> some View {
