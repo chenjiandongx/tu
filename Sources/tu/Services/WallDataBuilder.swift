@@ -139,25 +139,17 @@ struct WallDataBuilder {
     }
 
     private func enumerateDates(from start: String, to end: String) -> [String] {
-        // Align start to the Sunday on or before start
-        let alignedStart: String
-        if let startDate = parseDate(start) {
-            let weekday = Self.calendar.component(.weekday, from: startDate) // 1=Sunday
-            let daysBack = weekday - 1
-            if daysBack > 0, let sunday = Self.calendar.date(byAdding: .day, value: -daysBack, to: startDate) {
-                alignedStart = formatDateString(sunday)
-            } else {
-                alignedStart = start
-            }
-        } else {
-            alignedStart = start
-        }
+        guard let startDate = parseDate(start), let endDate = parseDate(end) else { return [] }
+
+        // Align start to the Sunday on or before start (1=Sunday)
+        let weekday = Self.calendar.component(.weekday, from: startDate)
+        let alignedStart = Self.calendar.date(byAdding: .day, value: -(weekday - 1), to: startDate) ?? startDate
 
         var dates: [String] = []
         var current = alignedStart
-        while current <= end {
-            dates.append(current)
-            guard let next = addDays(current, 1) else { break }
+        while current <= endDate {
+            dates.append(formatDateString(current))
+            guard let next = Self.calendar.date(byAdding: .day, value: 1, to: current) else { break }
             current = next
         }
         return dates
