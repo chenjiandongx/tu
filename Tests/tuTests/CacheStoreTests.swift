@@ -1,4 +1,6 @@
+import Foundation
 import Testing
+import SQLite3
 @testable import tu
 
 @Test func testCacheStoreMergeAndGet() {
@@ -305,4 +307,53 @@ import Testing
     #expect(result["2026-06-05"]?.activeHours == 3)
     #expect(result["2026-06-05"]?.perAgentBreakdown[.claudeCode]?.activeHours == 2)
     #expect(result["2026-06-05"]?.perAgentBreakdown[.codex]?.activeHours == 2)
+}
+
+@Test func testWipesFileDBWhenSchemaVersionChanges() throws {
+    let tmpDir = NSTemporaryDirectory()
+    let dbPath = (tmpDir as NSString).appendingPathComponent("tu-wipe-test-\(UUID().uuidString).db")
+    defer { try? FileManager.default.removeItem(atPath: dbPath) }
+
+    // Step 1: instantiate on a real file path. init builds the schema and writes
+    // the current schemaVersion as PRAGMA user_version.
+    let seed = CacheStore(dbPath: dbPath)
+    #expect(FileManager.default.fileExists(atPath: dbPath))
+    #expect(readUserVersion(dbPath) == CacheStore.schemaVersion)
+
+    // Step 2: seed data so we can verify it disappears after the wipe.
+    let msgs = [
+        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "d1", filePath: "/f1", timestamp: 0)
+    ]
+    seed.applyIncrementalUpdate(changedFiles: [(path: "/f1", mtime: 1000)], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
+    #expect(seed.getDailyUsage(agent: .claudeCode)["2026-06-05"]?.inputTokens == 100)
+
+    // Step 3: simulate an upgrade from a previous schema version.
+    overwriteUserVersion(dbPath, 1)
+    #expect(readUserVersion(dbPath) == 1)
+
+    // Step 4: re-instantiate. init detects the mismatch, deletes the file,
+    // recreates fresh, and resets user_version to the current hash.
+    let after = CacheStore(dbPath: dbPath)
+
+    // Step 5: assert wipe happened — version is back to current, data is gone.
+    #expect(readUserVersion(dbPath) == CacheStore.schemaVersion)
+    #expect(after.getDailyUsage(agent: .claudeCode)["2026-06-05"] == nil)
+}
+
+private func overwriteUserVersion(_ path: String, _ version: Int32) {
+    var db: OpaquePointer?
+    guard sqlite3_open(path, &db) == SQLITE_OK, let db else { return }
+    defer { sqlite3_close(db) }
+    sqlite3_exec(db, "PRAGMA user_version = \(version)", nil, nil, nil)
+}
+
+private func readUserVersion(_ path: String) -> Int32 {
+    var db: OpaquePointer?
+    guard sqlite3_open(path, &db) == SQLITE_OK, let db else { return 0 }
+    defer { sqlite3_close(db) }
+    var stmt: OpaquePointer?
+    guard sqlite3_prepare_v2(db, "PRAGMA user_version", -1, &stmt, nil) == SQLITE_OK else { return 0 }
+    defer { sqlite3_finalize(stmt) }
+    guard sqlite3_step(stmt) == SQLITE_ROW else { return 0 }
+    return sqlite3_column_int(stmt, 0)
 }
