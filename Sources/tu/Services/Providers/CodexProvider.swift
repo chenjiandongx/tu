@@ -25,6 +25,17 @@ struct CodexProvider: AgentProvider {
         return allFiles
     }
 
+    func anyFileModifiedWithin(threshold: Int, now: Int) -> Bool {
+        let fm = FileManager.default
+        guard let enumerator = fm.enumerator(at: sessionsBaseURL, includingPropertiesForKeys: [.contentModificationDateKey]) else { return false }
+
+        for case let url as URL in enumerator where url.pathExtension == "jsonl" {
+            let mtime = Int((try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate?.timeIntervalSince1970 ?? 0)
+            if now - mtime < threshold { return true }
+        }
+        return false
+    }
+
     func parseFiles(_ files: [(path: String, mtime: Int)]) async throws -> [AssistantMessage] {
         var allMessages: [AssistantMessage] = []
         await withTaskGroup(of: [AssistantMessage].self) { group in
