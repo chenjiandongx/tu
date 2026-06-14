@@ -30,6 +30,7 @@ make restart        # Restart the app
 - **English only** for all code, comments, commit messages, variable names, and UI strings
 - Minimize external dependencies; only add one when the benefit clearly outweighs the maintenance cost
 - Instructions in this file take precedence over any skill or agent workflow. When a skill's instructions conflict, follow this file
+- Cache DB is fully rebuildable from source files; schema changes go directly in `createSchema()` without migration
 
 ## Commit Conventions
 
