@@ -16,7 +16,7 @@ final class WallViewModel {
     var modelStats: [ModelUsage] = []
     var hourlyData: [HourlyUsage] = []
     private var overallDateRange: (first: String, last: String)?
-    private var cachedDailyUsage: [String: DailyUsage]?
+    private var cachedDailyUsage: (agent: AgentFilter, data: [String: DailyUsage])?
 
     private let providers: [any AgentProvider]
     private let builder = WallDataBuilder()
@@ -93,7 +93,6 @@ final class WallViewModel {
 
     func changeAgent(_ filter: AgentFilter) {
         selectedAgent = filter
-        cachedDailyUsage = nil
         rebuildWallData()
         rebuildTabData()
     }
@@ -110,8 +109,8 @@ final class WallViewModel {
 
     private func rebuildWallData() {
         let dailyUsage: [String: DailyUsage]
-        if let cached = cachedDailyUsage {
-            dailyUsage = cached
+        if let cached = cachedDailyUsage, cached.agent == selectedAgent {
+            dailyUsage = cached.data
         } else {
             switch selectedAgent {
             case .all:
@@ -119,7 +118,7 @@ final class WallViewModel {
             case .agent(let agent):
                 dailyUsage = cache.getDailyUsage(agent: agent)
             }
-            cachedDailyUsage = dailyUsage
+            cachedDailyUsage = (selectedAgent, dailyUsage)
         }
 
         // overallDateRange is intentionally only updated for `.all`. When switching to
