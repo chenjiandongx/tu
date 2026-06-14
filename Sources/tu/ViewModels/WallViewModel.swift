@@ -16,6 +16,7 @@ final class WallViewModel {
     var modelStats: [ModelUsage] = []
     var hourlyData: [HourlyUsage] = []
     private var overallDateRange: (first: String, last: String)?
+    private var cachedDailyUsage: [String: DailyUsage]?
 
     private let providers: [any AgentProvider]
     private let builder = WallDataBuilder()
@@ -71,6 +72,7 @@ final class WallViewModel {
                 )
             }
 
+            cachedDailyUsage = nil
             rebuildWallData()
             rebuildTabData()
         } catch {
@@ -91,6 +93,7 @@ final class WallViewModel {
 
     func changeAgent(_ filter: AgentFilter) {
         selectedAgent = filter
+        cachedDailyUsage = nil
         rebuildWallData()
         rebuildTabData()
     }
@@ -107,13 +110,21 @@ final class WallViewModel {
 
     private func rebuildWallData() {
         let dailyUsage: [String: DailyUsage]
-        switch selectedAgent {
-        case .all:
-            dailyUsage = cache.getDailyUsageWithBreakdown()
-        case .agent(let agent):
-            dailyUsage = cache.getDailyUsage(agent: agent)
+        if let cached = cachedDailyUsage {
+            dailyUsage = cached
+        } else {
+            switch selectedAgent {
+            case .all:
+                dailyUsage = cache.getDailyUsageWithBreakdown()
+            case .agent(let agent):
+                dailyUsage = cache.getDailyUsage(agent: agent)
+            }
+            cachedDailyUsage = dailyUsage
         }
 
+        // overallDateRange is intentionally only updated for `.all`. When switching to
+        // a specific agent, the previous `.all` window stays in use so the heatmap
+        // width doesn't jump between agent selections.
         if case .all = selectedAgent {
             overallDateRange = WallDataBuilder.weekWindow(weekCount: 26)
         }
