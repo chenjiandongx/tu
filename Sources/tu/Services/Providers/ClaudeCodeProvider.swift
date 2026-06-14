@@ -52,10 +52,8 @@ private enum FileParser {
         defer { try? handle.close() }
         let filePath = fileURL.path
 
-        let fmtFull = ISO8601DateFormatter()
-        fmtFull.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let fmtBasic = ISO8601DateFormatter()
-        fmtBasic.formatOptions = [.withInternetDateTime]
+        let fmtFull = TimestampFormatters.full
+        let fmtBasic = TimestampFormatters.basic
 
         var dedup: [String: (msg: AssistantMessage, outputTokens: Int, hasStopReason: Bool)] = [:]
         var buffer = Data()

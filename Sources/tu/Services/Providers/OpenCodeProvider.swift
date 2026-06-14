@@ -67,10 +67,8 @@ struct OpenCodeProvider: AgentProvider {
         guard sqlite3_open_v2(dbURL.path, &db, flags, nil) == SQLITE_OK, let db else { return [] }
         defer { sqlite3_close(db) }
 
-        let fmtFull = ISO8601DateFormatter()
-        fmtFull.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let fmtBasic = ISO8601DateFormatter()
-        fmtBasic.formatOptions = [.withInternetDateTime]
+        let fmtFull = TimestampFormatters.full
+        let fmtBasic = TimestampFormatters.basic
 
         var sessionDirs = [String: String]()
         var dirStmt: OpaquePointer?
