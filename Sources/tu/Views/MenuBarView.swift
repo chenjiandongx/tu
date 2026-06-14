@@ -194,15 +194,8 @@ struct MenuBarView: View {
 
     private func dayDetail(_ day: WallDay) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text("M")
-                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(.clear)
-                Spacer()
-            }
-            .overlay(alignment: .trailing) {
-                detailColumnHeaders()
-            }
+            detailColumnHeaders()
+                .frame(maxWidth: .infinity, alignment: .trailing)
 
             HStack(spacing: 4) {
                 Text(day.date)
