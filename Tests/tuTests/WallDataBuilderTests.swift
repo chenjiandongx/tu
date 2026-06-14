@@ -31,13 +31,16 @@ import Testing
     formatter.locale = Locale(identifier: "en_US_POSIX")
 
     let cal = Calendar(identifier: .gregorian)
-    let now = Date.now
-    let weekday = cal.component(.weekday, from: now) // 1=Sunday
-    let thisSunday = cal.date(byAdding: .day, value: -(weekday - 1), to: now)!
-    let expectedFirst = cal.date(byAdding: .weekOfYear, value: -3, to: thisSunday)! // 4-week window
-    let expectedLast = cal.date(byAdding: .day, value: 6, to: thisSunday)!
-
     let result = WallDataBuilder.weekWindow(weekCount: 4)
-    #expect(result.first == formatter.string(from: expectedFirst))
-    #expect(result.last == formatter.string(from: expectedLast))
+
+    // Pin weekdays independently of the production formula — guards against
+    // symmetric regressions where both production and test use the same offset.
+    let firstDate = formatter.date(from: result.first)!
+    let lastDate = formatter.date(from: result.last)!
+    #expect(cal.component(.weekday, from: firstDate) == 1) // Sunday
+    #expect(cal.component(.weekday, from: lastDate) == 7) // Saturday
+
+    // 4 columns span Sun→Sat of week 1 through Sat of week 4 = 27 days inclusive.
+    let span = cal.dateComponents([.day], from: firstDate, to: lastDate).day
+    #expect(span == 27)
 }
