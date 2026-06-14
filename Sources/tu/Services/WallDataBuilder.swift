@@ -138,7 +138,7 @@ struct WallDataBuilder {
         return streak
     }
 
-    private func enumerateDates(from start: String, to end: String) -> [String] {
+    func enumerateDates(from start: String, to end: String) -> [String] {
         guard let startDate = parseDate(start), let endDate = parseDate(end) else { return [] }
 
         // Align start to the Sunday on or before start (1=Sunday)
