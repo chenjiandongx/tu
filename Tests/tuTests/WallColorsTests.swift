@@ -21,3 +21,20 @@ import Testing
     #expect(WallColors.formatCount(1_000_000_000) == "1.0B")
     #expect(WallColors.formatCount(3_700_000_000) == "3.7B")
 }
+
+@Test func testFormatTooltipDateWeekdayAndFormat() {
+    // 2026-06-12 is a Friday, 2026-06-14 is a Sunday
+    #expect(WallColors.formatTooltipDate("2026-06-12") == "Fri, Jun 12, 2026")
+    #expect(WallColors.formatTooltipDate("2026-06-14") == "Sun, Jun 14, 2026")
+}
+
+@Test func testFormatTooltipDateInvalidFallback() {
+    #expect(WallColors.formatTooltipDate("not-a-date") == "not-a-date")
+    #expect(WallColors.formatTooltipDate("") == "")
+}
+
+@Test func testFormatMetricValueByMetric() {
+    #expect(WallColors.formatMetricValue(1_200, metric: .totalTokens) == "1.2K tokens")
+    #expect(WallColors.formatMetricValue(42, metric: .requestCount) == "42 requests")
+    #expect(WallColors.formatMetricValue(1_200_000, metric: .cost) == "$1.20")
+}
