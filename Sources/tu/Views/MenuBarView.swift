@@ -316,5 +316,4 @@ struct MenuBarView: View {
             }
         }
     }
-
 }

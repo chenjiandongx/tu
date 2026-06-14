@@ -45,7 +45,9 @@ struct HourlyChartView: View {
                     gridPath.addLine(to: CGPoint(x: chartWidth - rightMargin, y: yPos))
                     context.stroke(gridPath, with: .color(Color.gray.opacity(0.3)), lineWidth: 0.5)
 
-                    let label = Text(metric == .cost ? WallColors.formatCost(Double(y) / 1_000_000) : WallColors.formatCount(y)).font(.system(size: 8)).foregroundStyle(.secondary)
+                    let label = Text(metric == .cost ? WallColors.formatCost(Double(y) / 1_000_000) : WallColors.formatCount(y))
+                        .font(.system(size: 8))
+                        .foregroundStyle(.secondary)
                     let labelSize = label.measure(in: context)
                     context.draw(label, at: CGPoint(x: leftMargin - 4 - labelSize.width / 2, y: yPos))
                     y += yTickStride
