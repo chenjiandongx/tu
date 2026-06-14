@@ -248,7 +248,7 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
     }
 
     func rebuildAggregates(agent: Agent) {
-        guard let db else { return }
+        guard db != nil else { return }
         if let delStmt = prepare("DELETE FROM daily_usage WHERE agent = ?") {
             defer { sqlite3_finalize(delStmt) }
             sqlite3_bind_text(delStmt, 1, agent.rawValue, -1, sqliteTransient)
@@ -403,7 +403,7 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
         fullReplace: Bool
     ) {
         queue.sync {
-            guard let db else { return }
+            guard db != nil else { return }
             exec("BEGIN IMMEDIATE")
             defer { exec("COMMIT") }
 
@@ -593,7 +593,7 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
 
     func fullRebuild() {
         queue.sync {
-            guard let db else { return }
+            guard db != nil else { return }
             exec("DELETE FROM file_scan_log")
         }
     }
@@ -750,7 +750,7 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
             guard let db else { return [] }
 
             let sql: String
-            if let agent {
+            if agent != nil {
                 sql = """
                     SELECT hour, normalized_model,
                            SUM(input_tokens), SUM(output_tokens),
@@ -856,7 +856,7 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
 
     private func bindJSONSet(_ stmt: OpaquePointer?, index: Int32, set: Set<String>) {
         let data = (try? JSONEncoder().encode(set)) ?? Data("[]".utf8)
-        data.withUnsafeBytes { buf in
+        _ = data.withUnsafeBytes { buf in
             sqlite3_bind_text(stmt, index, buf.baseAddress!.assumingMemoryBound(to: CChar.self), Int32(data.count), sqliteTransient)
         }
     }
