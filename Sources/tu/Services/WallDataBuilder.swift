@@ -174,7 +174,7 @@ struct WallDataBuilder {
     }
 
     private func daysBetween(_ start: String, _ end: String) -> Int {
-        guard let s = Self.formatter.date(from: start), let e = Self.formatter.date(from: end) else { return 0 }
+        guard let s = parseDate(start), let e = parseDate(end) else { return 0 }
         return Self.calendar.dateComponents([.day], from: s, to: e).day ?? 0
     }
 
