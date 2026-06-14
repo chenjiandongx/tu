@@ -9,6 +9,25 @@ enum WallColors {
         Color(red: 0.133, green: 0.431, blue: 0.224)
     ]
 
+    // GMT + en_US_POSIX keeps date-only ISO strings stable across local time zones
+    private static let isoInFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "GMT")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    private static let tooltipDateFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "GMT")
+        f.dateFormat = "EEE, MMM d, yyyy"
+        return f
+    }()
+
     // Intentionally locale-agnostic: token counts are technical metrics
     static func formatCount(_ n: Int) -> String {
         if n >= 1_000_000_000 { return String(format: "%.1fB", Double(n) / 1_000_000_000) }
@@ -19,5 +38,18 @@ enum WallColors {
 
     static func formatCost(_ usd: Double) -> String {
         String(format: "$%.2f", usd)
+    }
+
+    static func formatTooltipDate(_ isoDate: String) -> String {
+        guard let date = isoInFormatter.date(from: isoDate) else { return isoDate }
+        return tooltipDateFormatter.string(from: date)
+    }
+
+    static func formatMetricValue(_ value: Int, metric: Metric) -> String {
+        switch metric {
+        case .totalTokens: "\(formatCount(value)) tokens"
+        case .requestCount: "\(formatCount(value)) requests"
+        case .cost: formatCost(Double(value) / 1_000_000)
+        }
     }
 }
