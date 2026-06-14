@@ -280,7 +280,9 @@ private func daysAgo(_ n: Int) -> String {
 
 @Test func testEnumerateDatesCrossesMonthBoundary() {
     let builder = WallDataBuilder()
+    // 2026-01-30 is a Friday; Sunday on-or-before is 2026-01-25.
     let result = builder.enumerateDates(from: "2026-01-30", to: "2026-02-02")
+    #expect(result.first == "2026-01-25")
     for date in ["2026-01-30", "2026-01-31", "2026-02-01", "2026-02-02"] {
         #expect(result.contains(date))
     }
@@ -288,7 +290,9 @@ private func daysAgo(_ n: Int) -> String {
 
 @Test func testEnumerateDatesCrossesYearBoundary() {
     let builder = WallDataBuilder()
+    // 2025-12-30 is a Tuesday; Sunday on-or-before is 2025-12-28.
     let result = builder.enumerateDates(from: "2025-12-30", to: "2026-01-02")
+    #expect(result.first == "2025-12-28")
     for date in ["2025-12-30", "2025-12-31", "2026-01-01", "2026-01-02"] {
         #expect(result.contains(date))
     }
