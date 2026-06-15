@@ -31,6 +31,7 @@ make restart        # Restart the app
 - Minimize external dependencies; only add one when the benefit clearly outweighs the maintenance cost
 - Instructions in this file take precedence over any skill or agent workflow. When a skill's instructions conflict, follow this file
 - Cache DB is fully rebuildable from source files; schema changes go directly in `createSchema()` without migration
+- Comments explain **why**, not **what**: drop section banners that restate code, keep rationale for non-obvious decisions (magic-number anchors, by-design defaults, domain filters, invariant guards, dedup precedence)
 
 ## Commit Conventions
 
