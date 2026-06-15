@@ -8,6 +8,12 @@ private func makeTempDir() -> URL {
     return dir
 }
 
+// Guaranteed-not-to-exist sibling path for the archivedSessionsBaseURL argument,
+// so tests don't pick up the developer's real ~/.codex/archived_sessions.
+private func nonExistentSibling(of dir: URL) -> URL {
+    dir.deletingLastPathComponent().appendingPathComponent("no-archive-\(UUID().uuidString)")
+}
+
 private func writeFile(_ dir: URL, name: String, content: String) throws -> URL {
     let url = dir.appendingPathComponent(name)
     try content.write(to: url, atomically: true, encoding: .utf8)
@@ -96,8 +102,7 @@ private func writeFile(_ dir: URL, name: String, content: String) throws -> URL 
     try writeFile(dir, name: "parent.jsonl", content: parentContent)
     try writeFile(dir, name: "branch.jsonl", content: branchContent)
 
-    let noArchive = dir.deletingLastPathComponent().appendingPathComponent("no-archive-\(UUID().uuidString)")
-    let provider = CodexProvider(sessionsBaseURL: dir, archivedSessionsBaseURL: noArchive)
+    let provider = CodexProvider(sessionsBaseURL: dir, archivedSessionsBaseURL: nonExistentSibling(of: dir))
     let allFiles = provider.enumerateFiles()
     let messages = try await provider.parseFiles(allFiles)
 
@@ -129,8 +134,7 @@ private func writeFile(_ dir: URL, name: String, content: String) throws -> URL 
     try writeFile(dir, name: "session1.jsonl", content: session1)
     try writeFile(dir, name: "session2.jsonl", content: session2)
 
-    let noArchive = dir.deletingLastPathComponent().appendingPathComponent("no-archive-\(UUID().uuidString)")
-    let provider = CodexProvider(sessionsBaseURL: dir, archivedSessionsBaseURL: noArchive)
+    let provider = CodexProvider(sessionsBaseURL: dir, archivedSessionsBaseURL: nonExistentSibling(of: dir))
     let messages = try await provider.parseFiles(provider.enumerateFiles())
 
     // Different session IDs -> no dedup
@@ -150,8 +154,7 @@ private func writeFile(_ dir: URL, name: String, content: String) throws -> URL 
 
     try writeFile(dir, name: "session.jsonl", content: session)
 
-    let noArchive = dir.deletingLastPathComponent().appendingPathComponent("no-archive-\(UUID().uuidString)")
-    let provider = CodexProvider(sessionsBaseURL: dir, archivedSessionsBaseURL: noArchive)
+    let provider = CodexProvider(sessionsBaseURL: dir, archivedSessionsBaseURL: nonExistentSibling(of: dir))
     let messages = try await provider.parseFiles(provider.enumerateFiles())
 
     #expect(messages.count == 1)
@@ -196,7 +199,7 @@ private func writeFile(_ dir: URL, name: String, content: String) throws -> URL 
     let sessionsDir = makeTempDir()
     defer { try? FileManager.default.removeItem(at: sessionsDir) }
 
-    let archivedDir = sessionsDir.deletingLastPathComponent().appendingPathComponent("does-not-exist-\(UUID().uuidString)")
+    let archivedDir = nonExistentSibling(of: sessionsDir)
 
     let session = """
     {"type":"session_meta","payload":{"id":"session-active","cwd":"/p"}}

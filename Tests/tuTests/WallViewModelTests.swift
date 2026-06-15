@@ -133,6 +133,8 @@ private final class CountingMockProvider: AgentProvider, @unchecked Sendable {
 
     await withTaskGroup(of: Void.self) { group in
         group.addTask { await vm.refresh() }
+        // Yield so the first task flips isLoading before the second reaches the guard.
+        await Task.yield()
         group.addTask { await vm.refresh() }
     }
 

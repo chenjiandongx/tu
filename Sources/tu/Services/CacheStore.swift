@@ -592,13 +592,6 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
         }
     }
 
-    func fullRebuild() {
-        queue.sync {
-            guard db != nil else { return }
-            exec("DELETE FROM file_scan_log")
-        }
-    }
-
     // MARK: - Project usage read
 
     func projectUsage(agent: Agent?) -> [ProjectUsage] {
