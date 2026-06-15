@@ -36,7 +36,6 @@ struct HourlyChartView: View {
                 let xForIndex = { (i: Int) -> CGFloat in leftMargin + CGFloat(i) * xStep }
                 let yForValue = { (v: Int) -> CGFloat in topMargin + plotHeight * (1.0 - CGFloat(v) / CGFloat(maxValue)) }
 
-                // Grid lines
                 var y = yTickStride
                 while y <= maxValue {
                     let yPos = yForValue(y)
@@ -53,7 +52,6 @@ struct HourlyChartView: View {
                     y += yTickStride
                 }
 
-                // Vertical grid + x-axis labels
                 for h in stride(from: 0, through: 22, by: 2) {
                     let xPos = xForIndex(h)
                     var gridPath = Path()
@@ -65,7 +63,6 @@ struct HourlyChartView: View {
                     context.draw(label, at: CGPoint(x: xPos, y: topMargin + plotHeight + 8))
                 }
 
-                // Area fill
                 var areaPath = Path()
                 areaPath.move(to: CGPoint(x: leftMargin, y: topMargin + plotHeight))
                 for (i, val) in values.enumerated() {
@@ -75,7 +72,6 @@ struct HourlyChartView: View {
                 areaPath.closeSubpath()
                 context.fill(areaPath, with: .color(.accentColor.opacity(0.12)))
 
-                // Line
                 var linePath = Path()
                 for (i, val) in values.enumerated() {
                     let pt = CGPoint(x: xForIndex(i), y: yForValue(val))
@@ -83,7 +79,6 @@ struct HourlyChartView: View {
                 }
                 context.stroke(linePath, with: .color(.accentColor), lineWidth: 1.5)
 
-                // Data point dots
                 for (i, val) in values.enumerated() where val > 0 {
                     let x = xForIndex(i)
                     let y = yForValue(val)
@@ -91,7 +86,6 @@ struct HourlyChartView: View {
                     context.fill(Circle().path(in: dotRect), with: .color(.accentColor))
                 }
 
-                // Hover vertical line
                 if let hour = hoveredHour {
                     let xPos = xForIndex(hour)
                     var hoverLine = Path()
@@ -109,7 +103,6 @@ struct HourlyChartView: View {
             }
             .frame(width: chartWidth, height: chartHeight)
 
-            // Tooltip
             if let hour = hoveredHour {
                 let value = fullData[hour].value(for: metric)
                 let xStep = plotWidth / 23.0
