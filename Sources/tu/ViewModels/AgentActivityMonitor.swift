@@ -45,7 +45,7 @@ final class AgentActivityMonitor {
         await withTaskGroup(of: Bool.self) { group in
             for provider in providers where provider.isAvailable {
                 group.addTask {
-                    provider.anyFileModifiedWithin(threshold: 10, now: now)
+                    provider.anyFileModifiedWithin(threshold: 15, now: now)
                 }
             }
             for await working in group {
