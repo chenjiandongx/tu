@@ -4,9 +4,16 @@ struct CodexProvider: AgentProvider {
     let agent: Agent = .codex
 
     private let sessionsBaseURL: URL
+    // Hardcoded independently of sessionsBaseURL to mirror upstream's independent
+    // SESSIONS_SUBDIR / ARCHIVED_SESSIONS_SUBDIR constants in codex-rs/core/src/rollout/mod.rs.
+    private let archivedSessionsBaseURL: URL
 
-    init(sessionsBaseURL: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/sessions")) {
+    init(
+        sessionsBaseURL: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/sessions"),
+        archivedSessionsBaseURL: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/archived_sessions")
+    ) {
         self.sessionsBaseURL = sessionsBaseURL
+        self.archivedSessionsBaseURL = archivedSessionsBaseURL
     }
 
     var isAvailable: Bool {
@@ -14,8 +21,19 @@ struct CodexProvider: AgentProvider {
     }
 
     func enumerateFiles() -> [(path: String, mtime: Int)] {
+        collectJSONL(in: sessionsBaseURL) + collectJSONL(in: archivedSessionsBaseURL)
+    }
+
+    // Archived rollouts are excluded from the active set: Codex's rename(2)-based
+    // archiving sets destination mtime to the move time, which would otherwise
+    // light up the 15s activity window on every auto-archive.
+    func enumerateActiveFiles() -> [(path: String, mtime: Int)] {
+        collectJSONL(in: sessionsBaseURL)
+    }
+
+    private func collectJSONL(in dir: URL) -> [(path: String, mtime: Int)] {
         let fm = FileManager.default
-        guard let enumerator = fm.enumerator(at: sessionsBaseURL, includingPropertiesForKeys: [.contentModificationDateKey]) else { return [] }
+        guard let enumerator = fm.enumerator(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { return [] }
 
         var allFiles: [(path: String, mtime: Int)] = []
         for case let url as URL in enumerator where url.pathExtension == "jsonl" {
