@@ -15,9 +15,8 @@ extension AgentProvider {
     var supportsIncremental: Bool { false }
     func parseIncremental(since: Int) throws -> [AssistantMessage] { [] }
 
-    // Default: treat the full enumeration as active. Providers with an inactive
-    // surface (Codex archived_sessions) override to exclude files that should
-    // never light up the "agent working" indicator.
+    // Override to exclude files whose mtime does not reflect user activity
+    // (e.g. archive move targets whose mtime bumps to the rename time).
     func enumerateActiveFiles() -> [(path: String, mtime: Int)] { enumerateFiles() }
 
     func anyFileModifiedWithin(threshold: Int, now: Int) -> Bool {

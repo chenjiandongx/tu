@@ -159,8 +159,6 @@ private func writeFile(_ dir: URL, name: String, content: String) throws -> URL 
     #expect(!messages[0].date.isEmpty)
 }
 
-// MARK: - Codex Archived Sessions Tests
-
 @Test func testCodexEnumeratesArchivedSessionsAlongsideActive() async throws {
     let sessionsDir = makeTempDir()
     let archivedDir = makeTempDir()
