@@ -42,6 +42,8 @@ func parseTimestamp(
         }
         return nil
     } else if let ts = value as? Double {
+        // Epoch heuristic: > 1e12 must be milliseconds (1e12 seconds ≈ year 33658).
+        // Int branch below uses 999_999_999_999 — same boundary, Int can't hold 1e12.
         let interval = ts > 1_000_000_000_000 ? ts / 1000 : ts
         let dh = dateAndHour(from: Date(timeIntervalSince1970: interval))
         return (dh.date, dh.hour, interval)
