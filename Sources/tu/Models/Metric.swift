@@ -19,7 +19,7 @@ enum Metric: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .totalTokens: usage.totalTokens
         case .requestCount: usage.requestCount
-        case .cost: Int(usage.costUSD * 1_000_000)
+        case .cost: Int(usage.costUSD * 1_000_000) // micro-USD: avoids float rounding in SQLite INTEGER
         }
     }
 
@@ -27,7 +27,7 @@ enum Metric: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .totalTokens: usage.totalTokens
         case .requestCount: usage.requestCount
-        case .cost: Int(usage.costUSD * 1_000_000)
+        case .cost: Int(usage.costUSD * 1_000_000) // micro-USD
         }
     }
 }

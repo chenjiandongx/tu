@@ -13,6 +13,7 @@ struct ModelUsage: Sendable {
 
     static func friendlyName(_ raw: String) -> String {
         if raw.isEmpty || raw == "unknown" { return "Unknown" }
+        // Strips provider date suffix (e.g. -20250115) so model variants aggregate across days.
         let name = raw.replacingOccurrences(of: "-\\d{8}$", with: "", options: .regularExpression)
         return Resolver.shared.resolve(name)
     }
@@ -52,6 +53,7 @@ private final class Resolver: @unchecked Sendable {
         var current = name
         for _ in 0..<Self.maxResolvePasses {
             let (next, didMatch) = applyFirst(current)
+            // Anti-cycle: stop when next is a strict subset (rule is collapsing, not aliasing).
             guard didMatch, current.contains(next), next != current else { return next }
             current = next
         }
