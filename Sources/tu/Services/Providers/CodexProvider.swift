@@ -144,12 +144,16 @@ private enum CodexFileParser {
         if let totalUsage = info["total_token_usage"] as? [String: Any] {
             let current = CumulativeTokens(
                 input: totalUsage["input_tokens"] as? Int ?? 0,
+                // cache_read_input_tokens is the renamed field in newer Codex schemas.
                 cachedInput: totalUsage["cached_input_tokens"] as? Int ?? totalUsage["cache_read_input_tokens"] as? Int ?? 0,
                 output: totalUsage["output_tokens"] as? Int ?? 0,
                 reasoningOutput: totalUsage["reasoning_output_tokens"] as? Int ?? 0
             )
 
             if let prev = prevTotal {
+                // Codex emits cumulative counters; deltas are derived. max(0, ...) guards
+                // against counter regressions on restart; min(delta-cached, delta-input)
+                // enforces cached ⊆ input as an invariant.
                 let deltaInput = max(0, current.input - prev.input)
                 let deltaCached = max(0, min(current.cachedInput - prev.cachedInput, deltaInput))
                 let deltaOutput = max(0, current.output - prev.output) + max(0, current.reasoningOutput - prev.reasoningOutput)

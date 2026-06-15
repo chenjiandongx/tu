@@ -77,6 +77,8 @@ struct WallDataBuilder {
     func classifyMetricValues(_ values: [Int]) -> [Int] {
         let nonZero = values.filter { $0 > 0 }.sorted()
         if nonZero.isEmpty { return values.map { _ in 0 } }
+        // Single active day: quartiles collapse to zero; force level 4 so the lone cell
+        // stands out instead of disappearing into the "no activity" bucket.
         if nonZero.count == 1 { return values.map { $0 > 0 ? 4 : 0 } }
 
         let q1 = quantile(nonZero, 0.25)

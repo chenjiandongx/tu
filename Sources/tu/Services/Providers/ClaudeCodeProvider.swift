@@ -83,6 +83,7 @@ private enum FileParser {
             }
         }
 
+        // Only emit messages with stop_reason: partial/duplicate stream fragments lack it.
         return dedup.values.filter(\.hasStopReason).map(\.msg)
     }
 
@@ -92,6 +93,7 @@ private enum FileParser {
     ) {
         let key = parsed.msg.dedupKey
         if let existing = dedup[key] {
+            // Prefer the entry with stop_reason; when both have it, prefer more output tokens (completeness proxy).
             if (parsed.hasStopReason && !existing.hasStopReason) ||
                 (parsed.hasStopReason == existing.hasStopReason && parsed.outputTokens > existing.outputTokens) {
                 dedup[key] = parsed
@@ -120,6 +122,7 @@ private enum FileParser {
         let usage = message?["usage"] as? [String: Any]
         let model = message?["model"] as? String ?? "unknown"
 
+        // Claude Code emits this sentinel for tool/agent scaffolding; not a real pricing target.
         if model == "<synthetic>" { return nil }
 
         let inputTokens = usage?["input_tokens"] as? Int ?? 0
