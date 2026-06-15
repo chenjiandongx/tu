@@ -104,3 +104,37 @@ private func makeMessage(
     #expect(vm.wallData?.days.isEmpty == true)
     #expect(vm.errorMessage == nil)
 }
+
+private actor ParseCounter {
+    private(set) var count = 0
+    func increment() { count += 1 }
+}
+
+private final class CountingMockProvider: AgentProvider, @unchecked Sendable {
+    let agent: Agent = .claudeCode
+    let isAvailable: Bool = true
+    let counter = ParseCounter()
+
+    func enumerateFiles() -> [(path: String, mtime: Int)] {
+        [(path: "/mock.jsonl", mtime: Int(Date.now.timeIntervalSince1970))]
+    }
+
+    func parseFiles(_ files: [(path: String, mtime: Int)]) async throws -> [AssistantMessage] {
+        await counter.increment()
+        try await Task.sleep(for: .milliseconds(100))
+        return []
+    }
+}
+
+@Test @MainActor func testRefreshIsReentrantGuarded() async {
+    let provider = CountingMockProvider()
+    let cache = CacheStore(dbPath: ":memory:")
+    let vm = WallViewModel(providers: [provider], cache: cache)
+
+    await withTaskGroup(of: Void.self) { group in
+        group.addTask { await vm.refresh() }
+        group.addTask { await vm.refresh() }
+    }
+
+    #expect(await provider.counter.count == 1)
+}
