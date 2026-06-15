@@ -151,7 +151,7 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
 
     // MARK: - Incremental scan support
 
-    func getChangedFiles(allFiles: [(path: String, mtime: Int)], agent: Agent) -> [(path: String, mtime: Int)] {
+    func changedFiles(allFiles: [(path: String, mtime: Int)], agent: Agent) -> [(path: String, mtime: Int)] {
         queue.sync {
             guard let db else { return allFiles }
             var stored = [String: Int]()
@@ -169,7 +169,7 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
         }
     }
 
-    func getDeletedFiles(allFiles: [(path: String, mtime: Int)], agent: Agent) -> [String] {
+    func deletedFiles(allFiles: [(path: String, mtime: Int)], agent: Agent) -> [String] {
         queue.sync {
             guard let db else { return [] }
             let currentPaths = Set(allFiles.map(\.path))
@@ -383,7 +383,7 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
         )
     }
 
-    func getLastScanTime(agent: Agent) -> Int? {
+    func lastScanTime(agent: Agent) -> Int? {
         guard let db else { return nil }
         var stmt: OpaquePointer?
         let sql = "SELECT MAX(scanned_at) FROM file_scan_log WHERE agent = ?"
@@ -442,7 +442,7 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
 
     // MARK: - Daily usage read
 
-    func getDailyUsageWithBreakdown() -> [String: DailyUsage] {
+    func dailyUsageWithBreakdown() -> [String: DailyUsage] {
         queue.sync {
             guard let db else { return [:] }
             var result = [String: DailyUsage]()
@@ -541,7 +541,7 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
         }
     }
 
-    func getDailyUsage(agent: Agent) -> [String: DailyUsage] {
+    func dailyUsage(agent: Agent) -> [String: DailyUsage] {
         queue.sync {
             guard let db else { return [:] }
             var result = [String: DailyUsage]()
@@ -601,7 +601,7 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
 
     // MARK: - Project usage read
 
-    func getProjectUsage(agent: Agent?) -> [ProjectUsage] {
+    func projectUsage(agent: Agent?) -> [ProjectUsage] {
         queue.sync {
             guard let db else { return [] }
 
@@ -698,7 +698,7 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
 
     // MARK: - Model usage read
 
-    func getModelUsage(agent: Agent?) -> [ModelUsage] {
+    func modelUsage(agent: Agent?) -> [ModelUsage] {
         queue.sync {
             guard let db else { return [] }
 
@@ -746,7 +746,7 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
 
     // MARK: - Hourly usage read
 
-    func getHourlyUsage(date: String, agent: Agent?) -> [HourlyUsage] {
+    func hourlyUsage(date: String, agent: Agent?) -> [HourlyUsage] {
         queue.sync {
             guard let db else { return [] }
 

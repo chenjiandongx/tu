@@ -13,7 +13,7 @@ import SQLite3
     cache.insertMessages(msgs1)
     cache.rebuildAggregates(agent: .claudeCode)
 
-    let result1 = cache.getDailyUsageWithBreakdown()
+    let result1 = cache.dailyUsageWithBreakdown()
     #expect(result1["2026-06-05"]?.inputTokens == 150)
     #expect(result1["2026-06-05"]?.sessionCount == 2)
 
@@ -23,7 +23,7 @@ import SQLite3
     cache.insertMessages(msgs2)
     cache.rebuildAggregates(agent: .claudeCode)
 
-    let result2 = cache.getDailyUsageWithBreakdown()
+    let result2 = cache.dailyUsageWithBreakdown()
     #expect(result2["2026-06-05"]?.inputTokens == 200)
     #expect(result2["2026-06-05"]?.models.contains("m1") == true)
     #expect(result2["2026-06-05"]?.models.contains("m2") == true)
@@ -39,7 +39,7 @@ import SQLite3
     ]
 
     // First time: all files are changed (nothing in scan log)
-    let changed1 = cache.getChangedFiles(allFiles: files, agent: .claudeCode)
+    let changed1 = cache.changedFiles(allFiles: files, agent: .claudeCode)
     #expect(changed1.count == 2)
 
     let msgs = [
@@ -48,7 +48,7 @@ import SQLite3
     cache.applyIncrementalUpdate(changedFiles: files, deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
 
     // Second time: nothing changed
-    let changed2 = cache.getChangedFiles(allFiles: files, agent: .claudeCode)
+    let changed2 = cache.changedFiles(allFiles: files, agent: .claudeCode)
     #expect(changed2.isEmpty)
 
     // Modified file: only the changed file is returned
@@ -56,7 +56,7 @@ import SQLite3
         (path: "/tmp/test1.jsonl", mtime: 1000),
         (path: "/tmp/test2.jsonl", mtime: 2001)
     ]
-    let changed3 = cache.getChangedFiles(allFiles: modifiedFiles, agent: .claudeCode)
+    let changed3 = cache.changedFiles(allFiles: modifiedFiles, agent: .claudeCode)
     #expect(changed3.count == 1)
     #expect(changed3[0].path == "/tmp/test2.jsonl")
 
@@ -64,14 +64,14 @@ import SQLite3
     let remainingFiles = [
         (path: "/tmp/test1.jsonl", mtime: 1000)
     ]
-    let deleted = cache.getDeletedFiles(allFiles: remainingFiles, agent: .claudeCode)
+    let deleted = cache.deletedFiles(allFiles: remainingFiles, agent: .claudeCode)
     #expect(deleted == ["/tmp/test2.jsonl"])
 
     // Process deletion — scan log entry should be cleaned up
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: deleted, newMessages: [], agent: .claudeCode, fullReplace: true)
 
     // After cleanup, deleted files should not be reported again
-    let deletedAgain = cache.getDeletedFiles(allFiles: remainingFiles, agent: .claudeCode)
+    let deletedAgain = cache.deletedFiles(allFiles: remainingFiles, agent: .claudeCode)
     #expect(deletedAgain.isEmpty)
 }
 
@@ -89,7 +89,7 @@ import SQLite3
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [codexMsg], agent: .codex, fullReplace: true)
 
     // All agents (grouped by normalized_model)
-    let all = cache.getModelUsage(agent: nil)
+    let all = cache.modelUsage(agent: nil)
     #expect(all.count == 3)
     #expect(all[0].model == "gpt-4.1")
     #expect(all[0].totalTokens == 330)
@@ -99,7 +99,7 @@ import SQLite3
     #expect(all[2].totalTokens == 165)
 
     // Single agent
-    let claude = cache.getModelUsage(agent: .claudeCode)
+    let claude = cache.modelUsage(agent: .claudeCode)
     #expect(claude.count == 2)
     #expect(claude[0].model == "claude-opus-4")
     #expect(claude[0].totalTokens == 220)
@@ -121,7 +121,7 @@ import SQLite3
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [codexMsg], agent: .codex, fullReplace: true)
 
     // All agents — project-a merges across Claude and Codex (regression for off-by-one column index crash)
-    let all = cache.getProjectUsage(agent: nil)
+    let all = cache.projectUsage(agent: nil)
     #expect(all.count == 2)
     #expect(all[0].projectPath == "/repos/project-a")
     #expect(all[0].inputTokens == 450)
@@ -135,7 +135,7 @@ import SQLite3
     #expect(all[1].costUSD > 0)
 
     // Single agent — Claude only
-    let claude = cache.getProjectUsage(agent: .claudeCode)
+    let claude = cache.projectUsage(agent: .claudeCode)
     #expect(claude.count == 2)
     #expect(claude[0].projectPath == "/repos/project-b")
     #expect(claude[0].totalTokens == 220)
@@ -242,7 +242,7 @@ import SQLite3
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [msgs[3]], agent: .codex, fullReplace: true)
 
     // All agents
-    let all = cache.getHourlyUsage(date: "2026-06-05", agent: nil)
+    let all = cache.hourlyUsage(date: "2026-06-05", agent: nil)
     #expect(all.count == 2)
     #expect(all[0].hour == 9)
     #expect(all[0].inputTokens == 150)
@@ -252,7 +252,7 @@ import SQLite3
     #expect(all[1].outputTokens == 28)
 
     // Single agent
-    let claude = cache.getHourlyUsage(date: "2026-06-05", agent: .claudeCode)
+    let claude = cache.hourlyUsage(date: "2026-06-05", agent: .claudeCode)
     #expect(claude.count == 2)
     #expect(claude[0].hour == 9)
     #expect(claude[0].inputTokens == 150)
@@ -260,7 +260,7 @@ import SQLite3
     #expect(claude[1].inputTokens == 200)
 
     // Non-existent date
-    let empty = cache.getHourlyUsage(date: "2026-01-01", agent: nil)
+    let empty = cache.hourlyUsage(date: "2026-01-01", agent: nil)
     #expect(empty.isEmpty)
 }
 
@@ -275,7 +275,7 @@ import SQLite3
     cache.insertMessages(messages)
     cache.rebuildAggregates(agent: .claudeCode)
 
-    let result = cache.getDailyUsage(agent: .claudeCode)
+    let result = cache.dailyUsage(agent: .claudeCode)
     #expect(result["2026-06-05"]?.inputTokens == 300)
     #expect(result["2026-06-05"]?.outputTokens == 30)
     #expect(result["2026-06-05"]?.cacheCreationTokens == 5)
@@ -301,7 +301,7 @@ import SQLite3
     ]
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: codexMsgs, agent: .codex, fullReplace: true)
 
-    let result = cache.getDailyUsageWithBreakdown()
+    let result = cache.dailyUsageWithBreakdown()
     // Union across agents counts DISTINCT hours regardless of agent: {9, 10, 14} = 3.
     // Do NOT replace with MAX(per-agent) — that would yield 2.
     #expect(result["2026-06-05"]?.activeHours == 3)
@@ -325,7 +325,7 @@ import SQLite3
         AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "d1", filePath: "/f1", timestamp: 0)
     ]
     seed.applyIncrementalUpdate(changedFiles: [(path: "/f1", mtime: 1000)], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
-    #expect(seed.getDailyUsage(agent: .claudeCode)["2026-06-05"]?.inputTokens == 100)
+    #expect(seed.dailyUsage(agent: .claudeCode)["2026-06-05"]?.inputTokens == 100)
 
     overwriteUserVersion(dbPath, 1)
     #expect(readUserVersion(dbPath) == 1)
@@ -333,7 +333,7 @@ import SQLite3
     let after = CacheStore(dbPath: dbPath)
 
     #expect(readUserVersion(dbPath) == CacheStore.schemaVersion)
-    #expect(after.getDailyUsage(agent: .claudeCode)["2026-06-05"] == nil)
+    #expect(after.dailyUsage(agent: .claudeCode)["2026-06-05"] == nil)
 }
 
 private func overwriteUserVersion(_ path: String, _ version: Int32) {

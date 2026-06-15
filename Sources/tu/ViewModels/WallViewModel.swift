@@ -47,8 +47,8 @@ final class WallViewModel {
 
             for provider in providers where availableAgents.contains(provider.agent) {
                 let allFiles = provider.enumerateFiles()
-                let changedFiles = cache.getChangedFiles(allFiles: allFiles, agent: provider.agent)
-                let deletedFiles = cache.getDeletedFiles(allFiles: allFiles, agent: provider.agent)
+                let changedFiles = cache.changedFiles(allFiles: allFiles, agent: provider.agent)
+                let deletedFiles = cache.deletedFiles(allFiles: allFiles, agent: provider.agent)
 
                 if changedFiles.isEmpty && deletedFiles.isEmpty { continue }
 
@@ -56,7 +56,7 @@ final class WallViewModel {
                 let fullReplace: Bool
 
                 if provider.supportsIncremental,
-                   let lastTime = cache.getLastScanTime(agent: provider.agent) {
+                   let lastTime = cache.lastScanTime(agent: provider.agent) {
                     messages = try provider.parseIncremental(since: lastTime)
                     fullReplace = false
                 } else {
@@ -115,9 +115,9 @@ final class WallViewModel {
         } else {
             switch selectedAgent {
             case .all:
-                dailyUsage = cache.getDailyUsageWithBreakdown()
+                dailyUsage = cache.dailyUsageWithBreakdown()
             case .agent(let agent):
-                dailyUsage = cache.getDailyUsage(agent: agent)
+                dailyUsage = cache.dailyUsage(agent: agent)
             }
             cachedDailyUsage = (selectedAgent, dailyUsage)
         }
@@ -142,16 +142,16 @@ final class WallViewModel {
             return
         }
         let agent: Agent? = if case .agent(let a) = selectedAgent { a } else { nil }
-        hourlyData = cache.getHourlyUsage(date: date, agent: agent)
+        hourlyData = cache.hourlyUsage(date: date, agent: agent)
     }
 
     private func rebuildTabData() {
         let agent: Agent? = if case .agent(let a) = selectedAgent { a } else { nil }
         if selectedTab == .project {
-            projectStats = cache.getProjectUsage(agent: agent)
+            projectStats = cache.projectUsage(agent: agent)
         }
         if selectedTab == .model {
-            modelStats = cache.getModelUsage(agent: agent)
+            modelStats = cache.modelUsage(agent: agent)
         }
     }
 }
