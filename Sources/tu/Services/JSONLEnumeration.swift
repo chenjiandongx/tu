@@ -1,9 +1,7 @@
 import Foundation
 
 enum JSONLEnumeration {
-    // Walks a directory tree recursively and returns (path, mtime) for every
-    // .jsonl file. Missing/unreadable dir returns []. Shared by providers that
-    // store transcripts as JSONL (Claude Code, Codex).
+    // Missing/unreadable dir returns [].
     static func collect(in dir: URL) -> [(path: String, mtime: Int)] {
         let fm = FileManager.default
         guard let enumerator = fm.enumerator(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { return [] }
