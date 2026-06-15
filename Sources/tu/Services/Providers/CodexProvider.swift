@@ -21,26 +21,14 @@ struct CodexProvider: AgentProvider {
     }
 
     func enumerateFiles() -> [(path: String, mtime: Int)] {
-        collectJSONL(in: sessionsBaseURL) + collectJSONL(in: archivedSessionsBaseURL)
+        JSONLEnumeration.collect(in: sessionsBaseURL) + JSONLEnumeration.collect(in: archivedSessionsBaseURL)
     }
 
     // Archived rollouts are excluded from the active set: Codex's rename(2)-based
     // archiving sets destination mtime to the move time, which would otherwise
     // light up the 15s activity window on every auto-archive.
     func enumerateActiveFiles() -> [(path: String, mtime: Int)] {
-        collectJSONL(in: sessionsBaseURL)
-    }
-
-    private func collectJSONL(in dir: URL) -> [(path: String, mtime: Int)] {
-        let fm = FileManager.default
-        guard let enumerator = fm.enumerator(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { return [] }
-
-        var allFiles: [(path: String, mtime: Int)] = []
-        for case let url as URL in enumerator where url.pathExtension == "jsonl" {
-            let mtime = Int((try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate?.timeIntervalSince1970 ?? 0)
-            allFiles.append((path: url.path, mtime: mtime))
-        }
-        return allFiles
+        JSONLEnumeration.collect(in: sessionsBaseURL)
     }
 
     func parseFiles(_ files: [(path: String, mtime: Int)]) async throws -> [AssistantMessage] {

@@ -17,15 +17,9 @@ struct ClaudeCodeProvider: AgentProvider {
         let fm = FileManager.default
         guard let projectDirs = try? fm.contentsOfDirectory(at: projectsBaseURL, includingPropertiesForKeys: nil) else { return [] }
 
-        var allFiles: [(path: String, mtime: Int)] = []
-        for dir in projectDirs where dir.hasDirectoryPath {
-            guard let enumerator = fm.enumerator(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { continue }
-            for case let url as URL in enumerator where url.pathExtension == "jsonl" {
-                let mtime = Int((try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate?.timeIntervalSince1970 ?? 0)
-                allFiles.append((path: url.path, mtime: mtime))
-            }
-        }
-        return allFiles
+        return projectDirs
+            .filter(\.hasDirectoryPath)
+            .flatMap { JSONLEnumeration.collect(in: $0) }
     }
 
     func parseFiles(_ files: [(path: String, mtime: Int)]) async throws -> [AssistantMessage] {
