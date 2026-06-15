@@ -2,7 +2,6 @@ import Foundation
 import SQLite3
 import os
 
-// SQLITE_TRANSIENT
 private let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 final class CacheStore: @unchecked Sendable {
@@ -260,7 +259,6 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
             sqlite3_step(delStmt2)
         }
 
-        // Compute active hours per date
         var activeHoursMap = [String: Int]()
         let activeSQL = """
             SELECT date, COUNT(DISTINCT hour) as active_hours
@@ -326,7 +324,6 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
             sqlite3_reset(upsertStmt)
         }
 
-        // Project usage
         let projSQL = """
             SELECT project_path,
                    SUM(input_tokens), SUM(output_tokens),
@@ -518,7 +515,6 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
                 }
             }
 
-            // Compute union of active hours across all agents
             var unionActiveHours = [String: Int]()
             let unionSQL = """
                 SELECT date, COUNT(DISTINCT hour) as active_hours
@@ -779,7 +775,6 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
                 sqlite3_bind_text(stmt, 2, agent.rawValue, -1, sqliteTransient)
             }
 
-            // Aggregate by hour, computing cost per (hour, normalized_model) group
             var hourlyMap = [Int: (input: Int, output: Int, cacheCreate: Int, cacheRead: Int, requests: Int, cost: Double)]()
 
             while sqlite3_step(stmt) == SQLITE_ROW {

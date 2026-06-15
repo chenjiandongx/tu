@@ -5,7 +5,6 @@ struct MenuBarView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            // Tab picker
             Picker("Tab", selection: Binding(
                 get: { vm.selectedTab },
                 set: { vm.changeTab($0) }
@@ -17,7 +16,6 @@ struct MenuBarView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
 
-            // Controls row: agent segmented + metric picker + refresh (always visible)
             HStack {
                 if vm.availableAgents.count > 1 {
                     Text("Agents:")
