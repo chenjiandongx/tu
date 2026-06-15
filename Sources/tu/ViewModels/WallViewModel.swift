@@ -17,10 +17,6 @@ final class WallViewModel {
     var hourlyData: [HourlyUsage] = []
     private var overallDateRange: (first: String, last: String)?
     private var cachedDailyUsage: (agent: AgentFilter, data: [String: DailyUsage])?
-    // Set by forceRefresh(); drives cache.fullRebuild() at the top of the next
-    // cycle and loop continuation at the bottom, so a force-refresh landing mid-
-    // cycle triggers another full pass instead of being dropped by the isLoading guard.
-    private var pendingFullRebuild = false
 
     private let providers: [any AgentProvider]
     private let builder = WallDataBuilder()
@@ -36,67 +32,54 @@ final class WallViewModel {
         self.availableAgents = self.providers.filter { $0.isAvailable }.map(\.agent).sorted { $0.rawValue < $1.rawValue }
     }
 
-    func forceRefresh() async {
-        pendingFullRebuild = true
-        await refresh()
-    }
-
     func refresh() async {
         guard !isLoading else { return }
         isLoading = true
+        errorMessage = nil
+        let start = ContinuousClock.now
 
-        repeat {
-            if pendingFullRebuild {
-                pendingFullRebuild = false
-                cache.fullRebuild()
-            }
-            errorMessage = nil
-            let start = ContinuousClock.now
+        do {
+            availableAgents = providers.filter { $0.isAvailable }.map(\.agent).sorted { $0.rawValue < $1.rawValue }
 
-            do {
-                availableAgents = providers.filter { $0.isAvailable }.map(\.agent).sorted { $0.rawValue < $1.rawValue }
+            for provider in providers where availableAgents.contains(provider.agent) {
+                let allFiles = provider.enumerateFiles()
+                let changedFiles = cache.changedFiles(allFiles: allFiles, agent: provider.agent)
+                let deletedFiles = cache.deletedFiles(allFiles: allFiles, agent: provider.agent)
 
-                for provider in providers where availableAgents.contains(provider.agent) {
-                    let allFiles = provider.enumerateFiles()
-                    let changedFiles = cache.changedFiles(allFiles: allFiles, agent: provider.agent)
-                    let deletedFiles = cache.deletedFiles(allFiles: allFiles, agent: provider.agent)
+                if changedFiles.isEmpty && deletedFiles.isEmpty { continue }
 
-                    if changedFiles.isEmpty && deletedFiles.isEmpty { continue }
+                let messages: [AssistantMessage]
+                let fullReplace: Bool
 
-                    let messages: [AssistantMessage]
-                    let fullReplace: Bool
-
-                    if provider.supportsIncremental,
-                       let lastTime = cache.lastScanTime(agent: provider.agent) {
-                        messages = try provider.parseIncremental(since: lastTime)
-                        fullReplace = false
-                    } else {
-                        messages = try await provider.parseFiles(changedFiles)
-                        fullReplace = true
-                    }
-
-                    cache.applyIncrementalUpdate(
-                        changedFiles: changedFiles,
-                        deletedFiles: deletedFiles,
-                        newMessages: messages,
-                        agent: provider.agent,
-                        fullReplace: fullReplace
-                    )
+                if provider.supportsIncremental,
+                   let lastTime = cache.lastScanTime(agent: provider.agent) {
+                    messages = try provider.parseIncremental(since: lastTime)
+                    fullReplace = false
+                } else {
+                    messages = try await provider.parseFiles(changedFiles)
+                    fullReplace = true
                 }
 
-                cachedDailyUsage = nil
-                rebuildWallData()
-                rebuildTabData()
-            } catch {
-                errorMessage = error.localizedDescription
+                cache.applyIncrementalUpdate(
+                    changedFiles: changedFiles,
+                    deletedFiles: deletedFiles,
+                    newMessages: messages,
+                    agent: provider.agent,
+                    fullReplace: fullReplace
+                )
             }
 
-            let remaining = Duration.milliseconds(250) - (ContinuousClock.now - start)
-            if remaining > .zero {
-                try? await Task.sleep(for: remaining)
-            }
-        } while pendingFullRebuild
+            cachedDailyUsage = nil
+            rebuildWallData()
+            rebuildTabData()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
 
+        let remaining = Duration.milliseconds(250) - (ContinuousClock.now - start)
+        if remaining > .zero {
+            try? await Task.sleep(for: remaining)
+        }
         isLoading = false
     }
 
