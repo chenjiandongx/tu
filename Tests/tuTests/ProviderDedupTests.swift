@@ -96,7 +96,8 @@ private func writeFile(_ dir: URL, name: String, content: String) throws -> URL 
     try writeFile(dir, name: "parent.jsonl", content: parentContent)
     try writeFile(dir, name: "branch.jsonl", content: branchContent)
 
-    let provider = CodexProvider(sessionsBaseURL: dir)
+    let noArchive = dir.deletingLastPathComponent().appendingPathComponent("no-archive-\(UUID().uuidString)")
+    let provider = CodexProvider(sessionsBaseURL: dir, archivedSessionsBaseURL: noArchive)
     let allFiles = provider.enumerateFiles()
     let messages = try await provider.parseFiles(allFiles)
 
@@ -128,7 +129,8 @@ private func writeFile(_ dir: URL, name: String, content: String) throws -> URL 
     try writeFile(dir, name: "session1.jsonl", content: session1)
     try writeFile(dir, name: "session2.jsonl", content: session2)
 
-    let provider = CodexProvider(sessionsBaseURL: dir)
+    let noArchive = dir.deletingLastPathComponent().appendingPathComponent("no-archive-\(UUID().uuidString)")
+    let provider = CodexProvider(sessionsBaseURL: dir, archivedSessionsBaseURL: noArchive)
     let messages = try await provider.parseFiles(provider.enumerateFiles())
 
     // Different session IDs -> no dedup
@@ -148,10 +150,65 @@ private func writeFile(_ dir: URL, name: String, content: String) throws -> URL 
 
     try writeFile(dir, name: "session.jsonl", content: session)
 
-    let provider = CodexProvider(sessionsBaseURL: dir)
+    let noArchive = dir.deletingLastPathComponent().appendingPathComponent("no-archive-\(UUID().uuidString)")
+    let provider = CodexProvider(sessionsBaseURL: dir, archivedSessionsBaseURL: noArchive)
     let messages = try await provider.parseFiles(provider.enumerateFiles())
 
     #expect(messages.count == 1)
     #expect(messages[0].inputTokens == 1000)
     #expect(!messages[0].date.isEmpty)
+}
+
+// MARK: - Codex Archived Sessions Tests
+
+@Test func testCodexEnumeratesArchivedSessionsAlongsideActive() async throws {
+    let sessionsDir = makeTempDir()
+    let archivedDir = makeTempDir()
+    defer {
+        try? FileManager.default.removeItem(at: sessionsDir)
+        try? FileManager.default.removeItem(at: archivedDir)
+    }
+
+    let session = """
+    {"type":"session_meta","payload":{"id":"session-active","cwd":"/p"}}
+    {"type":"event_msg","timestamp":"2026-06-05T10:00:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":100,"cached_input_tokens":0,"output_tokens":20,"reasoning_output_tokens":0}}}}
+    """
+    let archived = """
+    {"type":"session_meta","payload":{"id":"session-archived","cwd":"/p"}}
+    {"type":"event_msg","timestamp":"2026-05-01T10:00:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":200,"cached_input_tokens":0,"output_tokens":40,"reasoning_output_tokens":0}}}}
+    """
+
+    _ = try writeFile(sessionsDir, name: "active.jsonl", content: session)
+    _ = try writeFile(archivedDir, name: "archived.jsonl", content: archived)
+
+    let provider = CodexProvider(sessionsBaseURL: sessionsDir, archivedSessionsBaseURL: archivedDir)
+
+    let allFiles = provider.enumerateFiles()
+    #expect(allFiles.count == 2)
+    let allNames = Set(allFiles.map { URL(fileURLWithPath: $0.path).lastPathComponent })
+    #expect(allNames.contains("active.jsonl"))
+    #expect(allNames.contains("archived.jsonl"))
+
+    let activeFiles = provider.enumerateActiveFiles()
+    #expect(activeFiles.count == 1)
+    #expect(URL(fileURLWithPath: activeFiles[0].path).lastPathComponent == "active.jsonl")
+}
+
+@Test func testCodexArchivedSessionsMissingIsNoOp() async throws {
+    let sessionsDir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: sessionsDir) }
+
+    let archivedDir = sessionsDir.deletingLastPathComponent().appendingPathComponent("does-not-exist-\(UUID().uuidString)")
+
+    let session = """
+    {"type":"session_meta","payload":{"id":"session-active","cwd":"/p"}}
+    {"type":"event_msg","timestamp":"2026-06-05T10:00:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":100,"cached_input_tokens":0,"output_tokens":20,"reasoning_output_tokens":0}}}}
+    """
+    _ = try writeFile(sessionsDir, name: "active.jsonl", content: session)
+
+    let provider = CodexProvider(sessionsBaseURL: sessionsDir, archivedSessionsBaseURL: archivedDir)
+
+    let allFiles = provider.enumerateFiles()
+    #expect(allFiles.count == 1)
+    #expect(URL(fileURLWithPath: allFiles[0].path).lastPathComponent == "active.jsonl")
 }
