@@ -13,6 +13,8 @@ final class CacheStore: @unchecked Sendable {
     // Single source of truth for the cache schema. Any change here flips
     // schemaVersion, which triggers a wipe + rebuild on the next launch
     // (see init). Semicolons separate statements for sqlite3_exec.
+    // Each table includes agent in its PK so per-agent rows never collide
+    // when multiple providers merge into the same aggregated table.
     private static let schemaSQL = """
 CREATE TABLE IF NOT EXISTS daily_usage (
     date TEXT NOT NULL,
@@ -263,6 +265,7 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
         let activeSQL = """
             SELECT date, COUNT(DISTINCT hour) as active_hours
             FROM parsed_messages
+            -- Exclude empty-session rows: Claude Code synthetic bookkeeping, not real activity.
             WHERE agent = ? AND session_id != ''
             GROUP BY date
             """
@@ -401,6 +404,7 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
     ) {
         queue.sync {
             guard db != nil else { return }
+            // Acquire write lock up front so concurrent refreshes serialize rather than deadlock.
             exec("BEGIN IMMEDIATE")
             defer { exec("COMMIT") }
 
@@ -515,6 +519,7 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
                 }
             }
 
+            // UNION across agents: per-agent rows would double-count overlapping work windows.
             var unionActiveHours = [String: Int]()
             let unionSQL = """
                 SELECT date, COUNT(DISTINCT hour) as active_hours

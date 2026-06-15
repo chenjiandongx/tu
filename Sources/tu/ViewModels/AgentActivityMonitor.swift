@@ -18,6 +18,8 @@ final class AgentActivityMonitor {
         startPolling()
     }
 
+    // Polling at 10s is tighter than the 15s detection window so overlapping
+    // polls never miss a newly-active file. Values differ by design.
     func startPolling(every interval: Duration = .seconds(10)) {
         guard pollTask == nil else { return }
         pollTask = Task { [weak self] in
