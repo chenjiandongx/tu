@@ -74,9 +74,8 @@ private struct MockProvider: AgentProvider {
     #expect(monitor.isActive == true)
 }
 
-// Locks the Phase 2 invariant: a fresh file in enumerateFiles() must not
-// light up the indicator if enumerateActiveFiles() excludes it. Mirrors the
-// Codex archived_sessions case where rename(2) bumps mtime to "now".
+// Mirrors Codex archived_sessions: a fresh file in enumerateFiles() must not
+// light up the indicator when enumerateActiveFiles() excludes it.
 @MainActor
 @Test func testMonitorIgnoresFreshFileExcludedFromActiveSet() async {
     let now = Int(Date.now.timeIntervalSince1970)

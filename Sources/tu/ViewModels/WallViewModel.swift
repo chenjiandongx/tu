@@ -17,9 +17,9 @@ final class WallViewModel {
     var hourlyData: [HourlyUsage] = []
     private var overallDateRange: (first: String, last: String)?
     private var cachedDailyUsage: (agent: AgentFilter, data: [String: DailyUsage])?
-    // Set by forceRefresh(); consumed at the top of each refresh cycle. Lets a
-    // force-refresh that lands during an in-flight refresh trigger another full
-    // cycle instead of being silently dropped by the isLoading guard.
+    // Set by forceRefresh(); drives cache.fullRebuild() at the top of the next
+    // cycle and loop continuation at the bottom, so a force-refresh landing mid-
+    // cycle triggers another full pass instead of being dropped by the isLoading guard.
     private var pendingFullRebuild = false
 
     private let providers: [any AgentProvider]
@@ -45,7 +45,7 @@ final class WallViewModel {
         guard !isLoading else { return }
         isLoading = true
 
-        while true {
+        repeat {
             if pendingFullRebuild {
                 pendingFullRebuild = false
                 cache.fullRebuild()
@@ -95,9 +95,7 @@ final class WallViewModel {
             if remaining > .zero {
                 try? await Task.sleep(for: remaining)
             }
-
-            if !pendingFullRebuild { break }
-        }
+        } while pendingFullRebuild
 
         isLoading = false
     }
