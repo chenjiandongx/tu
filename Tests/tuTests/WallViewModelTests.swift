@@ -138,3 +138,20 @@ private final class CountingMockProvider: AgentProvider, @unchecked Sendable {
 
     #expect(await provider.counter.count == 1)
 }
+
+@Test @MainActor func testForceRefreshRebuildsWhenRefreshInFlight() async {
+    let provider = CountingMockProvider()
+    let cache = CacheStore(dbPath: ":memory:")
+    let vm = WallViewModel(providers: [provider], cache: cache)
+
+    await withTaskGroup(of: Void.self) { group in
+        group.addTask { await vm.refresh() }
+        // Wait long enough that the first refresh is mid-parseFiles, then queue
+        // a force-refresh. The isLoading guard makes the inner refresh() early-
+        // return; the pendingFullRebuild flag must drive a second full cycle.
+        try? await Task.sleep(for: .milliseconds(50))
+        group.addTask { await vm.forceRefresh() }
+    }
+
+    #expect(await provider.counter.count == 2)
+}
