@@ -35,9 +35,14 @@ final class WallViewModel {
     func forceRefresh() async {
         cache.fullRebuild()
         await refresh()
+        // Note: if a refresh is in flight when forceRefresh is called, the guard in
+        // refresh() early-returns and the wipe only takes effect on the next popover
+        // appearance — .task fires on popover open, so the user must close and reopen
+        // the popover to actually trigger the full rebuild.
     }
 
     func refresh() async {
+        guard !isLoading else { return }
         isLoading = true
         errorMessage = nil
         let start = ContinuousClock.now
