@@ -17,32 +17,32 @@ struct CustomRangePopover: View {
     private var isValid: Bool { start <= end }
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 10) {
             Text("Custom Range")
                 .font(.system(size: 12, weight: .semibold))
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("From")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.secondary)
-                    DatePicker("", selection: $start, displayedComponents: [.date])
-                        .labelsHidden()
-                }
+            // Graphical style renders the calendar inline. The compact style's
+            // calendar popup is itself an NSPopover, and nesting that inside
+            // this SwiftUI .popover destabilizes AppKit (crash on month nav).
+            VStack(spacing: 6) {
+                Text("From")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                DatePicker("", selection: $start, displayedComponents: [.date])
+                    .datePickerStyle(.graphical)
+                    .labelsHidden()
+            }
 
-                Image(systemName: "arrow.right")
-                    .font(.system(size: 9))
-                    .foregroundStyle(.tertiary)
-                    .padding(.top, 14)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("To")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.secondary)
-                    DatePicker("", selection: $end, displayedComponents: [.date])
-                        .labelsHidden()
-                }
+            VStack(spacing: 6) {
+                Text("To")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                DatePicker("", selection: $end, displayedComponents: [.date])
+                    .datePickerStyle(.graphical)
+                    .labelsHidden()
             }
 
             HStack {
