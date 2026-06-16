@@ -69,7 +69,7 @@ struct CustomCalendar: View {
                     if let cellDate {
                         dayCell(cellDate)
                     } else {
-                        Color.clear.frame(height: 22)
+                        Color.clear.frame(height: 20)
                     }
                 }
             }
@@ -122,7 +122,7 @@ struct CustomCalendar: View {
                 .font(.system(size: 10, weight: isSelected ? .semibold : .regular))
                 .foregroundStyle(isSelected ? .white : .primary)
                 .frame(maxWidth: .infinity)
-                .frame(height: 22)
+                .frame(height: 20)
                 .background {
                     if isSelected {
                         RoundedRectangle(cornerRadius: 4).fill(Color.accentColor)
