@@ -48,3 +48,18 @@ private func makeTestDailyUsage() -> DailyUsage {
         #expect(value >= 0, "\(metric.rawValue) returned negative value: \(value)")
     }
 }
+
+@Test func testMetricCostScalesToMicroUSD() {
+    var usage = makeTestDailyUsage()
+    usage.costUSD = 12.3456
+    #expect(Metric.cost.value(for: usage) == 12_345_600)
+}
+
+@Test func testMetricCostScalesToMicroUSDForAgentDayUsage() {
+    var usage = DailyUsage.AgentDayUsage(
+        inputTokens: 80, outputTokens: 40, cacheCreationTokens: 10, cacheReadTokens: 15,
+        totalTokens: 145, sessionCount: 2, requestCount: 5, activeHours: 0, models: ["m1"]
+    )
+    usage.costUSD = 0.001
+    #expect(Metric.cost.value(for: usage) == 1000)
+}
