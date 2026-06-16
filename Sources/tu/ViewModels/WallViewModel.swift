@@ -10,6 +10,7 @@ final class WallViewModel {
     var selectedDate: String?
     var selectedMetric: Metric = .totalTokens
     var selectedAgent: AgentFilter = .all
+    var selectedTimeRange: TimeRange = .allTime
     var availableAgents: [Agent] = []
     var selectedTab: DisplayTab = .token
     var projectStats: [ProjectUsage] = []
@@ -91,6 +92,11 @@ final class WallViewModel {
     func changeAgent(_ filter: AgentFilter) {
         selectedAgent = filter
         rebuildWallData()
+        rebuildTabData()
+    }
+
+    func changeTimeRange(_ range: TimeRange) {
+        selectedTimeRange = range
         rebuildTabData()
     }
 
