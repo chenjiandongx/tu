@@ -179,10 +179,10 @@ import SQLite3
     // Full range via nil — regression guard for the aggregate removal
     let allTime = cache.projectUsage(agent: nil, dateRange: nil)
     #expect(allTime.count == 2)
-    #expect(allTime[0].projectPath == "/p2")
-    #expect(allTime[0].totalTokens == 330)
-    #expect(allTime[1].projectPath == "/p1")
-    #expect(allTime[1].totalTokens == 330) // 110 + 220
+    let p1All = allTime.first { $0.projectPath == "/p1" }!
+    #expect(p1All.totalTokens == 330) // 110 + 220
+    let p2All = allTime.first { $0.projectPath == "/p2" }!
+    #expect(p2All.totalTokens == 330)
 }
 
 @Test func testModelUsageDateRange() {
