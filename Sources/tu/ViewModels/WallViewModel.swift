@@ -16,21 +16,46 @@ final class WallViewModel {
     var projectStats: [ProjectUsage] = []
     var modelStats: [ModelUsage] = []
     var hourlyData: [HourlyUsage] = []
+
+    // Quota state — separate from token/project/model which derive from cache.db.
+    var quotaByAgent: [QuotaAgent: SubscriptionQuota] = [:]
+    var isLoadingQuota = false
+
+    private var isRefreshingQuotas = false
     private var overallDateRange: (first: String, last: String)?
     private var cachedDailyUsage: (agent: AgentFilter, data: [String: DailyUsage])?
 
     private let providers: [any AgentProvider]
     private let builder = WallDataBuilder()
     private let cache: CacheStore
+    private let fetchers: [any QuotaFetcher]
+    private let quotaCache: QuotaCache
 
-    init(providers: [any AgentProvider]? = nil, cache: CacheStore? = nil) {
+    init(
+        providers: [any AgentProvider]? = nil,
+        cache: CacheStore? = nil,
+        fetchers: [any QuotaFetcher]? = nil,
+        quotaCache: QuotaCache? = nil
+    ) {
         self.providers = providers ?? [
             ClaudeCodeProvider(),
             CodexProvider(),
             OpenCodeProvider()
         ]
         self.cache = cache ?? CacheStore()
+        self.fetchers = fetchers ?? [
+            ClaudeQuotaFetcher(),
+            CodexQuotaFetcher(),
+            GLMQuotaFetcher(),
+            KimiQuotaFetcher(),
+            MiniMaxQuotaFetcher()
+        ]
+        self.quotaCache = quotaCache ?? QuotaCache()
         self.availableAgents = self.providers.filter { $0.isAvailable }.map(\.agent).sorted { $0.rawValue < $1.rawValue }
+        // Load cached snapshots synchronously for instant cold-start display,
+        // then refresh in the background.
+        self.quotaByAgent = self.quotaCache.load()
+        Task { await refreshQuotas() }
     }
 
     func refresh() async {
@@ -110,6 +135,64 @@ final class WallViewModel {
     func changeTab(_ tab: DisplayTab) {
         selectedTab = tab
         rebuildTabData()
+        if tab == .quota {
+            Task { await refreshStaleQuotas() }
+        }
+    }
+
+    // Parallel fetch across all providers. Guards against re-entry (timer fires
+    // while manual refresh is in flight, or user spams the refresh button) via
+    // isRefreshingQuotas. Saves to QuotaCache exactly once after the TaskGroup
+    // completes — never from per-fetcher completions.
+    func refreshQuotas() async {
+        guard !isRefreshingQuotas else { return }
+        isRefreshingQuotas = true
+        defer { isRefreshingQuotas = false }
+
+        if quotaByAgent.isEmpty {
+            isLoadingQuota = true
+        }
+
+        let fetcherSnapshots: [(QuotaAgent, SubscriptionQuota)] = await withTaskGroup(
+            of: (QuotaAgent, SubscriptionQuota)?.self
+        ) { group in
+            for fetcher in self.fetchers {
+                let fetcher = fetcher
+                group.addTask { (fetcher.agent, await fetcher.fetch()) }
+            }
+            var results: [(QuotaAgent, SubscriptionQuota)] = []
+            for await item in group {
+                if let item { results.append(item) }
+            }
+            return results
+        }
+
+        var snapshot = quotaByAgent
+        for (agent, quota) in fetcherSnapshots {
+            snapshot[agent] = quota
+        }
+        quotaByAgent = snapshot
+        await quotaCache.save(snapshot)
+        isLoadingQuota = false
+    }
+
+    func refreshQuotas(for agent: QuotaAgent) async {
+        // Per-agent refresh used by retry buttons and tab-switch staleness check.
+        guard let fetcher = fetchers.first(where: { $0.agent == agent }) else { return }
+        let quota = await fetcher.fetch()
+        quotaByAgent[agent] = quota
+        await quotaCache.save(quotaByAgent)
+    }
+
+    private func refreshStaleQuotas() async {
+        let now = Date()
+        let stale = quotaByAgent.filter { _, q in
+            guard let queriedAt = q.queriedAt else { return true }
+            return now.timeIntervalSince(queriedAt) > 300
+        }
+        for (agent, _) in stale {
+            await refreshQuotas(for: agent)
+        }
     }
 
     private func rebuildWallData() {
