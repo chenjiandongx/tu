@@ -1,0 +1,643 @@
+import Foundation
+import Testing
+@testable import tu
+
+// All fetcher tests share MockURLProtocol.handler — global mutable static.
+// Swift Testing runs tests in parallel by default. To prevent handlers from
+// clobbering each other, every fetcher test acquires a shared test lock via
+// @Test(.serialized) trait at the function level using a serialized suite.
+//
+// Using one big serialized suite keeps tests within it sequential, but loses
+// per-provider grouping in the test output naming. We prefix each test name
+// with the provider instead.
+
+@Suite(.serialized)
+struct QuotaFetcherTests {
+    // MARK: - Claude
+
+    @Test func claudeParsesFiveHourAndSevenDay() async throws {
+        let creds = try tempFile(containing: """
+        {"claudeAiOauth":{"accessToken":"test-token","expiresAt":"2099-01-01T00:00:00Z"}}
+        """, prefix: "claude-creds")
+        MockURLProtocol.handler = { req in
+            let body = """
+            {"five_hour":{"utilization":42.5,"resets_at":"2026-06-16T14:30:00Z"},
+             "seven_day":{"utilization":48.0,"resets_at":"2026-06-20T00:00:00Z"}}
+            """
+            let data = Data(body.utf8)
+            let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (data, resp)
+        }
+        let fetcher = ClaudeQuotaFetcher(
+            credentialsPath: creds,
+            apiClient: APIClient(session: makeStubbedSession()),
+            keychainReader: { _ in nil }
+        )
+        let quota = await fetcher.fetch()
+        #expect(quota.success)
+        #expect(quota.tiers.count == 2)
+        #expect(quota.tiers[0].utilization == 42.5)
+        #expect(quota.tiers[0].name == QuotaTier.fiveHour)
+        #expect(quota.tiers[1].name == QuotaTier.sevenDay)
+    }
+
+    @Test func claudeParsesExtraUsage() async throws {
+        let creds = try tempFile(containing: """
+        {"claudeAiOauth":{"accessToken":"test-token","expiresAt":"2099-01-01T00:00:00Z"}}
+        """, prefix: "claude-creds")
+        MockURLProtocol.handler = { req in
+            let body = """
+            {"five_hour":{"utilization":42.5},
+             "extra_usage":{"is_enabled":true,"monthly_limit":100.0,"used_credits":25.0,"utilization":25.0,"currency":"USD"}}
+            """
+            let data = Data(body.utf8)
+            let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (data, resp)
+        }
+        let fetcher = ClaudeQuotaFetcher(
+            credentialsPath: creds,
+            apiClient: APIClient(session: makeStubbedSession()),
+            keychainReader: { _ in nil }
+        )
+        let quota = await fetcher.fetch()
+        #expect(quota.extraUsage?.isEnabled == true)
+        #expect(quota.extraUsage?.monthlyLimit == 100.0)
+        #expect(quota.extraUsage?.usedCredits == 25.0)
+    }
+
+    @Test func claudeExpiredTokenSkipsAPI() async throws {
+        let creds = try tempFile(containing: """
+        {"claudeAiOauth":{"accessToken":"test-token","expiresAt":"2000-01-01T00:00:00Z"}}
+        """, prefix: "claude-creds")
+        var apiCalled = false
+        MockURLProtocol.handler = { req in
+            apiCalled = true
+            let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(), resp)
+        }
+        let fetcher = ClaudeQuotaFetcher(
+            credentialsPath: creds,
+            apiClient: APIClient(session: makeStubbedSession()),
+            keychainReader: { _ in nil }
+        )
+        let quota = await fetcher.fetch()
+        #expect(quota.credentialStatus == .expired)
+        #expect(!quota.success)
+        #expect(!apiCalled)
+    }
+
+    @Test func claudeHTTP401ReturnsExpired() async throws {
+        let creds = try tempFile(containing: """
+        {"claudeAiOauth":{"accessToken":"test-token","expiresAt":"2099-01-01T00:00:00Z"}}
+        """, prefix: "claude-creds")
+        MockURLProtocol.handler = { _ in
+            let resp = HTTPURLResponse(url: URL(string: "https://example.com")!, statusCode: 401, httpVersion: nil, headerFields: nil)!
+            return (Data(), resp)
+        }
+        let fetcher = ClaudeQuotaFetcher(
+            credentialsPath: creds,
+            apiClient: APIClient(session: makeStubbedSession()),
+            keychainReader: { _ in nil }
+        )
+        let quota = await fetcher.fetch()
+        #expect(quota.credentialStatus == .expired)
+    }
+
+    @Test func claudeMissingAccessTokenIsParseError() async throws {
+        let creds = try tempFile(containing: """
+        {"claudeAiOauth":{}}
+        """, prefix: "claude-creds")
+        let fetcher = ClaudeQuotaFetcher(
+            credentialsPath: creds,
+            apiClient: APIClient(session: makeStubbedSession()),
+            keychainReader: { _ in nil }
+        )
+        let quota = await fetcher.fetch()
+        #expect(quota.credentialStatus == .parseError)
+    }
+
+    @Test func claudeMissingCredentialsFileIsNotFound() async {
+        let fetcher = ClaudeQuotaFetcher(
+            credentialsPath: URL(fileURLWithPath: "/nonexistent/claude.json"),
+            apiClient: APIClient(session: makeStubbedSession()),
+            keychainReader: { _ in nil }
+        )
+        let quota = await fetcher.fetch()
+        #expect(quota.credentialStatus == .notFound)
+    }
+
+    @Test func claudeExpiresAtAsUnixMillis() async throws {
+        // 2099-01-01 in millis > 1e12 threshold.
+        let creds = try tempFile(containing: """
+        {"claudeAiOauth":{"accessToken":"test-token","expiresAt":4070985600000}}
+        """, prefix: "claude-creds")
+        let fetcher = ClaudeQuotaFetcher(
+            credentialsPath: creds,
+            apiClient: APIClient(session: makeStubbedSession()),
+            keychainReader: { _ in nil }
+        )
+        MockURLProtocol.handler = { _ in
+            let body = """
+            {"five_hour":{"utilization":1.0}}
+            """
+            let resp = HTTPURLResponse(url: URL(string: "https://example.com")!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(body.utf8), resp)
+        }
+        let quota = await fetcher.fetch()
+        #expect(quota.success)
+    }
+
+    // MARK: - Codex
+
+    @Test func codexApikeyModeIsNotFound() async throws {
+        let auth = try tempFile(containing: """
+        {"auth_mode":"apikey"}
+        """, prefix: "codex-auth")
+        let fetcher = CodexQuotaFetcher(
+            authPath: auth,
+            apiClient: APIClient(session: makeStubbedSession())
+        )
+        let quota = await fetcher.fetch()
+        #expect(quota.credentialStatus == .notFound)
+    }
+
+    @Test func codexMissingTokensIsParseError() async throws {
+        let auth = try tempFile(containing: """
+        {"auth_mode":"chatgpt"}
+        """, prefix: "codex-auth")
+        let fetcher = CodexQuotaFetcher(
+            authPath: auth,
+            apiClient: APIClient(session: makeStubbedSession())
+        )
+        let quota = await fetcher.fetch()
+        #expect(quota.credentialStatus == .parseError)
+        #expect(quota.credentialMessage?.contains("No tokens") == true)
+    }
+
+    @Test func codexMissingAccessTokenIsParseError() async throws {
+        let auth = try tempFile(containing: """
+        {"auth_mode":"chatgpt","tokens":{"account_id":"abc"}}
+        """, prefix: "codex-auth")
+        let fetcher = CodexQuotaFetcher(
+            authPath: auth,
+            apiClient: APIClient(session: makeStubbedSession())
+        )
+        let quota = await fetcher.fetch()
+        #expect(quota.credentialStatus == .parseError)
+    }
+
+    @Test func codexParsesPrimaryAndSecondaryWindows() async throws {
+        let auth = try tempFile(containing: """
+        {"auth_mode":"chatgpt","tokens":{"access_token":"abc","account_id":"acc-1"}}
+        """, prefix: "codex-auth")
+        MockURLProtocol.handler = { req in
+            #expect(req.value(forHTTPHeaderField: "ChatGPT-Account-Id") == "acc-1")
+            #expect(req.value(forHTTPHeaderField: "User-Agent") == "codex-cli")
+            let body = """
+            {"rate_limit":{"primary_window":{"used_percent":76.0,"limit_window_seconds":18000,"reset_at":1800000000},"secondary_window":{"used_percent":19.0,"limit_window_seconds":604800,"reset_at":1810000000}}}
+            """
+            let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(body.utf8), resp)
+        }
+        let fetcher = CodexQuotaFetcher(
+            authPath: auth,
+            apiClient: APIClient(session: makeStubbedSession())
+        )
+        let quota = await fetcher.fetch()
+        #expect(quota.success)
+        #expect(quota.tiers.count == 2)
+        #expect(quota.tiers[0].name == QuotaTier.fiveHour)
+        #expect(quota.tiers[0].utilization == 76.0)
+        #expect(quota.tiers[1].name == QuotaTier.sevenDay)
+        #expect(quota.tiers[1].utilization == 19.0)
+    }
+
+    @Test func codexMissingAccountIDIgnored() async throws {
+        let auth = try tempFile(containing: """
+        {"auth_mode":"chatgpt","tokens":{"access_token":"abc"}}
+        """, prefix: "codex-auth")
+        MockURLProtocol.handler = { req in
+            #expect(req.value(forHTTPHeaderField: "ChatGPT-Account-Id") == nil)
+            let body = """
+            {"rate_limit":{"primary_window":{"used_percent":50.0,"limit_window_seconds":18000}}}
+            """
+            let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(body.utf8), resp)
+        }
+        let fetcher = CodexQuotaFetcher(
+            authPath: auth,
+            apiClient: APIClient(session: makeStubbedSession())
+        )
+        let quota = await fetcher.fetch()
+        #expect(quota.success)
+        #expect(quota.tiers.count == 1)
+    }
+
+    @Test func codexHTTP401ReturnsExpired() async throws {
+        let auth = try tempFile(containing: """
+        {"auth_mode":"chatgpt","tokens":{"access_token":"abc","account_id":"acc"}}
+        """, prefix: "codex-auth")
+        MockURLProtocol.handler = { _ in
+            let resp = HTTPURLResponse(url: URL(string: "https://example.com")!, statusCode: 401, httpVersion: nil, headerFields: nil)!
+            return (Data(), resp)
+        }
+        let fetcher = CodexQuotaFetcher(
+            authPath: auth,
+            apiClient: APIClient(session: makeStubbedSession())
+        )
+        let quota = await fetcher.fetch()
+        #expect(quota.credentialStatus == .expired)
+    }
+
+    @Test func codexMissingRateLimitReturnsError() async throws {
+        let auth = try tempFile(containing: """
+        {"auth_mode":"chatgpt","tokens":{"access_token":"abc"}}
+        """, prefix: "codex-auth")
+        MockURLProtocol.handler = { _ in
+            let body = """
+            {"unrelated":{}}
+            """
+            let resp = HTTPURLResponse(url: URL(string: "https://example.com")!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(body.utf8), resp)
+        }
+        let fetcher = CodexQuotaFetcher(
+            authPath: auth,
+            apiClient: APIClient(session: makeStubbedSession())
+        )
+        let quota = await fetcher.fetch()
+        #expect(!quota.success)
+        #expect(quota.credentialMessage?.contains("rate_limit") == true)
+    }
+
+    // MARK: - GLM
+
+    @Test func glmNoCredentialsReturnsNotFound() async {
+        unsetenv("ZHIPU_API_KEY")
+        unsetenv("ZAI_API_KEY")
+        let store = OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json"))
+        let fetcher = GLMQuotaFetcher(
+            openCode: store,
+            apiClient: APIClient(session: makeStubbedSession())
+        )
+        let quota = await fetcher.fetch()
+        #expect(quota.credentialStatus == .notFound)
+    }
+
+    @Test func glmSingleTierResponse() async throws {
+        setenv("ZAI_API_KEY", "test-key", 1)
+        defer { unsetenv("ZAI_API_KEY") }
+
+        let store = OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json"))
+        let fetcher = GLMQuotaFetcher(
+            openCode: store,
+            apiClient: APIClient(session: makeStubbedSession())
+        )
+        MockURLProtocol.handler = { req in
+            #expect(req.value(forHTTPHeaderField: "Authorization") == "test-key")
+            #expect(req.value(forHTTPHeaderField: "Content-Type") == "application/json")
+            let body = """
+            {"success":true,"data":{"level":"Max","limits":[{"type":"TOKENS_LIMIT","percentage":74.0,"nextResetTime":1718500000000}]}}
+            """
+            let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(body.utf8), resp)
+        }
+        let quota = await fetcher.fetch()
+        #expect(quota.success)
+        #expect(quota.tiers.count == 1)
+        #expect(quota.tiers[0].name == QuotaTier.fiveHour)
+        #expect(quota.tiers[0].utilization == 74.0)
+        #expect(quota.credentialMessage == "Max")
+    }
+
+    @Test func glmTwoTierResponseSortsByResetTime() async throws {
+        setenv("ZAI_API_KEY", "test-key", 1)
+        defer { unsetenv("ZAI_API_KEY") }
+
+        let store = OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json"))
+        let fetcher = GLMQuotaFetcher(
+            openCode: store,
+            apiClient: APIClient(session: makeStubbedSession())
+        )
+        MockURLProtocol.handler = { _ in
+            let body = """
+            {"success":true,"data":{"limits":[
+              {"type":"TOKENS_LIMIT","percentage":31.0,"nextResetTime":1718900000000},
+              {"type":"TOKENS_LIMIT","percentage":74.0,"nextResetTime":1718500000000}
+            ]}}
+            """
+            let resp = HTTPURLResponse(url: URL(string: "https://example.com")!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(body.utf8), resp)
+        }
+        let quota = await fetcher.fetch()
+        #expect(quota.tiers.count == 2)
+        #expect(quota.tiers[0].name == QuotaTier.fiveHour)
+        #expect(quota.tiers[0].utilization == 74.0)
+        #expect(quota.tiers[1].name == QuotaTier.weeklyLimit)
+        #expect(quota.tiers[1].utilization == 31.0)
+    }
+
+    @Test func glmBusinessErrorPopulatedFromMsg() async throws {
+        setenv("ZAI_API_KEY", "test-key", 1)
+        defer { unsetenv("ZAI_API_KEY") }
+
+        let store = OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json"))
+        let fetcher = GLMQuotaFetcher(
+            openCode: store,
+            apiClient: APIClient(session: makeStubbedSession())
+        )
+        MockURLProtocol.handler = { _ in
+            let body = """
+            {"success":false,"msg":"Service unavailable"}
+            """
+            let resp = HTTPURLResponse(url: URL(string: "https://example.com")!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(body.utf8), resp)
+        }
+        let quota = await fetcher.fetch()
+        #expect(!quota.success)
+        #expect(quota.credentialMessage?.contains("Service unavailable") == true)
+    }
+
+    @Test func glmHTTP401TriggersFallbackToSecondHost() async throws {
+        setenv("ZAI_API_KEY", "test-key", 1)
+        defer { unsetenv("ZAI_API_KEY") }
+
+        let store = OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json"))
+        let fetcher = GLMQuotaFetcher(
+            openCode: store,
+            apiClient: APIClient(session: makeStubbedSession())
+        )
+        var callCount = 0
+        MockURLProtocol.handler = { req in
+            callCount += 1
+            if callCount == 1 {
+                let resp = HTTPURLResponse(url: req.url!, statusCode: 401, httpVersion: nil, headerFields: nil)!
+                return (Data(), resp)
+            }
+            let body = """
+            {"success":true,"data":{"limits":[{"type":"TOKENS_LIMIT","percentage":50.0}]}}
+            """
+            let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(body.utf8), resp)
+        }
+        let quota = await fetcher.fetch()
+        #expect(quota.success)
+        #expect(callCount == 2)
+    }
+
+    @Test func glmBothHostsFailReturnsAuthErrorFirst() async throws {
+        setenv("ZAI_API_KEY", "test-key", 1)
+        defer { unsetenv("ZAI_API_KEY") }
+
+        let store = OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json"))
+        let fetcher = GLMQuotaFetcher(
+            openCode: store,
+            apiClient: APIClient(session: makeStubbedSession())
+        )
+        var callCount = 0
+        MockURLProtocol.handler = { req in
+            callCount += 1
+            let code = callCount == 1 ? 401 : 500
+            let resp = HTTPURLResponse(url: req.url!, statusCode: code, httpVersion: nil, headerFields: nil)!
+            return (Data(), resp)
+        }
+        let quota = await fetcher.fetch()
+        #expect(!quota.success)
+        #expect(quota.credentialStatus == .expired)
+    }
+
+    @Test func glmNonFallbackErrorReturnsImmediately() async throws {
+        // 404 is NOT a fallback trigger per the plan — only 401/403, 5xx, network,
+        // or auth-keyword business errors. So the second host isn't tried.
+        setenv("ZAI_API_KEY", "test-key", 1)
+        defer { unsetenv("ZAI_API_KEY") }
+
+        let store = OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json"))
+        let fetcher = GLMQuotaFetcher(
+            openCode: store,
+            apiClient: APIClient(session: makeStubbedSession())
+        )
+        var callCount = 0
+        MockURLProtocol.handler = { req in
+            callCount += 1
+            // First (and only) host: 404.
+            let resp = HTTPURLResponse(url: req.url!, statusCode: 404, httpVersion: nil, headerFields: nil)!
+            return (Data(), resp)
+        }
+        let quota = await fetcher.fetch()
+        #expect(!quota.success)
+        #expect(callCount == 1)
+        #expect(quota.credentialMessage?.contains("HTTP 404") == true)
+    }
+
+    // MARK: - Kimi
+
+    @Test func kimiParsesTwoTiers() async throws {
+        setenv("KIMI_API_KEY", "test-key", 1)
+        defer { unsetenv("KIMI_API_KEY") }
+
+        let store = OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json"))
+        let fetcher = KimiQuotaFetcher(
+            openCode: store,
+            apiClient: APIClient(session: makeStubbedSession())
+        )
+        MockURLProtocol.handler = { req in
+            #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer test-key")
+            let body = """
+            {"limits":[{"detail":{"limit":100.0,"remaining":38.0,"resetTime":"2026-06-16T14:30:00Z"}}],
+             "usage":{"limit":500.0,"remaining":295.0,"resetTime":"2026-06-20T00:00:00Z"}}
+            """
+            let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(body.utf8), resp)
+        }
+        let quota = await fetcher.fetch()
+        #expect(quota.success)
+        #expect(quota.tiers.count == 2)
+        #expect(quota.tiers[0].name == QuotaTier.fiveHour)
+        #expect(quota.tiers[0].utilization == 62.0)
+        #expect(quota.tiers[1].name == QuotaTier.weeklyLimit)
+        #expect(quota.tiers[1].utilization == 41.0)
+    }
+
+    @Test func kimiNoCredentialsReturnsNotFound() async {
+        unsetenv("MOONSHOT_API_KEY")
+        unsetenv("KIMI_API_KEY")
+        let store = OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json"))
+        let fetcher = KimiQuotaFetcher(
+            openCode: store,
+            apiClient: APIClient(session: makeStubbedSession())
+        )
+        let quota = await fetcher.fetch()
+        #expect(quota.credentialStatus == .notFound)
+    }
+
+    @Test func kimiHTTP401ReturnsExpired() async throws {
+        setenv("KIMI_API_KEY", "test-key", 1)
+        defer { unsetenv("KIMI_API_KEY") }
+
+        let store = OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json"))
+        let fetcher = KimiQuotaFetcher(
+            openCode: store,
+            apiClient: APIClient(session: makeStubbedSession())
+        )
+        MockURLProtocol.handler = { _ in
+            let resp = HTTPURLResponse(url: URL(string: "https://example.com")!, statusCode: 401, httpVersion: nil, headerFields: nil)!
+            return (Data(), resp)
+        }
+        let quota = await fetcher.fetch()
+        #expect(quota.credentialStatus == .expired)
+    }
+
+    // MARK: - MiniMax
+
+    @Test func minimaxParsesGeneralModelAndSkipsVideo() async throws {
+        let fetcher = MiniMaxQuotaFetcher(
+            apiClient: APIClient(session: makeStubbedSession()),
+            env: { "test-key" }
+        )
+        MockURLProtocol.handler = { _ in
+            let body = """
+            {"model_remains":[
+              {"model_name":"general","current_interval_remaining_percent":23.0,"current_weekly_status":1,"current_weekly_remaining_percent":72.0,"end_time":1718500000000,"weekly_end_time":1718900000000},
+              {"model_name":"video","current_interval_remaining_percent":10.0,"current_weekly_status":1,"current_weekly_remaining_percent":20.0,"end_time":1718500000000,"weekly_end_time":1718900000000}
+            ]}
+            """
+            let resp = HTTPURLResponse(url: URL(string: "https://example.com")!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(body.utf8), resp)
+        }
+        let quota = await fetcher.fetch()
+        #expect(quota.success)
+        #expect(quota.tiers.count == 2)
+        #expect(quota.tiers[0].name == QuotaTier.fiveHour)
+        #expect(quota.tiers[0].utilization == 77.0)
+        #expect(quota.tiers[1].name == QuotaTier.weeklyLimit)
+        #expect(quota.tiers[1].utilization == 28.0)
+    }
+
+    @Test func minimaxNullModelRemainsReturnsEmpty() async throws {
+        let fetcher = MiniMaxQuotaFetcher(
+            apiClient: APIClient(session: makeStubbedSession()),
+            env: { "test-key" }
+        )
+        MockURLProtocol.handler = { _ in
+            let body = """
+            {"model_remains":null}
+            """
+            let resp = HTTPURLResponse(url: URL(string: "https://example.com")!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(body.utf8), resp)
+        }
+        let quota = await fetcher.fetch()
+        #expect(quota.success)
+        #expect(quota.tiers.isEmpty)
+    }
+
+    @Test func minimaxMissingModelRemainsKey() async throws {
+        let fetcher = MiniMaxQuotaFetcher(
+            apiClient: APIClient(session: makeStubbedSession()),
+            env: { "test-key" }
+        )
+        MockURLProtocol.handler = { _ in
+            let body = """
+            {"unrelated":{}}
+            """
+            let resp = HTTPURLResponse(url: URL(string: "https://example.com")!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(body.utf8), resp)
+        }
+        let quota = await fetcher.fetch()
+        #expect(quota.success)
+        #expect(quota.tiers.isEmpty)
+    }
+
+    @Test func minimaxWeeklyStatusThreeSkipsWeeklyTier() async throws {
+        let fetcher = MiniMaxQuotaFetcher(
+            apiClient: APIClient(session: makeStubbedSession()),
+            env: { "test-key" }
+        )
+        MockURLProtocol.handler = { _ in
+            let body = """
+            {"model_remains":[
+              {"model_name":"general","current_interval_remaining_percent":50.0,"current_weekly_status":3,"current_weekly_remaining_percent":72.0,"end_time":1718500000000}
+            ]}
+            """
+            let resp = HTTPURLResponse(url: URL(string: "https://example.com")!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(body.utf8), resp)
+        }
+        let quota = await fetcher.fetch()
+        #expect(quota.tiers.count == 1)
+        #expect(quota.tiers[0].name == QuotaTier.fiveHour)
+    }
+
+    @Test func minimaxWeeklyStatusOneButNullRemaining() async throws {
+        let fetcher = MiniMaxQuotaFetcher(
+            apiClient: APIClient(session: makeStubbedSession()),
+            env: { "test-key" }
+        )
+        MockURLProtocol.handler = { _ in
+            let body = """
+            {"model_remains":[
+              {"model_name":"general","current_interval_remaining_percent":50.0,"current_weekly_status":1,"weekly_end_time":1718900000000}
+            ]}
+            """
+            let resp = HTTPURLResponse(url: URL(string: "https://example.com")!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(body.utf8), resp)
+        }
+        let quota = await fetcher.fetch()
+        #expect(quota.tiers.count == 1)
+    }
+
+    @Test func minimaxWeeklyStatusTwoSkipsWeeklyTier() async throws {
+        let fetcher = MiniMaxQuotaFetcher(
+            apiClient: APIClient(session: makeStubbedSession()),
+            env: { "test-key" }
+        )
+        MockURLProtocol.handler = { _ in
+            let body = """
+            {"model_remains":[
+              {"model_name":"general","current_interval_remaining_percent":50.0,"current_weekly_status":2,"current_weekly_remaining_percent":72.0,"end_time":1718500000000}
+            ]}
+            """
+            let resp = HTTPURLResponse(url: URL(string: "https://example.com")!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(body.utf8), resp)
+        }
+        let quota = await fetcher.fetch()
+        #expect(quota.tiers.count == 1)
+    }
+
+    @Test func minimaxEmptyModelRemainsArray() async throws {
+        let fetcher = MiniMaxQuotaFetcher(
+            apiClient: APIClient(session: makeStubbedSession()),
+            env: { "test-key" }
+        )
+        MockURLProtocol.handler = { _ in
+            let body = """
+            {"model_remains":[]}
+            """
+            let resp = HTTPURLResponse(url: URL(string: "https://example.com")!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(body.utf8), resp)
+        }
+        let quota = await fetcher.fetch()
+        #expect(quota.success)
+        #expect(quota.tiers.isEmpty)
+    }
+
+    @Test func minimaxNoAPIKeyReturnsNotFound() async {
+        let fetcher = MiniMaxQuotaFetcher(
+            apiClient: APIClient(session: makeStubbedSession()),
+            env: { nil }
+        )
+        let quota = await fetcher.fetch()
+        #expect(quota.credentialStatus == .notFound)
+    }
+
+    @Test func minimaxHTTP401ReturnsExpired() async throws {
+        let fetcher = MiniMaxQuotaFetcher(
+            apiClient: APIClient(session: makeStubbedSession()),
+            env: { "test-key" }
+        )
+        MockURLProtocol.handler = { _ in
+            let resp = HTTPURLResponse(url: URL(string: "https://example.com")!, statusCode: 401, httpVersion: nil, headerFields: nil)!
+            return (Data(), resp)
+        }
+        let quota = await fetcher.fetch()
+        #expect(quota.credentialStatus == .expired)
+    }
+}

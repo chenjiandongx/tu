@@ -31,6 +31,16 @@ final class GLMQuotaFetcher: QuotaFetcher {
             "https://api.z.ai",
             "https://open.bigmodel.cn"
         ]
+        // Priority: auth (1) > server (2) > network (3). Lowest wins.
+        func priority(_ q: SubscriptionQuota) -> Int {
+            if q.credentialStatus == .expired { return 1 }
+            if let msg = q.credentialMessage {
+                if msg.hasPrefix("Network error") { return 3 }
+                if msg.hasPrefix("API error (HTTP 5") { return 2 }
+            }
+            return 4
+        }
+
         var firstError: SubscriptionQuota?
         for host in hosts {
             let result = await querySingleHost(host: host, key: key)
@@ -38,7 +48,9 @@ final class GLMQuotaFetcher: QuotaFetcher {
                 return result
             }
             if shouldFallBack(result) {
-                if firstError == nil { firstError = result }
+                if firstError == nil || priority(result) < priority(firstError!) {
+                    firstError = result
+                }
                 continue
             }
             return result
@@ -49,18 +61,12 @@ final class GLMQuotaFetcher: QuotaFetcher {
     private func shouldFallBack(_ result: SubscriptionQuota) -> Bool {
         // Auth failures → try second host (different account might be configured).
         if result.credentialStatus == .expired { return true }
-        // 5xx / network errors map to message starting with "Network" or "API error (HTTP 5".
-        if let msg = result.credentialMessage {
-            if msg.contains("Network error") { return true }
-            if let code = msg.range(of: "HTTP (5") {
-                _ = code
-                return true
-            }
-        }
+        guard let msg = result.credentialMessage else { return false }
+        // Network error or HTTP 5xx.
+        if msg.hasPrefix("Network error") { return true }
+        if msg.hasPrefix("API error (HTTP 5") { return true }
         // 200 with success:false + auth keyword in msg.
-        if let msg = result.credentialMessage,
-           msg.hasPrefix("API error:"),
-           isAuthKeyword(msg) {
+        if msg.hasPrefix("API error:"), isAuthKeyword(msg) {
             return true
         }
         return false
