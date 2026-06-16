@@ -76,4 +76,3 @@ enum TimeRange: Equatable, Hashable, Sendable {
 
 /// Index of the trailing "Custom…" menu item in TimeRangePicker.
 let timeRangeCustomItemIndex = TimeRange.presets.count + 1
-
