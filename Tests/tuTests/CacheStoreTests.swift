@@ -406,6 +406,55 @@ import SQLite3
     #expect(after.dailyUsage(agent: .claudeCode)["2026-06-05"] == nil)
 }
 
+@Test func testCacheStoreLastScanTimeAgentIsolation() {
+    let cache = CacheStore(dbPath: ":memory:")
+
+    // Empty cache → nil for every agent
+    #expect(cache.lastScanTime(agent: .openCode) == nil)
+    #expect(cache.lastScanTime(agent: .codex) == nil)
+
+    // Seed a scan for .openCode via applyIncrementalUpdate (which calls markFilesScanned)
+    let msg = AssistantMessage(agent: .openCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "ls1", filePath: "/db/opencode.db", timestamp: 0)
+    cache.applyIncrementalUpdate(changedFiles: [(path: "/db/opencode.db", mtime: 1000)], deletedFiles: [], newMessages: [msg], agent: .openCode, fullReplace: true)
+
+    // .openCode now has a scan time; .codex stays nil
+    #expect(cache.lastScanTime(agent: .openCode) != nil)
+    #expect(cache.lastScanTime(agent: .codex) == nil)
+}
+
+@Test func testCacheStoreIncrementalUpsertPreservesOtherKeys() {
+    let cache = CacheStore(dbPath: ":memory:")
+
+    let initial = AssistantMessage(agent: .openCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "A", filePath: "/db/opencode.db", timestamp: 0)
+    cache.applyIncrementalUpdate(changedFiles: [(path: "/db/opencode.db", mtime: 1000)], deletedFiles: [], newMessages: [initial], agent: .openCode, fullReplace: true)
+
+    // Incremental upsert with a different dedupKey — full-replace path would wipe the agent's rows,
+    // but fullReplace=false must leave A in place and only insert B.
+    let incremental = AssistantMessage(agent: .openCode, date: "2026-06-06", hour: 11, sessionId: "s2", projectPath: "/b", model: "m2", inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "B", filePath: "/db/opencode.db", timestamp: 0)
+    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [incremental], agent: .openCode, fullReplace: false)
+
+    let breakdown = cache.dailyUsageWithBreakdown()
+    #expect(breakdown["2026-06-05"]?.inputTokens == 100)
+    #expect(breakdown["2026-06-06"]?.inputTokens == 200)
+}
+
+@Test func testCacheStoreIncrementalUpsertReplacesSameKey() {
+    let cache = CacheStore(dbPath: ":memory:")
+
+    let initial = AssistantMessage(agent: .openCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "A", filePath: "/db/opencode.db", timestamp: 0)
+    cache.applyIncrementalUpdate(changedFiles: [(path: "/db/opencode.db", mtime: 1000)], deletedFiles: [], newMessages: [initial], agent: .openCode, fullReplace: true)
+
+    // Incremental upsert with the SAME dedupKey but different token counts — INSERT OR REPLACE
+    // on (dedup_key, agent) PK should overwrite, not duplicate.
+    let updated = AssistantMessage(agent: .openCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 500, outputTokens: 50, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "A", filePath: "/db/opencode.db", timestamp: 0)
+    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [updated], agent: .openCode, fullReplace: false)
+
+    let breakdown = cache.dailyUsageWithBreakdown()
+    #expect(breakdown["2026-06-05"]?.inputTokens == 500)
+    #expect(breakdown["2026-06-05"]?.outputTokens == 50)
+    #expect(breakdown["2026-06-05"]?.sessionCount == 1)
+}
+
 private func overwriteUserVersion(_ path: String, _ version: Int32) {
     var db: OpaquePointer?
     guard sqlite3_open(path, &db) == SQLITE_OK, let db else { return }
