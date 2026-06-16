@@ -55,8 +55,9 @@ clean: ## Remove build artifacts
 test: ## Run tests
 	swift test
 
-check: ## Run tests + build (pre-push validation)
-check: test build
+check: ## Run lint + tests + build (pre-push validation)
+	swiftlint lint --strict
+	$(MAKE) test build
 
 # ── Lint ──
 
