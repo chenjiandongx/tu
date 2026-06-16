@@ -20,11 +20,29 @@ final class OpenCodeAuthStore: Sendable {
         return entry["key"]
     }
 
+    // Parse each entry independently — a single mixed-type entry (e.g. OAuth
+    // entries with `expires: <int>`) would break an `as? [String: [String: String]]`
+    // cast on the whole dict and silently wipe all entries.
     private static func load(at url: URL?) -> [String: [String: String]] {
-        guard let url, let data = try? Data(contentsOf: url) else { return [:] }
-        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: [String: String]]
+        guard let url, let data = try? Data(contentsOf: url),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return [:] }
-        return obj
+        var result: [String: [String: String]] = [:]
+        for (key, value) in obj {
+            if let entry = value as? [String: Any] {
+                var stringEntry: [String: String] = [:]
+                for (k, v) in entry {
+                    if let s = v as? String {
+                        stringEntry[k] = s
+                    } else {
+                        // Coerce non-strings (e.g. int expires) so they survive.
+                        stringEntry[k] = "\(v)"
+                    }
+                }
+                result[key] = stringEntry
+            }
+        }
+        return result
     }
 
     // Resolution order: $XDG_DATA_HOME → ~/Library/Application Support → ~/.local/share.
