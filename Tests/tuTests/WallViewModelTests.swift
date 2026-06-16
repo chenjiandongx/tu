@@ -16,7 +16,7 @@ private func daysAgo(_ n: Int) -> String {
 }
 
 private func makeMessage(
-    agent: Agent,
+    agent: Agent = .claudeCode,
     date: String,
     hour: Int,
     sessionId: String,
