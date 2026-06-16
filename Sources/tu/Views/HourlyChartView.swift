@@ -30,6 +30,7 @@ struct HourlyChartView: View {
             Canvas { context, _ in
                 let values = fullData.map { $0.value(for: metric) }
                 let maxValue = max(values.max() ?? 1, 1)
+                // 23 strides place 24 points (0..23) flush with left/right plot edges; NOT 24.
                 let xStep = plotWidth / 23.0
                 let yTickStride = niceTickStride(ceiling: maxValue, targetCount: 3)
 
@@ -151,6 +152,7 @@ struct HourlyChartView: View {
             .clipShape(RoundedRectangle(cornerRadius: 4))
     }
 
+    // Rounds raw stride to a "nice" 2/5/10 multiple of a power of ten so y-axis ticks land on human-friendly values.
     private func niceTickStride(ceiling maxValue: Int, targetCount: Int) -> Int {
         guard maxValue > 0 else { return 1 }
         let raw = maxValue / targetCount

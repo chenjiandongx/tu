@@ -19,7 +19,8 @@ enum Metric: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .totalTokens: usage.totalTokens
         case .requestCount: usage.requestCount
-        case .cost: Int(usage.costUSD * 1_000_000) // micro-USD: avoids float rounding in SQLite INTEGER
+        // micro-USD so WallDataBuilder.classifyMetricValues can bucket on Int without float artifacts.
+        case .cost: Int(usage.costUSD * 1_000_000)
         }
     }
 
@@ -27,7 +28,7 @@ enum Metric: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .totalTokens: usage.totalTokens
         case .requestCount: usage.requestCount
-        case .cost: Int(usage.costUSD * 1_000_000) // micro-USD
+        case .cost: Int(usage.costUSD * 1_000_000) // micro-USD; see above
         }
     }
 }

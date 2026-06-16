@@ -2,6 +2,7 @@ import Foundation
 import SQLite3
 import os
 
+// SQLITE_TRANSIENT: tells SQLite to copy bound text. -1 reinterpretation because the C macro isn't imported.
 private let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 final class CacheStore: @unchecked Sendable {
@@ -122,6 +123,7 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_project ON parsed_messages (proje
         }
 
         self.db = db
+        // 5s busy timeout only for the on-disk production DB; in-memory test DBs are single-connection and the timeout would mask test deadlocks.
         if dbPath == nil { sqlite3_busy_timeout(db, 5000) }
         createSchema()
         exec("PRAGMA user_version = \(Self.schemaVersion)")
@@ -262,7 +264,6 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_project ON parsed_messages (proje
             sqlite3_finalize(activeStmt)
         }
 
-        // Daily usage — GROUP_CONCAT collects sets in the same query
         let dailySQL = """
             SELECT date,
                    SUM(input_tokens), SUM(output_tokens),
@@ -310,7 +311,6 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_project ON parsed_messages (proje
             sqlite3_reset(upsertStmt)
         }
 
-        // Cost computation — group by date + normalized_model
         computeCosts(
             agent: agent,
             groupBy: "date",

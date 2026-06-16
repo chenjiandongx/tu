@@ -38,7 +38,6 @@ struct ClaudeCodeProvider: AgentProvider {
     }
 }
 
-// Stateless file parser — safe to call from any task
 private enum FileParser {
 
     static func parseFile(_ fileURL: URL) throws -> [AssistantMessage] {
@@ -54,6 +53,7 @@ private enum FileParser {
         let newline = UInt8(ascii: "\n")
 
         while true {
+            // 64 KiB matches typical filesystem block size; amortizes read() without bloating peak buffer on huge rollouts.
             let chunk = handle.readData(ofLength: 64 * 1024)
             if chunk.isEmpty && buffer.isEmpty { break }
             buffer.append(chunk)
@@ -101,6 +101,7 @@ private enum FileParser {
         _ lineData: Data, filePath: String,
         fmtFull: ISO8601DateFormatter, fmtBasic: ISO8601DateFormatter
     ) -> (msg: AssistantMessage, outputTokens: Int, hasStopReason: Bool)? {
+        // 30B is the shortest valid assistant envelope ({"type":"assistant","message":{}} is 31B); shorter lines are noise/partial.
         guard lineData.count > 30 else { return nil }
 
         guard let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
