@@ -57,6 +57,8 @@ private struct CodexFileParser {
     }
 
     private let filePath: String
+    private let fmtFull: ISO8601DateFormatter
+    private let fmtBasic: ISO8601DateFormatter
     private var sessionId: String
     private var projectPath: String
     private var lastModel: String
@@ -65,6 +67,10 @@ private struct CodexFileParser {
 
     init(fileURL: URL) {
         self.filePath = fileURL.path
+        // ISO8601DateFormatter is not Sendable; allocate once per file in init so makeMessage
+        // doesn't pay the cost on every token-count event. Matches ClaudeCodeProvider pattern.
+        self.fmtFull = TimestampFormatters.full
+        self.fmtBasic = TimestampFormatters.basic
         self.sessionId = fileURL.deletingPathExtension().lastPathComponent
         self.projectPath = ""
         self.lastModel = ""
@@ -219,7 +225,7 @@ private struct CodexFileParser {
         rawTimestampValue: Any?, rawTimestamp: String, model: String,
         inputTokens: Int, outputTokens: Int, cacheCreation: Int, cacheRead: Int
     ) -> AssistantMessage? {
-        guard let parsed = parseTimestamp(rawTimestampValue, formatterFull: TimestampFormatters.full, formatterBasic: TimestampFormatters.basic),
+        guard let parsed = parseTimestamp(rawTimestampValue, formatterFull: fmtFull, formatterBasic: fmtBasic),
               !parsed.date.isEmpty else {
             return nil
         }
