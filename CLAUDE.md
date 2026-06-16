@@ -32,6 +32,7 @@ make restart        # Restart the app
 - Instructions in this file take precedence over any skill or agent workflow. When a skill's instructions conflict, follow this file
 - Cache DB is fully rebuildable from source files; schema changes go directly in `createSchema()` without migration
 - Comments explain **why**, not **what**: drop inline WHAT-comments that restate the line below (e.g. `// Clamp x to stay within width`), keep rationale for non-obvious decisions (magic-number anchors, by-design defaults, domain filters, invariant guards, dedup precedence). `// MARK: -` is allowed as a structured Xcode jump-bar anchor, not a prose banner.
+- **Tests exercise real types, not stubs**: drive `AgentProvider` / `CacheStore` with JSONL fixtures and raw SQL rows on `:memory:`. Stubs short-circuit the parser and silently hide regressions.
 
 ## Commit Conventions
 
@@ -87,7 +88,7 @@ Why this change is needed, the problem, motivation, or intended outcome.
 
 **Files:** `path/to/FileA.swift`, `path/to/FileB.swift`
 **Goal:** one sentence describing the verifiable outcome
-**Validation:** `make test` / `make build` / manual check
+**Validation:** `make lint` / `make test` / `make build` / manual check
 
 ### Changes
 - Add `TypeName` with properties X, Y, Z
@@ -112,16 +113,16 @@ For each phase, execute all four steps **before moving to the next phase**:
 
 1. **Implement** the changes described in the phase.
 2. **Verify** the phase goal is met:
-   - All changes: `make test` then `make build`. Both must pass.
+   - All changes: `make lint` (auto-fix style), then `make test`, then `make build`. All must pass.
    - UI changes: additionally run `make reload`, wait 5s for data to load, then `make screenshot` and inspect `/tmp/tu-screenshot.png` via the Read tool.
-   - If tests or build fail, fix before proceeding to the next phase.
+   - If any step fails, fix before proceeding to the next phase.
 3. **Commit** with a message following the Commit Conventions format. Do not batch multiple phases into one commit.
 
 ### 3. Post-Plan
 
 After all phases are complete:
 
-1. **Verify** with a final `make test && make build` to confirm everything works together.
+1. **Verify** with a final `make lint && make test && make build` to confirm everything works together.
 2. **Review** all changes with at least two passes. First pass: run `/code-review` for bugs, logic errors, and correctness. Second pass: run `/simplify` for project conventions, code style, and simplicity.
 3. **Summarize** by reviewing all commits end-to-end (`git log` + `git diff`) and output what was built, key decisions, files modified, and suggested next steps.
 4. **Close** by updating the plan-level status to `[√]`.
