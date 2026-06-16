@@ -54,20 +54,6 @@ struct MenuBarView: View {
                         ),
                         onChooseCustom: { showCustomRangePopover = true }
                     )
-                    .popover(isPresented: $showCustomRangePopover) {
-                        let initial = customRangeInitial()
-                        CustomRangePopover(
-                            initialStart: initial.start,
-                            initialEnd: initial.end,
-                            onApply: { s, e in
-                                vm.changeTimeRange(.custom(start: s, end: e))
-                                showCustomRangePopover = false
-                            },
-                            onCancel: { showCustomRangePopover = false }
-                        )
-                        .frame(width: 240)
-                        .padding(12)
-                    }
                 }
 
                 Button {
@@ -85,6 +71,20 @@ struct MenuBarView: View {
                         }
                 }
                 .buttonStyle(.plain)
+            }
+            .popover(isPresented: $showCustomRangePopover, arrowEdge: .top) {
+                let initial = customRangeInitial()
+                CustomRangePopover(
+                    initialStart: initial.start,
+                    initialEnd: initial.end,
+                    onApply: { s, e in
+                        vm.changeTimeRange(.custom(start: s, end: e))
+                        showCustomRangePopover = false
+                    },
+                    onCancel: { showCustomRangePopover = false }
+                )
+                .frame(width: 280)
+                .padding(14)
             }
 
             if vm.selectedTab == .token {
