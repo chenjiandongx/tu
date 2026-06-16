@@ -78,6 +78,28 @@ private func writeFile(_ dir: URL, name: String, content: String) throws -> URL 
     #expect(messages.isEmpty)
 }
 
+@Test func testClaudeCodeParserShapeGuards() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    // (a) short noise line under the >30 floor — dropped by the byte guard
+    // (b) well-formed assistant with input=0, output=0 — dropped by the token guard
+    // (c) legal assistant line with NO trailing newline — emitted via the trailing-buffer flush
+    let shortLine = "{\"a\":1}"
+    let zeroTokenLine = "{\"type\":\"assistant\",\"timestamp\":\"2026-06-05T12:00:00.000Z\",\"sessionId\":\"s1\",\"message\":{\"id\":\"msg_zero\",\"model\":\"claude-sonnet-4-20250514\",\"stop_reason\":\"end_turn\",\"usage\":{\"input_tokens\":0,\"output_tokens\":0,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0}}}"
+    let validNoTrailingNewline = "{\"type\":\"assistant\",\"timestamp\":\"2026-06-05T12:00:00.000Z\",\"sessionId\":\"s1\",\"message\":{\"id\":\"msg_ok\",\"model\":\"claude-sonnet-4-20250514\",\"stop_reason\":\"end_turn\",\"usage\":{\"input_tokens\":100,\"output_tokens\":10,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0}}}"
+
+    let content = shortLine + "\n" + zeroTokenLine + "\n" + validNoTrailingNewline
+    let fileURL = try writeFile(dir, name: "shapes.jsonl", content: content)
+
+    let provider = ClaudeCodeProvider(projectsBaseURL: dir)
+    let messages = try await provider.parseFiles([(path: fileURL.path, mtime: 100)])
+
+    #expect(messages.count == 1)
+    #expect(messages[0].dedupKey == "msg_ok")
+    #expect(messages[0].inputTokens == 100)
+}
+
 // MARK: - Codex Cross-File Dedup Tests
 
 @Test func testCodexCrossFileDedup() async throws {
@@ -212,4 +234,76 @@ private func writeFile(_ dir: URL, name: String, content: String) throws -> URL 
     let allFiles = provider.enumerateFiles()
     #expect(allFiles.count == 1)
     #expect(URL(fileURLWithPath: allFiles[0].path).lastPathComponent == "active.jsonl")
+}
+
+// MARK: - Codex Cumulative Delta Math
+
+@Test func testCodexCumulativeDeltaOnCounterRegression() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    // Event 2's input counter (800) is LOWER than event 1's (1000) — simulates a
+    // Codex restart mid-session. The max(0, deltaInput) guard must clamp to 0
+    // instead of going negative and corrupting downstream aggregates.
+    let session = """
+    {"type":"session_meta","payload":{"id":"session-abc","cwd":"/project"}}
+    {"type":"event_msg","timestamp":"2026-06-05T10:00:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000,"cached_input_tokens":0,"output_tokens":100,"reasoning_output_tokens":0}}}}
+    {"type":"event_msg","timestamp":"2026-06-05T10:01:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":800,"cached_input_tokens":0,"output_tokens":200,"reasoning_output_tokens":0}}}}
+    """
+
+    _ = try writeFile(dir, name: "session.jsonl", content: session)
+    let provider = CodexProvider(sessionsBaseURL: dir, archivedSessionsBaseURL: nonExistentSibling(of: dir))
+    let messages = try await provider.parseFiles(provider.enumerateFiles())
+
+    // Event 1 emits via the fresh branch; event 2 emits because deltaOutput=100>0.
+    #expect(messages.count == 2)
+    let deltaMsg = messages[1]
+    // deltaInput = max(0, 800-1000) = 0 → inputTokens stays at 0 (not -200).
+    #expect(deltaMsg.inputTokens == 0)
+    #expect(deltaMsg.outputTokens == 100)
+}
+
+@Test func testCodexCachedDeltaClampedToInputDelta() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    // Event 2's cached counter jumps 0 → 2000 while input only moves 1000 → 1500
+    // (deltaInput=500). The min(deltaCached, deltaInput) invariant must clamp
+    // cacheRead to 500 so cached never exceeds input in a single delta.
+    let session = """
+    {"type":"session_meta","payload":{"id":"session-abc","cwd":"/project"}}
+    {"type":"event_msg","timestamp":"2026-06-05T10:00:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000,"cached_input_tokens":0,"output_tokens":0,"reasoning_output_tokens":0}}}}
+    {"type":"event_msg","timestamp":"2026-06-05T10:01:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1500,"cached_input_tokens":2000,"output_tokens":0,"reasoning_output_tokens":0}}}}
+    """
+
+    _ = try writeFile(dir, name: "session.jsonl", content: session)
+    let provider = CodexProvider(sessionsBaseURL: dir, archivedSessionsBaseURL: nonExistentSibling(of: dir))
+    let messages = try await provider.parseFiles(provider.enumerateFiles())
+
+    #expect(messages.count == 2)
+    let deltaMsg = messages[1]
+    #expect(deltaMsg.cacheReadTokens == 500) // clamped from raw 2000
+    #expect(deltaMsg.inputTokens == 0)       // 500 - 500 = 0
+}
+
+@Test func testCodexReasoningFoldedIntoOutputDelta() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    // Codex tracks reasoning_output_tokens separately but they're billed/displayed
+    // as output. The delta math must add reasoning delta to output delta.
+    let session = """
+    {"type":"session_meta","payload":{"id":"session-abc","cwd":"/project"}}
+    {"type":"event_msg","timestamp":"2026-06-05T10:00:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000,"cached_input_tokens":0,"output_tokens":100,"reasoning_output_tokens":0}}}}
+    {"type":"event_msg","timestamp":"2026-06-05T10:01:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1500,"cached_input_tokens":0,"output_tokens":200,"reasoning_output_tokens":50}}}}
+    """
+
+    _ = try writeFile(dir, name: "session.jsonl", content: session)
+    let provider = CodexProvider(sessionsBaseURL: dir, archivedSessionsBaseURL: nonExistentSibling(of: dir))
+    let messages = try await provider.parseFiles(provider.enumerateFiles())
+
+    #expect(messages.count == 2)
+    let deltaMsg = messages[1]
+    // deltaOutput = (200-100) + (50-0) = 150
+    #expect(deltaMsg.outputTokens == 150)
 }
