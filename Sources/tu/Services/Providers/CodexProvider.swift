@@ -47,7 +47,7 @@ struct CodexProvider: AgentProvider {
     }
 }
 
-private enum CodexFileParser {
+private struct CodexFileParser {
 
     struct CumulativeTokens {
         var input: Int = 0
@@ -56,19 +56,31 @@ private enum CodexFileParser {
         var reasoningOutput: Int = 0
     }
 
+    private let filePath: String
+    private var sessionId: String
+    private var projectPath: String
+    private var lastModel: String
+    private var prevTotal: CumulativeTokens?
+    private var messages: [AssistantMessage]
+
+    init(fileURL: URL) {
+        self.filePath = fileURL.path
+        self.sessionId = fileURL.deletingPathExtension().lastPathComponent
+        self.projectPath = ""
+        self.lastModel = ""
+        self.prevTotal = nil
+        self.messages = []
+    }
+
     static func parseFile(_ fileURL: URL) throws -> [AssistantMessage] {
-        let handle = try FileHandle(forReadingFrom: fileURL)
+        var parser = CodexFileParser(fileURL: fileURL)
+        return try parser.run()
+    }
+
+    private mutating func run() throws -> [AssistantMessage] {
+        let handle = try FileHandle(forReadingFrom: URL(fileURLWithPath: filePath))
         defer { try? handle.close() }
-        let filePath = fileURL.path
 
-        let fmtFull = TimestampFormatters.full
-        let fmtBasic = TimestampFormatters.basic
-
-        var sessionId = fileURL.deletingPathExtension().lastPathComponent
-        var projectPath = ""
-        var lastModel = ""
-        var messages: [AssistantMessage] = []
-        var prevTotal: CumulativeTokens?
         var buffer = Data()
         let newline = UInt8(ascii: "\n")
 
@@ -81,9 +93,7 @@ private enum CodexFileParser {
                 let lineData = buffer[..<newlineIndex]
                 buffer = buffer[(newlineIndex + 1)...]
                 if !lineData.isEmpty, let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] {
-                    processLine(json, filePath: filePath, sessionId: &sessionId,
-                                projectPath: &projectPath, lastModel: &lastModel,
-                                prevTotal: &prevTotal, messages: &messages, fmtFull: fmtFull, fmtBasic: fmtBasic)
+                    processLine(json)
                 }
             }
 
@@ -91,25 +101,13 @@ private enum CodexFileParser {
         }
 
         if !buffer.isEmpty, let json = try? JSONSerialization.jsonObject(with: buffer) as? [String: Any] {
-            processLine(json, filePath: filePath, sessionId: &sessionId,
-                        projectPath: &projectPath, lastModel: &lastModel,
-                        prevTotal: &prevTotal, messages: &messages, fmtFull: fmtFull, fmtBasic: fmtBasic)
+            processLine(json)
         }
 
         return messages
     }
 
-    private static func processLine(
-        _ json: [String: Any],
-        filePath: String,
-        sessionId: inout String,
-        projectPath: inout String,
-        lastModel: inout String,
-        prevTotal: inout CumulativeTokens?,
-        messages: inout [AssistantMessage],
-        fmtFull: ISO8601DateFormatter,
-        fmtBasic: ISO8601DateFormatter
-    ) {
+    private mutating func processLine(_ json: [String: Any]) {
         let type = json["type"] as? String ?? ""
 
         if type == "session_meta",
@@ -134,7 +132,7 @@ private enum CodexFileParser {
         if let source = payload["source"] as? [String: Any], source["subagent"] != nil { return }
 
         let info = payload["info"] as? [String: Any] ?? [:]
-        let model = extractModel(from: info, payload: payload, fallback: lastModel)
+        let model = Self.extractModel(from: info, payload: payload, fallback: lastModel)
         let rawTimestampValue = json["timestamp"]
         let rawTimestamp: String
         if let ts = rawTimestampValue as? String {
@@ -166,10 +164,9 @@ private enum CodexFileParser {
 
                 if deltaInput > 0 || deltaOutput > 0 {
                     if let msg = makeMessage(
-                        rawTimestampValue: rawTimestampValue, rawTimestamp: rawTimestamp, filePath: filePath, sessionId: sessionId, projectPath: projectPath,
+                        rawTimestampValue: rawTimestampValue, rawTimestamp: rawTimestamp,
                         model: model, inputTokens: max(0, deltaInput - deltaCached),
-                        outputTokens: deltaOutput, cacheCreation: 0, cacheRead: deltaCached,
-                        fmtFull: fmtFull, fmtBasic: fmtBasic
+                        outputTokens: deltaOutput, cacheCreation: 0, cacheRead: deltaCached
                     ) {
                         messages.append(msg)
                     }
@@ -178,11 +175,10 @@ private enum CodexFileParser {
                 if current.input > 0 || current.output > 0 {
                     let fresh = max(0, current.input - current.cachedInput)
                     if let msg = makeMessage(
-                        rawTimestampValue: rawTimestampValue, rawTimestamp: rawTimestamp, filePath: filePath, sessionId: sessionId, projectPath: projectPath,
+                        rawTimestampValue: rawTimestampValue, rawTimestamp: rawTimestamp,
                         model: model, inputTokens: fresh,
                         outputTokens: current.output + current.reasoningOutput,
-                        cacheCreation: 0, cacheRead: current.cachedInput,
-                        fmtFull: fmtFull, fmtBasic: fmtBasic
+                        cacheCreation: 0, cacheRead: current.cachedInput
                     ) {
                         messages.append(msg)
                     }
@@ -197,10 +193,9 @@ private enum CodexFileParser {
 
             if rawInput > 0 || output > 0 {
                 if let msg = makeMessage(
-                    rawTimestampValue: rawTimestampValue, rawTimestamp: rawTimestamp, filePath: filePath, sessionId: sessionId, projectPath: projectPath,
+                    rawTimestampValue: rawTimestampValue, rawTimestamp: rawTimestamp,
                     model: model, inputTokens: max(0, rawInput - cachedRead),
-                    outputTokens: output, cacheCreation: 0, cacheRead: cachedRead,
-                    fmtFull: fmtFull, fmtBasic: fmtBasic
+                    outputTokens: output, cacheCreation: 0, cacheRead: cachedRead
                 ) {
                     messages.append(msg)
                 }
@@ -218,12 +213,11 @@ private enum CodexFileParser {
         return "unknown"
     }
 
-    private static func makeMessage(
-        rawTimestampValue: Any?, rawTimestamp: String, filePath: String, sessionId: String, projectPath: String, model: String,
-        inputTokens: Int, outputTokens: Int, cacheCreation: Int, cacheRead: Int,
-        fmtFull: ISO8601DateFormatter, fmtBasic: ISO8601DateFormatter
+    private func makeMessage(
+        rawTimestampValue: Any?, rawTimestamp: String, model: String,
+        inputTokens: Int, outputTokens: Int, cacheCreation: Int, cacheRead: Int
     ) -> AssistantMessage? {
-        guard let parsed = parseTimestamp(rawTimestampValue, formatterFull: fmtFull, formatterBasic: fmtBasic),
+        guard let parsed = parseTimestamp(rawTimestampValue, formatterFull: TimestampFormatters.full, formatterBasic: TimestampFormatters.basic),
               !parsed.date.isEmpty else {
             return nil
         }
