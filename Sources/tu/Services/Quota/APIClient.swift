@@ -28,8 +28,3 @@ final class APIClient: Sendable {
         return URLSession(configuration: config)
     }
 }
-
-enum FetchError: Error, Equatable {
-    case network
-    case nonSuccess(Int)
-}

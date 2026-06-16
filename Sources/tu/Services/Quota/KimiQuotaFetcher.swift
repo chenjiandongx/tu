@@ -39,8 +39,7 @@ final class KimiQuotaFetcher: QuotaFetcher {
             return Self.error(status: .expired, message: "Authentication failed (HTTP \(status))")
         }
         guard (200..<300).contains(status) else {
-            let body = String(data: data, encoding: .utf8) ?? ""
-            return Self.error(status: .valid, message: "API error (HTTP \(status)): \(body)")
+            return Self.error(status: .valid, message: "API error (HTTP \(status))")
         }
 
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {

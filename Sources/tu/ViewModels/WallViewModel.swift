@@ -177,7 +177,11 @@ final class WallViewModel {
     }
 
     func refreshQuotas(for agent: QuotaAgent) async {
-        // Per-agent refresh used by retry buttons and tab-switch staleness check.
+        // Defer if a bulk refresh is in flight — its snapshot would overwrite
+        // ours, losing this single-agent result.
+        while isRefreshingQuotas {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
         guard let fetcher = fetchers.first(where: { $0.agent == agent }) else { return }
         let quota = await fetcher.fetch()
         quotaByAgent[agent] = quota
