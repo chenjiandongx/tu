@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MenuBarView: View {
     @Environment(WallViewModel.self) private var vm
+    @State private var showCustomRangePopover = false
 
     var body: some View {
         VStack(spacing: 8) {
@@ -42,6 +43,30 @@ struct MenuBarView: View {
                             set: { vm.changeMetric($0) }
                         )
                     )
+                } else if vm.selectedTab == .project || vm.selectedTab == .model {
+                    Text("Time:")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                    TimeRangePicker(
+                        selection: Binding(
+                            get: { vm.selectedTimeRange },
+                            set: { vm.changeTimeRange($0) }
+                        ),
+                        onChooseCustom: { showCustomRangePopover = true }
+                    )
+                    .popover(isPresented: $showCustomRangePopover) {
+                        CustomRangePopover(
+                            initialStart: customRangeInitial().start,
+                            initialEnd: customRangeInitial().end,
+                            onApply: { s, e in
+                                vm.changeTimeRange(.custom(start: s, end: e))
+                                showCustomRangePopover = false
+                            },
+                            onCancel: { showCustomRangePopover = false }
+                        )
+                        .frame(width: 240)
+                        .padding(12)
+                    }
                 }
 
                 Button {
@@ -120,6 +145,18 @@ struct MenuBarView: View {
         .task {
             await vm.refresh()
         }
+    }
+
+    // MARK: - Custom range popover initial values
+
+    private func customRangeInitial() -> (start: Date, end: Date) {
+        if case .custom(let s, let e) = vm.selectedTimeRange {
+            return (s, e)
+        }
+        let end = Date()
+        let cal = Calendar(identifier: .gregorian)
+        let start = cal.date(byAdding: .day, value: -29, to: end) ?? end
+        return (start, end)
     }
 
     // MARK: - Summary
