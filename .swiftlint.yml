@@ -1,6 +1,5 @@
 excluded:
   - .build
-  - Tests
 
 opt_in_rules:
   - empty_count
@@ -26,3 +25,4 @@ identifier_name:
 line_length:
   warning: 160
   error: 200
+  ignores_multiline_strings: true
