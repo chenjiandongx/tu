@@ -50,11 +50,9 @@ final class AgentActivityMonitor {
                     provider.anyFileModifiedWithin(threshold: 15, now: now)
                 }
             }
-            for await working in group {
-                if working {
-                    group.cancelAll()
-                    return true
-                }
+            for await working in group where working {
+                group.cancelAll()
+                return true
             }
             return false
         }

@@ -228,7 +228,8 @@ private enum CodexFileParser {
             return nil
         }
 
-        // Codex has no per-message id; this tuple uniquely identifies a token-count emission. cacheCreation is always 0 for Codex (see processLine) so it's omitted for key stability.
+        // Codex has no per-message id; this tuple uniquely identifies a token-count emission.
+        // cacheCreation is always 0 for Codex (see processLine) so it's omitted for key stability.
         let dedupKey = [sessionId, rawTimestamp, model,
                         String(inputTokens), String(outputTokens),
                         String(cacheRead)].joined(separator: "|")
