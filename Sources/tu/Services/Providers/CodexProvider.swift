@@ -213,6 +213,8 @@ private struct CodexFileParser {
         return "unknown"
     }
 
+    // Token-count emission: the 4 token Ints plus 3 metadata fields are inherently coupled here.
+    // swiftlint:disable:next function_parameter_count
     private func makeMessage(
         rawTimestampValue: Any?, rawTimestamp: String, model: String,
         inputTokens: Int, outputTokens: Int, cacheCreation: Int, cacheRead: Int
