@@ -29,9 +29,6 @@ struct TimeRangePicker: NSViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    // Custom… sits after the 4 presets + 1 separator
-    private static let customItemIndex = TimeRange.presets.count + 1
-
     private func rebuildMenu(_ button: NSPopUpButton) {
         let menu = NSMenu()
         for preset in TimeRange.presets {
@@ -47,7 +44,7 @@ struct TimeRangePicker: NSViewRepresentable {
         button.menu = menu
 
         if case .custom = selection {
-            button.selectItem(at: Self.customItemIndex)
+            button.selectItem(at: timeRangeCustomItemIndex)
             // Override the visible title since the menu item is just "Custom…"
             button.title = selection.displayName
         } else if let idx = TimeRange.presets.firstIndex(of: selection) {
@@ -64,7 +61,7 @@ struct TimeRangePicker: NSViewRepresentable {
         @objc func selectionChanged() {
             guard let button else { return }
             let idx = button.indexOfSelectedItem
-            if idx == Self.customItemIndex {
+            if idx == timeRangeCustomItemIndex {
                 // Don't mutate selection; let the parent's updateNSView
                 // restore the previous item via the rebuild above.
                 onChooseCustom?()
@@ -72,7 +69,5 @@ struct TimeRangePicker: NSViewRepresentable {
                 onSelect?(TimeRange.presets[idx])
             }
         }
-
-        static let customItemIndex = TimeRange.presets.count + 1
     }
 }

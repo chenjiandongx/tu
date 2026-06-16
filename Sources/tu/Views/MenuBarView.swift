@@ -154,10 +154,7 @@ struct MenuBarView: View {
         if case .custom(let s, let e) = vm.selectedTimeRange {
             return (s, e)
         }
-        let end = Date()
-        let cal = Calendar(identifier: .gregorian)
-        let start = cal.date(byAdding: .day, value: -29, to: end) ?? end
-        return (start, end)
+        return TimeRange.defaultCustomRange
     }
 
     // MARK: - Summary
