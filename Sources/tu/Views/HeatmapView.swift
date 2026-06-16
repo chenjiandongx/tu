@@ -69,7 +69,6 @@ struct HeatmapView: View {
                 let cellCenterX = CGFloat(col) * step + inset + cellSize / 2
                 let cellTopY = CGFloat(row) * step + inset
 
-                // Clamp tooltip x to stay within the heatmap width
                 let halfTooltip = tooltipSize.width / 2
                 let clampedX = max(halfTooltip, min(cellCenterX, width - halfTooltip))
                 let tooltipY = row == 0 ? cellTopY + cellSize + 4 : cellTopY - tooltipSize.height - 2

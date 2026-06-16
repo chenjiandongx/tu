@@ -77,6 +77,7 @@ final class WallViewModel {
             errorMessage = error.localizedDescription
         }
 
+        // 250ms minimum refresh duration so the reload spinner doesn't flicker on sub-frame incremental updates.
         let remaining = Duration.milliseconds(250) - (ContinuousClock.now - start)
         if remaining > .zero {
             try? await Task.sleep(for: remaining)
@@ -129,6 +130,7 @@ final class WallViewModel {
         // a specific agent, the previous `.all` window stays in use so the heatmap
         // width doesn't jump between agent selections.
         if case .all = selectedAgent {
+            // 26 weeks ≈ 6-month rolling window
             overallDateRange = WallDataBuilder.weekWindow(weekCount: 26)
         }
 
