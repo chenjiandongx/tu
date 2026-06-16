@@ -4,8 +4,19 @@ struct QuotaTabView: View {
     @Environment(WallViewModel.self) private var vm
 
     var body: some View {
+        let visibleCards = QuotaAgent.allCases.compactMap { agent -> (QuotaAgent, SubscriptionQuota)? in
+            guard let quota = vm.quotaByAgent[agent], shouldShow(quota) else { return nil }
+            return (agent, quota)
+        }
+
         if vm.isLoadingQuota && vm.quotaByAgent.isEmpty {
             Text("Loading quota…")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.vertical, 12)
+        } else if visibleCards.isEmpty {
+            Text("No quota data found.\nSupported: Claude, Codex, GLM, Kimi, MiniMax.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .center)
@@ -13,26 +24,21 @@ struct QuotaTabView: View {
         } else {
             ScrollView {
                 VStack(spacing: 8) {
-                    ForEach(QuotaAgent.allCases, id: \.self) { agent in
-                        if let quota = vm.quotaByAgent[agent], shouldShow(quota) {
-                            QuotaProviderCard(agent: agent, quota: quota)
-                        }
+                    ForEach(visibleCards, id: \.0) { agent, quota in
+                        QuotaProviderCard(agent: agent, quota: quota)
                     }
-                    if !vm.quotaByAgent.isEmpty {
-                        footer
-                    }
+                    footer
                 }
             }
             .scrollClipDisabled()
         }
     }
 
-    // Hide cards entirely for notFound/parseError — silent, not error cards.
+    // Show only successful fetches with at least one tier. Failed (network
+    // error, expired token, parse error) and not-configured providers are
+    // hidden — silent, not error cards.
     private func shouldShow(_ quota: SubscriptionQuota) -> Bool {
-        switch quota.credentialStatus {
-        case .notFound, .parseError: return false
-        case .expired, .valid: return true
-        }
+        quota.success && !quota.tiers.isEmpty
     }
 
     private var footer: some View {
@@ -81,12 +87,8 @@ private struct QuotaProviderCard: View {
         VStack(alignment: .leading, spacing: 6) {
             header
 
-            if !quota.success {
-                errorMessage
-            } else {
-                ForEach(quota.tiers) { tier in
-                    QuotaTierRow(tier: tier)
-                }
+            ForEach(quota.tiers) { tier in
+                QuotaTierRow(tier: tier)
             }
         }
         .padding(.horizontal, 10).padding(.vertical, 8)
@@ -100,7 +102,7 @@ private struct QuotaProviderCard: View {
                 .frame(width: 14)
             Text(agent.displayName)
                 .font(.system(size: 12, weight: .semibold))
-            if let message = quota.credentialMessage, !message.isEmpty, quota.success {
+            if let message = quota.credentialMessage, !message.isEmpty {
                 Text(message)
                     .font(.system(size: 9))
                     .foregroundStyle(.secondary)
@@ -112,17 +114,7 @@ private struct QuotaProviderCard: View {
         }
     }
 
-    private var errorMessage: some View {
-        Text(quota.credentialMessage ?? "Unknown error")
-            .font(.system(size: 10))
-            .foregroundStyle(quota.credentialStatus == .expired ? .orange : .red)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
     private var statusEmoji: String {
-        guard quota.success, !quota.tiers.isEmpty else {
-            return quota.credentialStatus == .expired ? "🟠" : "🔴"
-        }
         let maxUtil = quota.tiers.map(\.utilization).max() ?? 0
         if maxUtil >= 90 { return "🔴" }
         if maxUtil >= 70 { return "🟠" }
