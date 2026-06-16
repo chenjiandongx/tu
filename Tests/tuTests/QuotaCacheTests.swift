@@ -32,7 +32,7 @@ import Testing
     @Test func corruptJSONReturnsEmpty() {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("quota-corrupt-\(UUID().uuidString).json")
-        try? "{not valid json".data(using: .utf8)!.write(to: url)
+        try? Data("{not valid json".utf8).write(to: url)
         let cache = QuotaCache(url: url)
         #expect(cache.load().isEmpty)
         try? FileManager.default.removeItem(at: url)
