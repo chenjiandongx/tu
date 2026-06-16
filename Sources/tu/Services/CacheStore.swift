@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS parsed_messages (
 CREATE INDEX IF NOT EXISTS idx_parsed_messages_file ON parsed_messages (file_path, agent);
 CREATE INDEX IF NOT EXISTS idx_parsed_messages_hourly ON parsed_messages (date, agent, hour);
 CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, model);
+CREATE INDEX IF NOT EXISTS idx_parsed_messages_project ON parsed_messages (project_path, date);
 """
 
     // FNV-1a 32-bit hash of schemaSQL. Deterministic (Foundation.Hasher is

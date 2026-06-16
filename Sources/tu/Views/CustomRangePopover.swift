@@ -11,14 +11,12 @@ struct CustomRangePopover: View {
     @State private var start: Date
     @State private var end: Date
     @State private var mode: Mode = .from
-    @State private var pickerDate: Date
 
     init(initialStart: Date, initialEnd: Date, onApply: @escaping (Date, Date) -> Void, onCancel: @escaping () -> Void) {
         self.onApply = onApply
         self.onCancel = onCancel
         _start = State(initialValue: initialStart)
         _end = State(initialValue: initialEnd)
-        _pickerDate = State(initialValue: initialStart)
     }
 
     private var isValid: Bool { start <= end }
@@ -30,6 +28,17 @@ struct CustomRangePopover: View {
         case .from: return end
         case .to: return start
         }
+    }
+
+    // Calendar edits whichever bound is currently active; no separate
+    // pickerDate state needed (and no onChange bridge to keep it in sync).
+    private var activeBound: Binding<Date> {
+        Binding(
+            get: { mode == .from ? start : end },
+            set: { newValue in
+                if mode == .from { start = newValue } else { end = newValue }
+            }
+        )
     }
 
     private static let displayFormatter: DateFormatter = {
@@ -52,19 +61,8 @@ struct CustomRangePopover: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .onChange(of: mode) { _, newMode in
-                pickerDate = newMode == .from ? start : end
-            }
 
-            // Custom calendar so we can mark the opposite bound visually.
-            // SwiftUI's DatePicker(.graphical) doesn't expose per-day styling.
-            CustomCalendar(selection: $pickerDate, markedDate: markedDate)
-                .onChange(of: pickerDate) { _, newDate in
-                    switch mode {
-                    case .from: start = newDate
-                    case .to: end = newDate
-                    }
-                }
+            CustomCalendar(selection: activeBound, markedDate: markedDate)
 
             HStack {
                 Button("Cancel") { onCancel() }
