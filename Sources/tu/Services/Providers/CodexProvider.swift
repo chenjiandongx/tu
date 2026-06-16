@@ -56,7 +56,7 @@ private struct CodexFileParser {
         var reasoningOutput: Int = 0
     }
 
-    private let filePath: String
+    private let fileURL: URL
     private let fmtFull: ISO8601DateFormatter
     private let fmtBasic: ISO8601DateFormatter
     private var sessionId: String
@@ -66,9 +66,9 @@ private struct CodexFileParser {
     private var messages: [AssistantMessage]
 
     init(fileURL: URL) {
-        self.filePath = fileURL.path
-        // ISO8601DateFormatter is not Sendable; allocate once per file in init so makeMessage
-        // doesn't pay the cost on every token-count event. Matches ClaudeCodeProvider pattern.
+        self.fileURL = fileURL
+        // ISO8601DateFormatter is not Sendable; allocate once per file so makeMessage
+        // doesn't pay the cost on every token-count event.
         self.fmtFull = TimestampFormatters.full
         self.fmtBasic = TimestampFormatters.basic
         self.sessionId = fileURL.deletingPathExtension().lastPathComponent
@@ -84,7 +84,7 @@ private struct CodexFileParser {
     }
 
     private mutating func run() throws -> [AssistantMessage] {
-        let handle = try FileHandle(forReadingFrom: URL(fileURLWithPath: filePath))
+        let handle = try FileHandle(forReadingFrom: fileURL)
         defer { try? handle.close() }
 
         var buffer = Data()
@@ -140,16 +140,6 @@ private struct CodexFileParser {
         let info = payload["info"] as? [String: Any] ?? [:]
         let model = Self.extractModel(from: info, payload: payload, fallback: lastModel)
         let rawTimestampValue = json["timestamp"]
-        let rawTimestamp: String
-        if let ts = rawTimestampValue as? String {
-            rawTimestamp = ts
-        } else if let ts = rawTimestampValue as? Double {
-            rawTimestamp = String(ts)
-        } else if let ts = rawTimestampValue as? Int {
-            rawTimestamp = String(ts)
-        } else {
-            rawTimestamp = ""
-        }
 
         if let totalUsage = info["total_token_usage"] as? [String: Any] {
             let current = CumulativeTokens(
@@ -169,25 +159,16 @@ private struct CodexFileParser {
                 let deltaOutput = max(0, current.output - prev.output) + max(0, current.reasoningOutput - prev.reasoningOutput)
 
                 if deltaInput > 0 || deltaOutput > 0 {
-                    if let msg = makeMessage(
-                        rawTimestampValue: rawTimestampValue, rawTimestamp: rawTimestamp,
-                        model: model, inputTokens: max(0, deltaInput - deltaCached),
-                        outputTokens: deltaOutput, cacheCreation: 0, cacheRead: deltaCached
-                    ) {
-                        messages.append(msg)
-                    }
+                    emit(rawTimestampValue: rawTimestampValue, model: model,
+                         inputTokens: max(0, deltaInput - deltaCached),
+                         outputTokens: deltaOutput, cacheRead: deltaCached)
                 }
             } else {
                 if current.input > 0 || current.output > 0 {
-                    let fresh = max(0, current.input - current.cachedInput)
-                    if let msg = makeMessage(
-                        rawTimestampValue: rawTimestampValue, rawTimestamp: rawTimestamp,
-                        model: model, inputTokens: fresh,
-                        outputTokens: current.output + current.reasoningOutput,
-                        cacheCreation: 0, cacheRead: current.cachedInput
-                    ) {
-                        messages.append(msg)
-                    }
+                    emit(rawTimestampValue: rawTimestampValue, model: model,
+                         inputTokens: max(0, current.input - current.cachedInput),
+                         outputTokens: current.output + current.reasoningOutput,
+                         cacheRead: current.cachedInput)
                 }
             }
 
@@ -198,14 +179,22 @@ private struct CodexFileParser {
             let cachedRead = lastUsage["cached_input_tokens"] as? Int ?? lastUsage["cache_read_input_tokens"] as? Int ?? 0
 
             if rawInput > 0 || output > 0 {
-                if let msg = makeMessage(
-                    rawTimestampValue: rawTimestampValue, rawTimestamp: rawTimestamp,
-                    model: model, inputTokens: max(0, rawInput - cachedRead),
-                    outputTokens: output, cacheCreation: 0, cacheRead: cachedRead
-                ) {
-                    messages.append(msg)
-                }
+                emit(rawTimestampValue: rawTimestampValue, model: model,
+                     inputTokens: max(0, rawInput - cachedRead),
+                     outputTokens: output, cacheRead: cachedRead)
             }
+        }
+    }
+
+    private mutating func emit(
+        rawTimestampValue: Any?, model: String,
+        inputTokens: Int, outputTokens: Int, cacheRead: Int
+    ) {
+        if let msg = makeMessage(
+            rawTimestampValue: rawTimestampValue, model: model,
+            inputTokens: inputTokens, outputTokens: outputTokens, cacheRead: cacheRead
+        ) {
+            messages.append(msg)
         }
     }
 
@@ -219,19 +208,31 @@ private struct CodexFileParser {
         return "unknown"
     }
 
-    // Token-count emission: the 4 token Ints plus 3 metadata fields are inherently coupled here.
-    // swiftlint:disable:next function_parameter_count
     private func makeMessage(
-        rawTimestampValue: Any?, rawTimestamp: String, model: String,
-        inputTokens: Int, outputTokens: Int, cacheCreation: Int, cacheRead: Int
+        rawTimestampValue: Any?, model: String,
+        inputTokens: Int, outputTokens: Int, cacheRead: Int
     ) -> AssistantMessage? {
         guard let parsed = parseTimestamp(rawTimestampValue, formatterFull: fmtFull, formatterBasic: fmtBasic),
               !parsed.date.isEmpty else {
             return nil
         }
 
+        // Codex emits timestamps as String / Double / Int depending on schema version;
+        // stringify for dedupKey stability across types.
+        let rawTimestamp: String
+        if let ts = rawTimestampValue as? String {
+            rawTimestamp = ts
+        } else if let ts = rawTimestampValue as? Double {
+            rawTimestamp = String(ts)
+        } else if let ts = rawTimestampValue as? Int {
+            rawTimestamp = String(ts)
+        } else {
+            rawTimestamp = ""
+        }
+
         // Codex has no per-message id; this tuple uniquely identifies a token-count emission.
-        // cacheCreation is always 0 for Codex (see processLine) so it's omitted for key stability.
+        // cacheCreation is omitted from the key: Codex never reports cache-creation tokens, so
+        // hardcoding it to 0 below keeps the key stable.
         let dedupKey = [sessionId, rawTimestamp, model,
                         String(inputTokens), String(outputTokens),
                         String(cacheRead)].joined(separator: "|")
@@ -245,10 +246,10 @@ private struct CodexFileParser {
             model: model,
             inputTokens: inputTokens,
             outputTokens: outputTokens,
-            cacheCreationTokens: cacheCreation,
+            cacheCreationTokens: 0,
             cacheReadTokens: cacheRead,
             dedupKey: dedupKey,
-            filePath: filePath,
+            filePath: fileURL.path,
             timestamp: parsed.timestamp
         )
     }
