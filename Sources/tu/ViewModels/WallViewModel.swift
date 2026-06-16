@@ -149,11 +149,12 @@ final class WallViewModel {
 
     private func rebuildTabData() {
         let agent: Agent? = if case .agent(let a) = selectedAgent { a } else { nil }
+        let bounds = selectedTimeRange.dateBounds()
         if selectedTab == .project {
-            projectStats = cache.projectUsage(agent: agent)
+            projectStats = cache.projectUsage(agent: agent, dateRange: bounds)
         }
         if selectedTab == .model {
-            modelStats = cache.modelUsage(agent: agent)
+            modelStats = cache.modelUsage(agent: agent, dateRange: bounds)
         }
     }
 }

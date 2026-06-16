@@ -89,7 +89,7 @@ import SQLite3
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [codexMsg], agent: .codex, fullReplace: true)
 
     // All agents (grouped by normalized_model)
-    let all = cache.modelUsage(agent: nil)
+    let all = cache.modelUsage(agent: nil, dateRange: nil)
     #expect(all.count == 3)
     #expect(all[0].model == "gpt-4.1")
     #expect(all[0].totalTokens == 330)
@@ -99,7 +99,7 @@ import SQLite3
     #expect(all[2].totalTokens == 165)
 
     // Single agent
-    let claude = cache.modelUsage(agent: .claudeCode)
+    let claude = cache.modelUsage(agent: .claudeCode, dateRange: nil)
     #expect(claude.count == 2)
     #expect(claude[0].model == "claude-opus-4")
     #expect(claude[0].totalTokens == 220)
@@ -121,7 +121,7 @@ import SQLite3
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [codexMsg], agent: .codex, fullReplace: true)
 
     // All agents — project-a merges across Claude and Codex (regression for off-by-one column index crash)
-    let all = cache.projectUsage(agent: nil)
+    let all = cache.projectUsage(agent: nil, dateRange: nil)
     #expect(all.count == 2)
     #expect(all[0].projectPath == "/repos/project-a")
     #expect(all[0].inputTokens == 450)
@@ -135,7 +135,7 @@ import SQLite3
     #expect(all[1].costUSD > 0)
 
     // Single agent — Claude only
-    let claude = cache.projectUsage(agent: .claudeCode)
+    let claude = cache.projectUsage(agent: .claudeCode, dateRange: nil)
     #expect(claude.count == 2)
     #expect(claude[0].projectPath == "/repos/project-b")
     #expect(claude[0].totalTokens == 220)
@@ -146,6 +146,76 @@ import SQLite3
     #expect(claude[1].totalTokens == 165)
     #expect(claude[1].sessionCount == 2)
     #expect(claude[1].costUSD > 0)
+}
+
+@Test func testProjectUsageDateRange() {
+    let cache = CacheStore(dbPath: ":memory:")
+
+    // Three dates, two projects, two models
+    let msgs = [
+        AssistantMessage(agent: .claudeCode, date: "2026-06-01", hour: 10, sessionId: "s1", projectPath: "/p1", model: "claude-sonnet-4-20250514", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "pdr-d1", filePath: "/f1", timestamp: 0),
+        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 11, sessionId: "s2", projectPath: "/p1", model: "claude-opus-4-20250514", inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "pdr-d2", filePath: "/f2", timestamp: 0),
+        AssistantMessage(agent: .claudeCode, date: "2026-06-10", hour: 12, sessionId: "s3", projectPath: "/p2", model: "claude-sonnet-4-20250514", inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "pdr-d3", filePath: "/f3", timestamp: 0)
+    ]
+    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
+
+    // Narrow window covering only 2026-06-05
+    let narrow = cache.projectUsage(agent: nil, dateRange: (start: "2026-06-05", end: "2026-06-05"))
+    #expect(narrow.count == 1)
+    #expect(narrow[0].projectPath == "/p1")
+    #expect(narrow[0].inputTokens == 200)
+    #expect(narrow[0].totalTokens == 220)
+    #expect(narrow[0].sessionCount == 1)
+    #expect(narrow[0].costUSD > 0)
+
+    // Wider window 06-01..06-05 — p1 only (sums sonnet from 06-01 and opus from 06-05)
+    let wide = cache.projectUsage(agent: nil, dateRange: (start: "2026-06-01", end: "2026-06-05"))
+    #expect(wide.count == 1)
+    #expect(wide[0].projectPath == "/p1")
+    #expect(wide[0].inputTokens == 300)   // 100 + 200
+    #expect(wide[0].totalTokens == 330)   // 110 + 220
+    #expect(wide[0].sessionCount == 2)
+
+    // Full range via nil — regression guard for the aggregate removal
+    let allTime = cache.projectUsage(agent: nil, dateRange: nil)
+    #expect(allTime.count == 2)
+    #expect(allTime[0].projectPath == "/p2")
+    #expect(allTime[0].totalTokens == 330)
+    #expect(allTime[1].projectPath == "/p1")
+    #expect(allTime[1].totalTokens == 330) // 110 + 220
+}
+
+@Test func testModelUsageDateRange() {
+    let cache = CacheStore(dbPath: ":memory:")
+
+    let msgs = [
+        AssistantMessage(agent: .claudeCode, date: "2026-06-01", hour: 10, sessionId: "s1", projectPath: "/p1", model: "claude-sonnet-4-20250514", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "mdr-d1", filePath: "/f1", timestamp: 0),
+        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 11, sessionId: "s2", projectPath: "/p1", model: "claude-opus-4-20250514", inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "mdr-d2", filePath: "/f2", timestamp: 0),
+        AssistantMessage(agent: .claudeCode, date: "2026-06-10", hour: 12, sessionId: "s3", projectPath: "/p2", model: "claude-sonnet-4-20250514", inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "mdr-d3", filePath: "/f3", timestamp: 0)
+    ]
+    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
+
+    // Window covering only 2026-06-05 — should only see opus tokens
+    let narrow = cache.modelUsage(agent: nil, dateRange: (start: "2026-06-05", end: "2026-06-05"))
+    #expect(narrow.count == 1)
+    #expect(narrow[0].model == "claude-opus-4")
+    #expect(narrow[0].totalTokens == 220)
+
+    // Window 06-01..06-05 — sonnet from 06-01 + opus from 06-05
+    let wide = cache.modelUsage(agent: nil, dateRange: (start: "2026-06-01", end: "2026-06-05"))
+    #expect(wide.count == 2)
+    #expect(wide[0].model == "claude-opus-4")
+    #expect(wide[0].totalTokens == 220)
+    #expect(wide[1].model == "claude-sonnet-4")
+    #expect(wide[1].totalTokens == 110)
+
+    // Full range via nil — regression guard
+    let allTime = cache.modelUsage(agent: nil, dateRange: nil)
+    #expect(allTime.count == 2)
+    let sonnet = allTime.first { $0.model == "claude-sonnet-4" }!
+    #expect(sonnet.totalTokens == 440)  // 110 + 330
+    let opus = allTime.first { $0.model == "claude-opus-4" }!
+    #expect(opus.totalTokens == 220)
 }
 
 @Test func testModelFriendlyName() {

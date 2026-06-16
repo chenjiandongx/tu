@@ -38,19 +38,6 @@ CREATE TABLE IF NOT EXISTS file_scan_log (
     mtime INTEGER NOT NULL,
     scanned_at INTEGER NOT NULL
 );
-CREATE TABLE IF NOT EXISTS project_usage (
-    project_path TEXT NOT NULL,
-    agent TEXT NOT NULL,
-    input_tokens INTEGER NOT NULL DEFAULT 0,
-    output_tokens INTEGER NOT NULL DEFAULT 0,
-    cache_creation_tokens INTEGER NOT NULL DEFAULT 0,
-    cache_read_tokens INTEGER NOT NULL DEFAULT 0,
-    request_count INTEGER NOT NULL DEFAULT 0,
-    session_count INTEGER NOT NULL DEFAULT 0,
-    cost_usd REAL NOT NULL DEFAULT 0,
-    sessions_json TEXT NOT NULL DEFAULT '{}',
-    PRIMARY KEY (project_path, agent)
-);
 CREATE TABLE IF NOT EXISTS parsed_messages (
     dedup_key TEXT NOT NULL,
     agent TEXT NOT NULL,
@@ -255,11 +242,6 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
             sqlite3_bind_text(delStmt, 1, agent.rawValue, -1, sqliteTransient)
             sqlite3_step(delStmt)
         }
-        if let delStmt2 = prepare("DELETE FROM project_usage WHERE agent = ?") {
-            defer { sqlite3_finalize(delStmt2) }
-            sqlite3_bind_text(delStmt2, 1, agent.rawValue, -1, sqliteTransient)
-            sqlite3_step(delStmt2)
-        }
 
         var activeHoursMap = [String: Int]()
         let activeSQL = """
@@ -327,59 +309,13 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
             sqlite3_reset(upsertStmt)
         }
 
-        let projSQL = """
-            SELECT project_path,
-                   SUM(input_tokens), SUM(output_tokens),
-                   SUM(cache_creation_tokens), SUM(cache_read_tokens),
-                   COUNT(*),
-                   GROUP_CONCAT(DISTINCT CASE WHEN session_id != '' THEN session_id END)
-            FROM parsed_messages WHERE agent = ? AND project_path != '' GROUP BY project_path
-            """
-        guard let projStmt = prepare(projSQL) else { return }
-        defer { sqlite3_finalize(projStmt) }
-        sqlite3_bind_text(projStmt, 1, agent.rawValue, -1, sqliteTransient)
-
-        let projUpsertSQL = """
-            INSERT OR REPLACE INTO project_usage (
-                project_path, agent, input_tokens, output_tokens, cache_creation_tokens,
-                cache_read_tokens, request_count, session_count, sessions_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """
-        guard let projUpsertStmt = prepare(projUpsertSQL) else { return }
-        defer { sqlite3_finalize(projUpsertStmt) }
-
-        while sqlite3_step(projStmt) == SQLITE_ROW {
-            let projectPath = String(cString: sqlite3_column_text(projStmt, 0))
-            let requestCount = Int(sqlite3_column_int64(projStmt, 5))
-            let sessions = parseCSVColumn(projStmt, column: 6)
-
-            sqlite3_bind_text(projUpsertStmt, 1, projectPath, -1, sqliteTransient)
-            sqlite3_bind_text(projUpsertStmt, 2, agent.rawValue, -1, sqliteTransient)
-            sqlite3_bind_int64(projUpsertStmt, 3, sqlite3_column_int64(projStmt, 1))
-            sqlite3_bind_int64(projUpsertStmt, 4, sqlite3_column_int64(projStmt, 2))
-            sqlite3_bind_int64(projUpsertStmt, 5, sqlite3_column_int64(projStmt, 3))
-            sqlite3_bind_int64(projUpsertStmt, 6, sqlite3_column_int64(projStmt, 4))
-            sqlite3_bind_int64(projUpsertStmt, 7, Int64(requestCount))
-            sqlite3_bind_int64(projUpsertStmt, 8, Int64(sessions.count))
-            bindJSONSet(projUpsertStmt, index: 9, set: sessions)
-            sqlite3_step(projUpsertStmt)
-            sqlite3_reset(projUpsertStmt)
-        }
-
-        // Cost computation — group by date/project + normalized_model
+        // Cost computation — group by date + normalized_model
         computeCosts(
             agent: agent,
             groupBy: "date",
             extraWhere: "",
             updateTable: "daily_usage",
             updateColumn: "date"
-        )
-        computeCosts(
-            agent: agent,
-            groupBy: "project_path",
-            extraWhere: " AND project_path != ''",
-            updateTable: "project_usage",
-            updateColumn: "project_path"
         )
     }
 
@@ -594,69 +530,57 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
 
     // MARK: - Project usage read
 
-    func projectUsage(agent: Agent?) -> [ProjectUsage] {
+    func projectUsage(agent: Agent?, dateRange: (start: String, end: String)?) -> [ProjectUsage] {
         queue.sync {
             guard let db else { return [] }
 
-            if let agent {
-                var result = [ProjectUsage]()
-                var stmt: OpaquePointer?
-                let sql = """
-                    SELECT project_path, input_tokens, output_tokens, cache_creation_tokens,
-                           cache_read_tokens, request_count, session_count, cost_usd, sessions_json
-                    FROM project_usage WHERE agent = ?
-                    """
-                guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
-                defer { sqlite3_finalize(stmt) }
-                sqlite3_bind_text(stmt, 1, agent.rawValue, -1, sqliteTransient)
-
-                while sqlite3_step(stmt) == SQLITE_ROW {
-                    let path = String(cString: sqlite3_column_text(stmt, 0))
-                    let costUSD = sqlite3_column_double(stmt, 7)
-                    let sessions: Set<String> = (try? JSONDecoder().decode(
-                        Set<String>.self,
-                        from: Data(String(cString: sqlite3_column_text(stmt, 8)).utf8)
-                    )) ?? []
-                    result.append(ProjectUsage(
-                        projectPath: path,
-                        inputTokens: Int(sqlite3_column_int64(stmt, 1)),
-                        outputTokens: Int(sqlite3_column_int64(stmt, 2)),
-                        cacheCreationTokens: Int(sqlite3_column_int64(stmt, 3)),
-                        cacheReadTokens: Int(sqlite3_column_int64(stmt, 4)),
-                        totalTokens: Int(sqlite3_column_int64(stmt, 1))
-                            + Int(sqlite3_column_int64(stmt, 2))
-                            + Int(sqlite3_column_int64(stmt, 3))
-                            + Int(sqlite3_column_int64(stmt, 4)),
-                        requestCount: Int(sqlite3_column_int64(stmt, 5)),
-                        sessionCount: Int(sqlite3_column_int64(stmt, 6)),
-                        sessions: sessions,
-                        costUSD: costUSD
-                    ))
-                }
-
-                return result.sorted { $0.totalTokens > $1.totalTokens }
-            }
-
-            var grouped = [String: ProjectUsage]()
-            var stmt: OpaquePointer?
-            let sql = """
-                SELECT project_path, agent, input_tokens, output_tokens,
-                       cache_creation_tokens, cache_read_tokens, request_count,
-                       session_count, cost_usd, sessions_json
-                FROM project_usage ORDER BY project_path
+            // Group by (project_path, normalized_model) so cost can be computed per row
+            // via PricingEngine, then aggregated per project in Swift.
+            var sql = """
+                SELECT project_path,
+                       SUM(input_tokens), SUM(output_tokens),
+                       SUM(cache_creation_tokens), SUM(cache_read_tokens),
+                       COUNT(*),
+                       GROUP_CONCAT(DISTINCT CASE WHEN session_id != '' THEN session_id END),
+                       normalized_model
+                FROM parsed_messages
+                WHERE project_path != ''
                 """
+            if agent != nil { sql += " AND agent = ?" }
+            if dateRange != nil { sql += " AND date >= ? AND date <= ?" }
+            sql += " GROUP BY project_path, normalized_model"
+
+            var stmt: OpaquePointer?
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
             defer { sqlite3_finalize(stmt) }
 
+            var bindIndex: Int32 = 1
+            if let agent {
+                sqlite3_bind_text(stmt, bindIndex, agent.rawValue, -1, sqliteTransient)
+                bindIndex += 1
+            }
+            if let dateRange {
+                sqlite3_bind_text(stmt, bindIndex, dateRange.start, -1, sqliteTransient)
+                bindIndex += 1
+                sqlite3_bind_text(stmt, bindIndex, dateRange.end, -1, sqliteTransient)
+                bindIndex += 1
+            }
+
+            var grouped = [String: ProjectUsage]()
             while sqlite3_step(stmt) == SQLITE_ROW {
                 let path = String(cString: sqlite3_column_text(stmt, 0))
-                let inputTokens = Int(sqlite3_column_int64(stmt, 2))
-                let outputTokens = Int(sqlite3_column_int64(stmt, 3))
-                let cacheCreationTokens = Int(sqlite3_column_int64(stmt, 4))
-                let cacheReadTokens = Int(sqlite3_column_int64(stmt, 5))
-                let requestCount = Int(sqlite3_column_int64(stmt, 6))
-                let costUSD = sqlite3_column_double(stmt, 8)
-                let sessions: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 9)).utf8))) ?? []
+                let inputTokens = Int(sqlite3_column_int64(stmt, 1))
+                let outputTokens = Int(sqlite3_column_int64(stmt, 2))
+                let cacheCreationTokens = Int(sqlite3_column_int64(stmt, 3))
+                let cacheReadTokens = Int(sqlite3_column_int64(stmt, 4))
+                let requestCount = Int(sqlite3_column_int64(stmt, 5))
+                let sessions = parseCSVColumn(stmt, column: 6)
+                let normalizedModel = String(cString: sqlite3_column_text(stmt, 7))
+                let cost = PricingEngine.shared.cost(
+                    input: inputTokens, output: outputTokens,
+                    cacheCreation: cacheCreationTokens, cacheRead: cacheReadTokens,
+                    model: normalizedModel
+                )
 
                 if var existing = grouped[path] {
                     existing.inputTokens += inputTokens
@@ -665,9 +589,9 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
                     existing.cacheReadTokens += cacheReadTokens
                     existing.totalTokens += inputTokens + outputTokens + cacheCreationTokens + cacheReadTokens
                     existing.requestCount += requestCount
-                    existing.sessionCount += Int(sqlite3_column_int64(stmt, 7))
-                    existing.costUSD += costUSD
+                    existing.costUSD += cost
                     existing.sessions.formUnion(sessions)
+                    existing.sessionCount = existing.sessions.count
                     grouped[path] = existing
                 } else {
                     grouped[path] = ProjectUsage(
@@ -678,9 +602,9 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
                         cacheReadTokens: cacheReadTokens,
                         totalTokens: inputTokens + outputTokens + cacheCreationTokens + cacheReadTokens,
                         requestCount: requestCount,
-                        sessionCount: Int(sqlite3_column_int64(stmt, 7)),
+                        sessionCount: sessions.count,
                         sessions: sessions,
-                        costUSD: costUSD
+                        costUSD: cost
                     )
                 }
             }
@@ -691,7 +615,7 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
 
     // MARK: - Model usage read
 
-    func modelUsage(agent: Agent?) -> [ModelUsage] {
+    func modelUsage(agent: Agent?, dateRange: (start: String, end: String)?) -> [ModelUsage] {
         queue.sync {
             guard let db else { return [] }
 
@@ -702,13 +626,23 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, 
                 FROM parsed_messages WHERE model != ''
                 """
             if agent != nil { sql += " AND agent = ?" }
+            if dateRange != nil { sql += " AND date >= ? AND date <= ?" }
             sql += " GROUP BY normalized_model ORDER BY SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) DESC"
 
             var stmt: OpaquePointer?
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
             defer { sqlite3_finalize(stmt) }
+
+            var bindIndex: Int32 = 1
             if let agent {
-                sqlite3_bind_text(stmt, 1, agent.rawValue, -1, sqliteTransient)
+                sqlite3_bind_text(stmt, bindIndex, agent.rawValue, -1, sqliteTransient)
+                bindIndex += 1
+            }
+            if let dateRange {
+                sqlite3_bind_text(stmt, bindIndex, dateRange.start, -1, sqliteTransient)
+                bindIndex += 1
+                sqlite3_bind_text(stmt, bindIndex, dateRange.end, -1, sqliteTransient)
+                bindIndex += 1
             }
 
             var result = [ModelUsage]()
