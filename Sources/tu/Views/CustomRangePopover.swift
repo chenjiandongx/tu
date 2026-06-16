@@ -23,6 +23,15 @@ struct CustomRangePopover: View {
 
     private var isValid: Bool { start <= end }
 
+    // The opposite bound is what we want to highlight in the calendar:
+    // editing To → show From marked; editing From → show To marked.
+    private var markedDate: Date? {
+        switch mode {
+        case .from: return end
+        case .to: return start
+        }
+    }
+
     private static let displayFormatter: DateFormatter = {
         let f = DateFormatter()
         f.dateStyle = .medium
@@ -37,8 +46,6 @@ struct CustomRangePopover: View {
                 .font(.system(size: 12, weight: .semibold))
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            // Segmented control picks which bound the calendar edits.
-            // Avoids needing two stacked graphical calendars (compact layout).
             Picker("Editing", selection: $mode) {
                 Text("From: \(Self.displayFormatter.string(from: start))").tag(Mode.from)
                 Text("To: \(Self.displayFormatter.string(from: end))").tag(Mode.to)
@@ -49,12 +56,9 @@ struct CustomRangePopover: View {
                 pickerDate = newMode == .from ? start : end
             }
 
-            // Graphical style renders the calendar inline. The compact style's
-            // calendar popup is itself an NSPopover, and nesting that inside
-            // this SwiftUI .popover destabilizes AppKit (crash on month nav).
-            DatePicker("", selection: $pickerDate, displayedComponents: [.date])
-                .datePickerStyle(.graphical)
-                .labelsHidden()
+            // Custom calendar so we can mark the opposite bound visually.
+            // SwiftUI's DatePicker(.graphical) doesn't expose per-day styling.
+            CustomCalendar(selection: $pickerDate, markedDate: markedDate)
                 .onChange(of: pickerDate) { _, newDate in
                     switch mode {
                     case .from: start = newDate
