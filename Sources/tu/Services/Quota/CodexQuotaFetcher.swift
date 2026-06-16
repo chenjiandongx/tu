@@ -1,0 +1,147 @@
+import Foundation
+
+final class CodexQuotaFetcher: QuotaFetcher {
+    let agent: QuotaAgent = .codex
+
+    private let authPath: URL
+    private let apiClient: APIClient
+
+    init(authPath: URL? = nil, apiClient: APIClient = APIClient()) {
+        self.authPath = authPath ?? FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".codex/auth.json")
+        self.apiClient = apiClient
+    }
+
+    func fetch() async -> SubscriptionQuota {
+        guard let data = try? Data(contentsOf: authPath),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else {
+            return Self.notFound()
+        }
+
+        let authMode = root["auth_mode"] as? String
+        guard authMode == "chatgpt" else {
+            // API-key mode has no usage API; treat as no credentials.
+            return Self.notFound()
+        }
+
+        guard let tokens = root["tokens"] as? [String: Any] else {
+            return Self.error(
+                status: .parseError,
+                message: "No tokens in Codex auth"
+            )
+        }
+
+        guard let accessToken = tokens["access_token"] as? String, !accessToken.isEmpty
+        else {
+            return Self.error(
+                status: .parseError,
+                message: "access_token is empty or missing"
+            )
+        }
+
+        let accountID = tokens["account_id"] as? String
+        return await queryUsage(token: accessToken, accountID: accountID)
+    }
+
+    // API is the sole source of truth for token validity. `last_refresh` age
+    // is documentation about Codex CLI's auto-refresh, not actionable for tu.
+    private func queryUsage(token: String, accountID: String?) async -> SubscriptionQuota {
+        let url = URL(string: "https://chatgpt.com/backend-api/wham/usage")!
+        var headers: [String: String] = [
+            "Authorization": "Bearer \(token)",
+            "User-Agent": "codex-cli",
+            "Accept": "application/json"
+        ]
+        if let id = accountID, !id.isEmpty {
+            headers["ChatGPT-Account-Id"] = id
+        }
+
+        do {
+            let (data, http) = try await apiClient.get(url: url, headers: headers)
+            return parseUsageResponse(data: data, status: http.statusCode)
+        } catch {
+            return Self.error(status: .valid, message: "Network error: \(error.localizedDescription)")
+        }
+    }
+
+    private func parseUsageResponse(data: Data, status: Int) -> SubscriptionQuota {
+        if status == 401 || status == 403 {
+            return Self.error(
+                status: .expired,
+                message: "Authentication failed (HTTP \(status)). Re-login via Codex CLI."
+            )
+        }
+        guard (200..<300).contains(status) else {
+            let body = String(data: data, encoding: .utf8) ?? ""
+            return Self.error(status: .valid, message: "API error (HTTP \(status)): \(body)")
+        }
+
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return Self.error(status: .valid, message: "Failed to parse API response")
+        }
+
+        guard let rateLimit = root["rate_limit"] as? [String: Any] else {
+            return Self.error(status: .valid, message: "Missing rate_limit in response")
+        }
+
+        var tiers: [QuotaTier] = []
+        if let primary = rateLimit["primary_window"] as? [String: Any],
+           let used = primary["used_percent"] as? Double {
+            let name = tierName(forSeconds: primary["limit_window_seconds"] as? Int)
+            let reset = (primary["reset_at"] as? Int).map { Date(timeIntervalSince1970: TimeInterval($0)) }
+            tiers.append(QuotaTier(name: name, utilization: used, resetsAt: reset))
+        }
+        if let secondary = rateLimit["secondary_window"] as? [String: Any],
+           let used = secondary["used_percent"] as? Double {
+            let name = tierName(forSeconds: secondary["limit_window_seconds"] as? Int)
+            let reset = (secondary["reset_at"] as? Int).map { Date(timeIntervalSince1970: TimeInterval($0)) }
+            tiers.append(QuotaTier(name: name, utilization: used, resetsAt: reset))
+        }
+
+        return SubscriptionQuota(
+            credentialStatus: .valid,
+            credentialMessage: nil,
+            success: true,
+            tiers: tiers,
+            extraUsage: nil,
+            error: nil,
+            queriedAt: Date()
+        )
+    }
+
+    private func tierName(forSeconds seconds: Int?) -> String {
+        guard let seconds else { return "unknown" }
+        switch seconds {
+        case 18000: return QuotaTier.fiveHour
+        case 604800: return QuotaTier.sevenDay
+        default:
+            let hours = seconds / 3600
+            return hours >= 24 ? "\(hours / 24)_day" : "\(hours)_hour"
+        }
+    }
+
+    private static func notFound() -> SubscriptionQuota {
+        SubscriptionQuota(
+            credentialStatus: .notFound,
+            credentialMessage: nil,
+            success: false,
+            tiers: [],
+            extraUsage: nil,
+            error: nil,
+            queriedAt: nil
+        )
+    }
+
+    private static func error(status: CredentialStatus, message: String) -> SubscriptionQuota {
+        SubscriptionQuota(
+            credentialStatus: status,
+            credentialMessage: message,
+            success: false,
+            tiers: [],
+            extraUsage: nil,
+            error: nil,
+            queriedAt: Date()
+        )
+    }
+}

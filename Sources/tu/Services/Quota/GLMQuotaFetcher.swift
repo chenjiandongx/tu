@@ -1,0 +1,194 @@
+import Foundation
+
+final class GLMQuotaFetcher: QuotaFetcher {
+    let agent: QuotaAgent = .glm
+
+    private let openCode: OpenCodeAuthStore
+    private let apiClient: APIClient
+
+    init(openCode: OpenCodeAuthStore = OpenCodeAuthStore(), apiClient: APIClient = APIClient()) {
+        self.openCode = openCode
+        self.apiClient = apiClient
+    }
+
+    func fetch() async -> SubscriptionQuota {
+        guard let key = APIKeyResolver.resolve(
+            openCode: openCode,
+            providerID: "zai-coding-plan",
+            envVars: ["ZHIPU_API_KEY", "ZAI_API_KEY"]
+        ) else {
+            return Self.notFound()
+        }
+        return await queryBothHosts(key: key)
+    }
+
+    // Try api.z.ai first, then open.bigmodel.cn on auth/server/network errors.
+    // Same path and JSON shape on both. Fallback NOT triggered on 429 (same
+    // account, same rate limit) or non-auth `success: false` (e.g. service
+    // outage).
+    private func queryBothHosts(key: String) async -> SubscriptionQuota {
+        let hosts = [
+            "https://api.z.ai",
+            "https://open.bigmodel.cn"
+        ]
+        var firstError: SubscriptionQuota?
+        for host in hosts {
+            let result = await querySingleHost(host: host, key: key)
+            if result.success {
+                return result
+            }
+            if shouldFallBack(result) {
+                if firstError == nil { firstError = result }
+                continue
+            }
+            return result
+        }
+        return firstError ?? Self.error(status: .valid, message: "Unknown error")
+    }
+
+    private func shouldFallBack(_ result: SubscriptionQuota) -> Bool {
+        // Auth failures → try second host (different account might be configured).
+        if result.credentialStatus == .expired { return true }
+        // 5xx / network errors map to message starting with "Network" or "API error (HTTP 5".
+        if let msg = result.credentialMessage {
+            if msg.contains("Network error") { return true }
+            if let code = msg.range(of: "HTTP (5") {
+                _ = code
+                return true
+            }
+        }
+        // 200 with success:false + auth keyword in msg.
+        if let msg = result.credentialMessage,
+           msg.hasPrefix("API error:"),
+           isAuthKeyword(msg) {
+            return true
+        }
+        return false
+    }
+
+    private func isAuthKeyword(_ msg: String) -> Bool {
+        let lower = msg.lowercased()
+        let keywords = ["api key", "token", "auth", "unauthorized"]
+        return keywords.contains(where: { lower.contains($0) })
+    }
+
+    private func querySingleHost(host: String, key: String) async -> SubscriptionQuota {
+        let url = URL(string: "\(host)/api/monitor/usage/quota/limit")!
+        // Zhipu quirks: Authorization is the raw key (no Bearer), and the GET
+        // still needs Content-Type + Accept-Language.
+        let headers = [
+            "Authorization": key,
+            "Content-Type": "application/json",
+            "Accept-Language": "en-US,en"
+        ]
+
+        do {
+            let (data, http) = try await apiClient.get(url: url, headers: headers)
+            return parseResponse(data: data, status: http.statusCode)
+        } catch {
+            return Self.error(status: .valid, message: "Network error: \(error.localizedDescription)")
+        }
+    }
+
+    private func parseResponse(data: Data, status: Int) -> SubscriptionQuota {
+        if status == 401 || status == 403 {
+            return Self.error(status: .expired, message: "Authentication failed (HTTP \(status))")
+        }
+        guard (200..<300).contains(status) else {
+            let body = String(data: data, encoding: .utf8) ?? ""
+            return Self.error(status: .valid, message: "API error (HTTP \(status)): \(body)")
+        }
+
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return Self.error(status: .valid, message: "Failed to parse API response")
+        }
+
+        // Business-level error: success:false with msg.
+        if let success = root["success"] as? Bool, !success {
+            let msg = (root["msg"] as? String) ?? "Unknown error"
+            return Self.error(status: .valid, message: "API error: \(msg)")
+        }
+
+        guard let dataObj = root["data"] as? [String: Any] else {
+            return Self.error(status: .valid, message: "Missing 'data' field in response")
+        }
+
+        let tiers = parseTiers(data: dataObj)
+        let level = (dataObj["level"] as? String)
+
+        return SubscriptionQuota(
+            credentialStatus: .valid,
+            credentialMessage: level,
+            success: true,
+            tiers: tiers,
+            extraUsage: nil,
+            error: nil,
+            queriedAt: Date()
+        )
+    }
+
+    // Collect TOKENS_LIMIT entries; sort by nextResetTime ascending; earliest
+    // becomes five_hour, latest becomes weekly_limit. nextResetTime is epoch
+    // millis. Old plans return 1 entry (degrades to five_hour only).
+    private func parseTiers(data: [String: Any]) -> [QuotaTier] {
+        guard let limits = data["limits"] as? [[String: Any]] else { return [] }
+
+        var entries: [(resetMs: Int?, percent: Double)] = []
+        for item in limits {
+            guard let type = item["type"] as? String,
+                  type.caseInsensitiveCompare("TOKENS_LIMIT") == .orderedSame
+            else { continue }
+            let percent = (item["percentage"] as? Double) ?? 0
+            let resetMs = item["nextResetTime"] as? Int
+            entries.append((resetMs, percent))
+        }
+
+        // Entries without resetTime sort first (treated as 5h window); otherwise
+        // ascending by resetMs.
+        entries.sort { a, b in
+            switch (a.resetMs, b.resetMs) {
+            case (nil, nil): return false
+            case (nil, _): return true
+            case (_, nil): return false
+            case (let a?, let b?): return a < b
+            }
+        }
+
+        var tiers: [QuotaTier] = []
+        for (idx, entry) in entries.enumerated() {
+            let name: String
+            switch idx {
+            case 0: name = QuotaTier.fiveHour
+            case 1: name = QuotaTier.weeklyLimit
+            default: continue
+            }
+            let reset = entry.resetMs.map { Date(timeIntervalSince1970: TimeInterval($0) / 1000) }
+            tiers.append(QuotaTier(name: name, utilization: entry.percent, resetsAt: reset))
+        }
+        return tiers
+    }
+
+    private static func notFound() -> SubscriptionQuota {
+        SubscriptionQuota(
+            credentialStatus: .notFound,
+            credentialMessage: nil,
+            success: false,
+            tiers: [],
+            extraUsage: nil,
+            error: nil,
+            queriedAt: nil
+        )
+    }
+
+    private static func error(status: CredentialStatus, message: String) -> SubscriptionQuota {
+        SubscriptionQuota(
+            credentialStatus: status,
+            credentialMessage: message,
+            success: false,
+            tiers: [],
+            extraUsage: nil,
+            error: nil,
+            queriedAt: Date()
+        )
+    }
+}
