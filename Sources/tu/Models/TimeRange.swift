@@ -64,7 +64,7 @@ enum TimeRange: Equatable, Hashable, Sendable {
         return f
     }()
 
-    fileprivate static let calendar = Calendar(identifier: .gregorian)
+    private static let calendar = Calendar(identifier: .gregorian)
 
     private static func relativeBounds(daysBack: Int) -> (start: String, end: String) {
         let now = Date.now
@@ -74,6 +74,6 @@ enum TimeRange: Equatable, Hashable, Sendable {
     }
 }
 
-/// Menu index of the trailing "Custom…" entry: 4 presets + 1 separator.
+/// Index of the trailing "Custom…" menu item in TimeRangePicker.
 let timeRangeCustomItemIndex = TimeRange.presets.count + 1
 

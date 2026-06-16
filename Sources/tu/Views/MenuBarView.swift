@@ -84,7 +84,7 @@ struct MenuBarView: View {
                     onCancel: { showCustomRangePopover = false }
                 )
                 .frame(width: 280)
-                .padding(14)
+                .padding(12)
             }
 
             if vm.selectedTab == .token {
