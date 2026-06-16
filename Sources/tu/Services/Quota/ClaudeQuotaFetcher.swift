@@ -139,8 +139,10 @@ final class ClaudeQuotaFetcher: QuotaFetcher {
             )
         }
         guard (200..<300).contains(status) else {
-            let body = String(data: data, encoding: .utf8) ?? ""
-            return Self.error(status: .valid, message: "API error (HTTP \(status)): \(body)")
+            // Status code only — don't surface response body, which can echo
+            // request headers/tokens on auth-protected endpoints and reach UI
+            // + crash logs via credentialMessage.
+            return Self.error(status: .valid, message: "API error (HTTP \(status))")
         }
 
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {

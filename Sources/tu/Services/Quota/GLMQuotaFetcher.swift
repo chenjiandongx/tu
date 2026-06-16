@@ -73,9 +73,11 @@ final class GLMQuotaFetcher: QuotaFetcher {
     }
 
     private func isAuthKeyword(_ msg: String) -> Bool {
+        // Narrow phrases only — bare "token" matches quota-exhaustion messages
+        // like "token quota exceeded" which should NOT trigger fallback.
         let lower = msg.lowercased()
-        let keywords = ["api key", "token", "auth", "unauthorized"]
-        return keywords.contains(where: { lower.contains($0) })
+        let phrases = ["invalid api key", "unauthorized", "invalid token", "expired token", "authentication failed"]
+        return phrases.contains(where: { lower.contains($0) })
     }
 
     private func querySingleHost(host: String, key: String) async -> SubscriptionQuota {
@@ -101,8 +103,7 @@ final class GLMQuotaFetcher: QuotaFetcher {
             return Self.error(status: .expired, message: "Authentication failed (HTTP \(status))")
         }
         guard (200..<300).contains(status) else {
-            let body = String(data: data, encoding: .utf8) ?? ""
-            return Self.error(status: .valid, message: "API error (HTTP \(status)): \(body)")
+            return Self.error(status: .valid, message: "API error (HTTP \(status))")
         }
 
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
