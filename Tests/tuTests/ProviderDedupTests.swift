@@ -86,7 +86,9 @@ private func writeFile(_ dir: URL, name: String, content: String) throws -> URL 
     // (b) well-formed assistant with input=0, output=0 — dropped by the token guard
     // (c) legal assistant line with NO trailing newline — emitted via the trailing-buffer flush
     let shortLine = "{\"a\":1}"
+    // swiftlint:disable:next line_length
     let zeroTokenLine = "{\"type\":\"assistant\",\"timestamp\":\"2026-06-05T12:00:00.000Z\",\"sessionId\":\"s1\",\"message\":{\"id\":\"msg_zero\",\"model\":\"claude-sonnet-4-20250514\",\"stop_reason\":\"end_turn\",\"usage\":{\"input_tokens\":0,\"output_tokens\":0,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0}}}"
+    // swiftlint:disable:next line_length
     let validNoTrailingNewline = "{\"type\":\"assistant\",\"timestamp\":\"2026-06-05T12:00:00.000Z\",\"sessionId\":\"s1\",\"message\":{\"id\":\"msg_ok\",\"model\":\"claude-sonnet-4-20250514\",\"stop_reason\":\"end_turn\",\"usage\":{\"input_tokens\":100,\"output_tokens\":10,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0}}}"
 
     let content = shortLine + "\n" + zeroTokenLine + "\n" + validNoTrailingNewline

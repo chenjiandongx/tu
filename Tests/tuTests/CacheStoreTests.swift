@@ -7,8 +7,16 @@ import SQLite3
     let cache = CacheStore(dbPath: ":memory:")
 
     let msgs1 = [
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "d1", filePath: "/f1", timestamp: 0),
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 14, sessionId: "s2", projectPath: "/a", model: "m1", inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "d2", filePath: "/f1", timestamp: 0)
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "m1",
+            inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "d1", filePath: "/f1", timestamp: 0
+        ),
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-05", hour: 14, sessionId: "s2", projectPath: "/a", model: "m1",
+            inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "d2", filePath: "/f1", timestamp: 0
+        )
     ]
     cache.insertMessages(msgs1)
     cache.rebuildAggregates(agent: .claudeCode)
@@ -18,7 +26,11 @@ import SQLite3
     #expect(result1["2026-06-05"]?.sessionCount == 2)
 
     let msgs2 = [
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 16, sessionId: "s3", projectPath: "/b", model: "m2", inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "d3", filePath: "/f2", timestamp: 0)
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-05", hour: 16, sessionId: "s3", projectPath: "/b", model: "m2",
+            inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "d3", filePath: "/f2", timestamp: 0
+        )
     ]
     cache.insertMessages(msgs2)
     cache.rebuildAggregates(agent: .claudeCode)
@@ -43,7 +55,11 @@ import SQLite3
     #expect(changed1.count == 2)
 
     let msgs = [
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 9, sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "d1", filePath: "/tmp/test1.jsonl", timestamp: 0)
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-05", hour: 9, sessionId: "s1", projectPath: "/a", model: "m1",
+            inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "d1", filePath: "/tmp/test1.jsonl", timestamp: 0
+        )
     ]
     cache.applyIncrementalUpdate(changedFiles: files, deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
 
@@ -79,13 +95,29 @@ import SQLite3
     let cache = CacheStore(dbPath: ":memory:")
 
     let claudeMsgs = [
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "claude-sonnet-4-20250514", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "mu-d1", filePath: "/f1", timestamp: 0),
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 11, sessionId: "s2", projectPath: "/a", model: "claude-sonnet-4-20250514", inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "mu-d2", filePath: "/f1", timestamp: 0),
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 14, sessionId: "s3", projectPath: "/a", model: "claude-opus-4-20250514", inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "mu-d3", filePath: "/f2", timestamp: 0)
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "claude-sonnet-4-20250514",
+            inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "mu-d1", filePath: "/f1", timestamp: 0
+        ),
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-05", hour: 11, sessionId: "s2", projectPath: "/a", model: "claude-sonnet-4-20250514",
+            inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "mu-d2", filePath: "/f1", timestamp: 0
+        ),
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-05", hour: 14, sessionId: "s3", projectPath: "/a", model: "claude-opus-4-20250514",
+            inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "mu-d3", filePath: "/f2", timestamp: 0
+        )
     ]
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: claudeMsgs, agent: .claudeCode, fullReplace: true)
 
-    let codexMsg = AssistantMessage(agent: .codex, date: "2026-06-05", hour: 15, sessionId: "s4", projectPath: "/a", model: "gpt-4.1", inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "mu-d4", filePath: "/f3", timestamp: 0)
+    let codexMsg = AssistantMessage(
+        agent: .codex, date: "2026-06-05", hour: 15, sessionId: "s4", projectPath: "/a", model: "gpt-4.1",
+        inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0,
+        dedupKey: "mu-d4", filePath: "/f3", timestamp: 0
+    )
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [codexMsg], agent: .codex, fullReplace: true)
 
     // All agents (grouped by normalized_model)
@@ -111,13 +143,29 @@ import SQLite3
     let cache = CacheStore(dbPath: ":memory:")
 
     let claudeMsgs = [
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/repos/project-a", model: "claude-sonnet-4-20250514", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "pu-d1", filePath: "/f1", timestamp: 0),
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 14, sessionId: "s2", projectPath: "/repos/project-a", model: "claude-sonnet-4-20250514", inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "pu-d2", filePath: "/f1", timestamp: 0),
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 16, sessionId: "s3", projectPath: "/repos/project-b", model: "claude-opus-4-20250514", inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "pu-d3", filePath: "/f2", timestamp: 0)
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/repos/project-a", model: "claude-sonnet-4-20250514",
+            inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "pu-d1", filePath: "/f1", timestamp: 0
+        ),
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-05", hour: 14, sessionId: "s2", projectPath: "/repos/project-a", model: "claude-sonnet-4-20250514",
+            inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "pu-d2", filePath: "/f1", timestamp: 0
+        ),
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-05", hour: 16, sessionId: "s3", projectPath: "/repos/project-b", model: "claude-opus-4-20250514",
+            inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "pu-d3", filePath: "/f2", timestamp: 0
+        )
     ]
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: claudeMsgs, agent: .claudeCode, fullReplace: true)
 
-    let codexMsg = AssistantMessage(agent: .codex, date: "2026-06-05", hour: 11, sessionId: "s4", projectPath: "/repos/project-a", model: "gpt-4.1", inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "pu-d4", filePath: "/f3", timestamp: 0)
+    let codexMsg = AssistantMessage(
+        agent: .codex, date: "2026-06-05", hour: 11, sessionId: "s4", projectPath: "/repos/project-a", model: "gpt-4.1",
+        inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0,
+        dedupKey: "pu-d4", filePath: "/f3", timestamp: 0
+    )
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [codexMsg], agent: .codex, fullReplace: true)
 
     // All agents — project-a merges across Claude and Codex (regression for off-by-one column index crash)
@@ -153,9 +201,21 @@ import SQLite3
 
     // Three dates, two projects, two models
     let msgs = [
-        AssistantMessage(agent: .claudeCode, date: "2026-06-01", hour: 10, sessionId: "s1", projectPath: "/p1", model: "claude-sonnet-4-20250514", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "pdr-d1", filePath: "/f1", timestamp: 0),
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 11, sessionId: "s2", projectPath: "/p1", model: "claude-opus-4-20250514", inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "pdr-d2", filePath: "/f2", timestamp: 0),
-        AssistantMessage(agent: .claudeCode, date: "2026-06-10", hour: 12, sessionId: "s3", projectPath: "/p2", model: "claude-sonnet-4-20250514", inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "pdr-d3", filePath: "/f3", timestamp: 0)
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-01", hour: 10, sessionId: "s1", projectPath: "/p1", model: "claude-sonnet-4-20250514",
+            inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "pdr-d1", filePath: "/f1", timestamp: 0
+        ),
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-05", hour: 11, sessionId: "s2", projectPath: "/p1", model: "claude-opus-4-20250514",
+            inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "pdr-d2", filePath: "/f2", timestamp: 0
+        ),
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-10", hour: 12, sessionId: "s3", projectPath: "/p2", model: "claude-sonnet-4-20250514",
+            inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "pdr-d3", filePath: "/f3", timestamp: 0
+        )
     ]
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
 
@@ -189,9 +249,21 @@ import SQLite3
     let cache = CacheStore(dbPath: ":memory:")
 
     let msgs = [
-        AssistantMessage(agent: .claudeCode, date: "2026-06-01", hour: 10, sessionId: "s1", projectPath: "/p1", model: "claude-sonnet-4-20250514", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "mdr-d1", filePath: "/f1", timestamp: 0),
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 11, sessionId: "s2", projectPath: "/p1", model: "claude-opus-4-20250514", inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "mdr-d2", filePath: "/f2", timestamp: 0),
-        AssistantMessage(agent: .claudeCode, date: "2026-06-10", hour: 12, sessionId: "s3", projectPath: "/p2", model: "claude-sonnet-4-20250514", inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "mdr-d3", filePath: "/f3", timestamp: 0)
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-01", hour: 10, sessionId: "s1", projectPath: "/p1", model: "claude-sonnet-4-20250514",
+            inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "mdr-d1", filePath: "/f1", timestamp: 0
+        ),
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-05", hour: 11, sessionId: "s2", projectPath: "/p1", model: "claude-opus-4-20250514",
+            inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "mdr-d2", filePath: "/f2", timestamp: 0
+        ),
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-10", hour: 12, sessionId: "s3", projectPath: "/p2", model: "claude-sonnet-4-20250514",
+            inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "mdr-d3", filePath: "/f3", timestamp: 0
+        )
     ]
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
 
@@ -303,10 +375,26 @@ import SQLite3
     let cache = CacheStore(dbPath: ":memory:")
 
     let msgs = [
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 9, sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "h1", filePath: "/f1", timestamp: 0),
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 9, sessionId: "s2", projectPath: "/a", model: "m1", inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "h2", filePath: "/f1", timestamp: 0),
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 14, sessionId: "s3", projectPath: "/a", model: "m1", inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "h3", filePath: "/f2", timestamp: 0),
-        AssistantMessage(agent: .codex, date: "2026-06-05", hour: 14, sessionId: "s4", projectPath: "/a", model: "m2", inputTokens: 80, outputTokens: 8, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "h4", filePath: "/f3", timestamp: 0)
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-05", hour: 9, sessionId: "s1", projectPath: "/a", model: "m1",
+            inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "h1", filePath: "/f1", timestamp: 0
+        ),
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-05", hour: 9, sessionId: "s2", projectPath: "/a", model: "m1",
+            inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "h2", filePath: "/f1", timestamp: 0
+        ),
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-05", hour: 14, sessionId: "s3", projectPath: "/a", model: "m1",
+            inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "h3", filePath: "/f2", timestamp: 0
+        ),
+        AssistantMessage(
+            agent: .codex, date: "2026-06-05", hour: 14, sessionId: "s4", projectPath: "/a", model: "m2",
+            inputTokens: 80, outputTokens: 8, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "h4", filePath: "/f3", timestamp: 0
+        )
     ]
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [msgs[3]], agent: .codex, fullReplace: true)
@@ -338,9 +426,21 @@ import SQLite3
     let cache = CacheStore(dbPath: ":memory:")
 
     let messages = [
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "d1", filePath: "/f1", timestamp: 0),
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 14, sessionId: "s2", projectPath: "/b", model: "m2", inputTokens: 200, outputTokens: 20, cacheCreationTokens: 5, cacheReadTokens: 0, dedupKey: "d2", filePath: "/f1", timestamp: 0),
-        AssistantMessage(agent: .claudeCode, date: "2026-06-06", hour: 9, sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 10, dedupKey: "d3", filePath: "/f1", timestamp: 0)
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "m1",
+            inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "d1", filePath: "/f1", timestamp: 0
+        ),
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-05", hour: 14, sessionId: "s2", projectPath: "/b", model: "m2",
+            inputTokens: 200, outputTokens: 20, cacheCreationTokens: 5, cacheReadTokens: 0,
+            dedupKey: "d2", filePath: "/f1", timestamp: 0
+        ),
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-06", hour: 9, sessionId: "s1", projectPath: "/a", model: "m1",
+            inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 10,
+            dedupKey: "d3", filePath: "/f1", timestamp: 0
+        )
     ]
     cache.insertMessages(messages)
     cache.rebuildAggregates(agent: .claudeCode)
@@ -360,14 +460,30 @@ import SQLite3
     let cache = CacheStore(dbPath: ":memory:")
 
     let claudeMsgs = [
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 9, sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "u1", filePath: "/f1", timestamp: 0),
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s2", projectPath: "/a", model: "m1", inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "u2", filePath: "/f1", timestamp: 0)
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-05", hour: 9, sessionId: "s1", projectPath: "/a", model: "m1",
+            inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "u1", filePath: "/f1", timestamp: 0
+        ),
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s2", projectPath: "/a", model: "m1",
+            inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "u2", filePath: "/f1", timestamp: 0
+        )
     ]
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: claudeMsgs, agent: .claudeCode, fullReplace: true)
 
     let codexMsgs = [
-        AssistantMessage(agent: .codex, date: "2026-06-05", hour: 10, sessionId: "s3", projectPath: "/a", model: "m2", inputTokens: 80, outputTokens: 8, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "u3", filePath: "/f2", timestamp: 0),
-        AssistantMessage(agent: .codex, date: "2026-06-05", hour: 14, sessionId: "s4", projectPath: "/a", model: "m2", inputTokens: 60, outputTokens: 6, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "u4", filePath: "/f2", timestamp: 0)
+        AssistantMessage(
+            agent: .codex, date: "2026-06-05", hour: 10, sessionId: "s3", projectPath: "/a", model: "m2",
+            inputTokens: 80, outputTokens: 8, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "u3", filePath: "/f2", timestamp: 0
+        ),
+        AssistantMessage(
+            agent: .codex, date: "2026-06-05", hour: 14, sessionId: "s4", projectPath: "/a", model: "m2",
+            inputTokens: 60, outputTokens: 6, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "u4", filePath: "/f2", timestamp: 0
+        )
     ]
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: codexMsgs, agent: .codex, fullReplace: true)
 
@@ -392,7 +508,11 @@ import SQLite3
     #expect(readUserVersion(dbPath) == CacheStore.schemaVersion)
 
     let msgs = [
-        AssistantMessage(agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "d1", filePath: "/f1", timestamp: 0)
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "m1",
+            inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "d1", filePath: "/f1", timestamp: 0
+        )
     ]
     seed.applyIncrementalUpdate(changedFiles: [(path: "/f1", mtime: 1000)], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
     #expect(seed.dailyUsage(agent: .claudeCode)["2026-06-05"]?.inputTokens == 100)
@@ -414,8 +534,15 @@ import SQLite3
     #expect(cache.lastScanTime(agent: .codex) == nil)
 
     // Seed a scan for .openCode via applyIncrementalUpdate (which calls markFilesScanned)
-    let msg = AssistantMessage(agent: .openCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "ls1", filePath: "/db/opencode.db", timestamp: 0)
-    cache.applyIncrementalUpdate(changedFiles: [(path: "/db/opencode.db", mtime: 1000)], deletedFiles: [], newMessages: [msg], agent: .openCode, fullReplace: true)
+    let msg = AssistantMessage(
+        agent: .openCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "m1",
+        inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
+        dedupKey: "ls1", filePath: "/db/opencode.db", timestamp: 0
+    )
+    cache.applyIncrementalUpdate(
+        changedFiles: [(path: "/db/opencode.db", mtime: 1000)], deletedFiles: [],
+        newMessages: [msg], agent: .openCode, fullReplace: true
+    )
 
     // .openCode now has a scan time; .codex stays nil
     #expect(cache.lastScanTime(agent: .openCode) != nil)
@@ -425,12 +552,23 @@ import SQLite3
 @Test func testCacheStoreIncrementalUpsertPreservesOtherKeys() {
     let cache = CacheStore(dbPath: ":memory:")
 
-    let initial = AssistantMessage(agent: .openCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "A", filePath: "/db/opencode.db", timestamp: 0)
-    cache.applyIncrementalUpdate(changedFiles: [(path: "/db/opencode.db", mtime: 1000)], deletedFiles: [], newMessages: [initial], agent: .openCode, fullReplace: true)
+    let initial = AssistantMessage(
+        agent: .openCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "m1",
+        inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
+        dedupKey: "A", filePath: "/db/opencode.db", timestamp: 0
+    )
+    cache.applyIncrementalUpdate(
+        changedFiles: [(path: "/db/opencode.db", mtime: 1000)], deletedFiles: [],
+        newMessages: [initial], agent: .openCode, fullReplace: true
+    )
 
     // Incremental upsert with a different dedupKey — full-replace path would wipe the agent's rows,
     // but fullReplace=false must leave A in place and only insert B.
-    let incremental = AssistantMessage(agent: .openCode, date: "2026-06-06", hour: 11, sessionId: "s2", projectPath: "/b", model: "m2", inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "B", filePath: "/db/opencode.db", timestamp: 0)
+    let incremental = AssistantMessage(
+        agent: .openCode, date: "2026-06-06", hour: 11, sessionId: "s2", projectPath: "/b", model: "m2",
+        inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0,
+        dedupKey: "B", filePath: "/db/opencode.db", timestamp: 0
+    )
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [incremental], agent: .openCode, fullReplace: false)
 
     let breakdown = cache.dailyUsageWithBreakdown()
@@ -441,12 +579,23 @@ import SQLite3
 @Test func testCacheStoreIncrementalUpsertReplacesSameKey() {
     let cache = CacheStore(dbPath: ":memory:")
 
-    let initial = AssistantMessage(agent: .openCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "A", filePath: "/db/opencode.db", timestamp: 0)
-    cache.applyIncrementalUpdate(changedFiles: [(path: "/db/opencode.db", mtime: 1000)], deletedFiles: [], newMessages: [initial], agent: .openCode, fullReplace: true)
+    let initial = AssistantMessage(
+        agent: .openCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "m1",
+        inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
+        dedupKey: "A", filePath: "/db/opencode.db", timestamp: 0
+    )
+    cache.applyIncrementalUpdate(
+        changedFiles: [(path: "/db/opencode.db", mtime: 1000)], deletedFiles: [],
+        newMessages: [initial], agent: .openCode, fullReplace: true
+    )
 
     // Incremental upsert with the SAME dedupKey but different token counts — INSERT OR REPLACE
     // on (dedup_key, agent) PK should overwrite, not duplicate.
-    let updated = AssistantMessage(agent: .openCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "m1", inputTokens: 500, outputTokens: 50, cacheCreationTokens: 0, cacheReadTokens: 0, dedupKey: "A", filePath: "/db/opencode.db", timestamp: 0)
+    let updated = AssistantMessage(
+        agent: .openCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "m1",
+        inputTokens: 500, outputTokens: 50, cacheCreationTokens: 0, cacheReadTokens: 0,
+        dedupKey: "A", filePath: "/db/opencode.db", timestamp: 0
+    )
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [updated], agent: .openCode, fullReplace: false)
 
     let breakdown = cache.dailyUsageWithBreakdown()
