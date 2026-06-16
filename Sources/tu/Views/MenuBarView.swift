@@ -55,9 +55,10 @@ struct MenuBarView: View {
                         onChooseCustom: { showCustomRangePopover = true }
                     )
                     .popover(isPresented: $showCustomRangePopover) {
+                        let initial = customRangeInitial()
                         CustomRangePopover(
-                            initialStart: customRangeInitial().start,
-                            initialEnd: customRangeInitial().end,
+                            initialStart: initial.start,
+                            initialEnd: initial.end,
                             onApply: { s, e in
                                 vm.changeTimeRange(.custom(start: s, end: e))
                                 showCustomRangePopover = false
