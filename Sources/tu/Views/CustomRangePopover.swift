@@ -27,7 +27,7 @@ struct CustomRangePopover: View {
                     Text("From")
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(.secondary)
-                    DatePicker("", selection: $start, in: ...end, displayedComponents: [.date])
+                    DatePicker("", selection: $start, displayedComponents: [.date])
                         .labelsHidden()
                 }
 
@@ -40,7 +40,7 @@ struct CustomRangePopover: View {
                     Text("To")
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(.secondary)
-                    DatePicker("", selection: $end, in: start..., displayedComponents: [.date])
+                    DatePicker("", selection: $end, displayedComponents: [.date])
                         .labelsHidden()
                 }
             }
