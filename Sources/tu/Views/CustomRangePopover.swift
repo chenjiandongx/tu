@@ -1,8 +1,6 @@
 import SwiftUI
 
 struct CustomRangePopover: View {
-    let initialStart: Date
-    let initialEnd: Date
     let onApply: (Date, Date) -> Void
     let onCancel: () -> Void
 
@@ -10,8 +8,6 @@ struct CustomRangePopover: View {
     @State private var end: Date
 
     init(initialStart: Date, initialEnd: Date, onApply: @escaping (Date, Date) -> Void, onCancel: @escaping () -> Void) {
-        self.initialStart = initialStart
-        self.initialEnd = initialEnd
         self.onApply = onApply
         self.onCancel = onCancel
         _start = State(initialValue: initialStart)

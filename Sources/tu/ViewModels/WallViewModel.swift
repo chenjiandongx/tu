@@ -96,6 +96,7 @@ final class WallViewModel {
     }
 
     func changeTimeRange(_ range: TimeRange) {
+        guard range != selectedTimeRange else { return }
         selectedTimeRange = range
         rebuildTabData()
     }

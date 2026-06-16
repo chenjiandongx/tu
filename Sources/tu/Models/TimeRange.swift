@@ -11,6 +11,14 @@ enum TimeRange: Equatable, Hashable, Sendable {
         [.today, .lastSevenDays, .lastThirtyDays, .allTime]
     }
 
+    /// Default bounds for the Custom… popover when no custom range is active.
+    /// Mirrors `.lastThirtyDays` so the picker's first open feels consistent.
+    static var defaultCustomRange: (start: Date, end: Date) {
+        let end = calendar.startOfDay(for: Date.now)
+        let start = calendar.date(byAdding: .day, value: -29, to: end) ?? end
+        return (start, end)
+    }
+
     var displayName: String {
         switch self {
         case .today: "Today"
@@ -56,7 +64,7 @@ enum TimeRange: Equatable, Hashable, Sendable {
         return f
     }()
 
-    private static let calendar = Calendar(identifier: .gregorian)
+    fileprivate static let calendar = Calendar(identifier: .gregorian)
 
     private static func relativeBounds(daysBack: Int) -> (start: String, end: String) {
         let now = Date.now
@@ -65,3 +73,7 @@ enum TimeRange: Equatable, Hashable, Sendable {
         return (boundsFormatter.string(from: start), boundsFormatter.string(from: end))
     }
 }
+
+/// Menu index of the trailing "Custom…" entry: 4 presets + 1 separator.
+let timeRangeCustomItemIndex = TimeRange.presets.count + 1
+
