@@ -10,7 +10,7 @@ final class WallViewModel {
     var selectedDate: String?
     var selectedMetric: Metric = .totalTokens
     var selectedAgent: AgentFilter = .all
-    var selectedTimeRange: TimeRange = .allTime
+    var selectedTimeRange: TimeRange = .lastThirtyDays
     var availableAgents: [Agent] = []
     var selectedTab: DisplayTab = .token
     var projectStats: [ProjectUsage] = []
