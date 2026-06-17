@@ -41,12 +41,24 @@ final class CodexQuotaFetcher: QuotaFetcher {
         }
 
         let accountID = tokens["account_id"] as? String
-        return await queryUsage(token: accessToken, accountID: accountID)
+        // id_token is a JWT carrying the ChatGPT plan claim; decoded locally
+        // so we can label the row with the subscription tier without an extra
+        // API call.
+        let idToken = tokens["id_token"] as? String
+        let plan = idToken.flatMap { Self.extractChatGPTPlan($0) }
+        return await queryUsage(token: accessToken, accountID: accountID, plan: plan)
+    }
+
+    private static func extractChatGPTPlan(_ jwt: String) -> String? {
+        guard let payload = JWT.payloadDictionary(jwt),
+              let auth = payload["https://api.openai.com/auth"] as? [String: Any]
+        else { return nil }
+        return auth["chatgpt_plan_type"] as? String
     }
 
     // API is the sole source of truth for token validity. `last_refresh` age
     // is documentation about Codex CLI's auto-refresh, not actionable for tu.
-    private func queryUsage(token: String, accountID: String?) async -> SubscriptionQuota {
+    private func queryUsage(token: String, accountID: String?, plan: String?) async -> SubscriptionQuota {
         let url = URL(string: "https://chatgpt.com/backend-api/wham/usage")!
         var headers: [String: String] = [
             "Authorization": "Bearer \(token)",
@@ -59,13 +71,13 @@ final class CodexQuotaFetcher: QuotaFetcher {
 
         do {
             let (data, http) = try await apiClient.get(url: url, headers: headers)
-            return parseUsageResponse(data: data, status: http.statusCode)
+            return parseUsageResponse(data: data, status: http.statusCode, plan: plan)
         } catch {
             return Self.error(status: .valid, message: "Network error: \(error.localizedDescription)")
         }
     }
 
-    private func parseUsageResponse(data: Data, status: Int) -> SubscriptionQuota {
+    private func parseUsageResponse(data: Data, status: Int, plan: String?) -> SubscriptionQuota {
         if status == 401 || status == 403 {
             return Self.error(
                 status: .expired,
@@ -100,7 +112,7 @@ final class CodexQuotaFetcher: QuotaFetcher {
 
         return SubscriptionQuota(
             credentialStatus: .valid,
-            credentialMessage: nil,
+            credentialMessage: plan,
             success: true,
             tiers: tiers,
             extraUsage: nil,

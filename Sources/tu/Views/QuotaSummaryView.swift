@@ -63,12 +63,11 @@ private struct QuotaSummaryRow: View {
     let agent: QuotaAgent
     let quota: SubscriptionQuota
 
-    // GLM is the only provider that surfaces a plan level (Pro/Lite/Max) via
-    // credentialMessage. Append it to the display name so the user can tell
-    // which tier they're paying for.
+    // GLM and ChatGPT surface a plan level via credentialMessage. Append it to
+    // the display name so the user can tell which tier they're paying for.
     private var rowDisplayName: String {
         guard let msg = quota.credentialMessage, !msg.isEmpty else { return agent.displayName }
-        return "\(agent.displayName) (\(msg.capitalized))"
+        return "\(agent.displayName)(\(msg.capitalized))"
     }
 
     private var fiveHourTier: QuotaTier? {

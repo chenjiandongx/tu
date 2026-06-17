@@ -212,6 +212,49 @@ struct QuotaFetcherTests {
         #expect(quota.tiers[1].utilization == 19.0)
     }
 
+    @Test func codexExtractsPlanFromIdToken() async throws {
+        let jwt = makeJWT(payload: [
+            "https://api.openai.com/auth": ["chatgpt_plan_type": "plus"] as Any
+        ])
+        let auth = try tempFile(containing: """
+        {"auth_mode":"chatgpt","tokens":{"access_token":"abc","id_token":"\(jwt)"}}
+        """, prefix: "codex-auth")
+        MockURLProtocol.handler = { _ in
+            let body = """
+            {"rate_limit":{"primary_window":{"used_percent":50.0,"limit_window_seconds":18000}}}
+            """
+            let resp = HTTPURLResponse(url: URL(string: "https://example.com")!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(body.utf8), resp)
+        }
+        let fetcher = CodexQuotaFetcher(
+            authPath: auth,
+            apiClient: APIClient(session: makeStubbedSession())
+        )
+        let quota = await fetcher.fetch()
+        #expect(quota.success)
+        #expect(quota.credentialMessage == "plus")
+    }
+
+    @Test func codexMissingIdTokenLeavesPlanNil() async throws {
+        let auth = try tempFile(containing: """
+        {"auth_mode":"chatgpt","tokens":{"access_token":"abc"}}
+        """, prefix: "codex-auth")
+        MockURLProtocol.handler = { _ in
+            let body = """
+            {"rate_limit":{"primary_window":{"used_percent":50.0,"limit_window_seconds":18000}}}
+            """
+            let resp = HTTPURLResponse(url: URL(string: "https://example.com")!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(body.utf8), resp)
+        }
+        let fetcher = CodexQuotaFetcher(
+            authPath: auth,
+            apiClient: APIClient(session: makeStubbedSession())
+        )
+        let quota = await fetcher.fetch()
+        #expect(quota.success)
+        #expect(quota.credentialMessage == nil)
+    }
+
     @Test func codexMissingAccountIDIgnored() async throws {
         let auth = try tempFile(containing: """
         {"auth_mode":"chatgpt","tokens":{"access_token":"abc"}}
@@ -640,4 +683,18 @@ struct QuotaFetcherTests {
         let quota = await fetcher.fetch()
         #expect(quota.credentialStatus == .expired)
     }
+}
+
+// Build a minimal unsigned JWT with base64URL-encoded payload. Signature is
+// a placeholder — tu's decoder never verifies it.
+private func makeJWT(payload: [String: Any]) -> String {
+    let headerJson = "{\"alg\":\"HS256\",\"typ\":\"JWT\"}"
+    let payloadData = try! JSONSerialization.data(withJSONObject: payload)
+    func b64Url(_ data: Data) -> String {
+        data.base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+    }
+    return "\(b64Url(Data(headerJson.utf8))).\(b64Url(payloadData)).signature"
 }
