@@ -10,7 +10,6 @@ opt_in_rules:
   - vertical_whitespace_closing_braces
 
 disabled_rules:
-  - trailing_comma
   - cyclomatic_complexity
   - function_body_length
   - large_tuple

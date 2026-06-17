@@ -321,7 +321,7 @@ struct MenuBarView: View {
         let items: [(String, Int, Color)] = [
             ("Input", usage.inputTokens, .teal),
             ("Output", usage.outputTokens, .blue),
-            ("Cache", cacheTotal, .orange),
+            ("Cache", cacheTotal, .orange)
         ].filter { $0.1 > 0 }
 
         let maxVal = items.map(\.1).max() ?? 1

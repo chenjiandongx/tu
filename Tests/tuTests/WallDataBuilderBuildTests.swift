@@ -62,7 +62,7 @@ private func todayString() -> String {
     let data: [String: DailyUsage] = [
         "2026-06-01": makeUsage(date: "2026-06-01", input: 10, output: 1),
         "2026-06-02": makeUsage(date: "2026-06-02", input: 50, output: 5),
-        "2026-06-03": makeUsage(date: "2026-06-03", input: 200, output: 20),
+        "2026-06-03": makeUsage(date: "2026-06-03", input: 200, output: 20)
     ]
     let result = builder.build(dailyUsage: data, metric: .totalTokens)
 
@@ -101,7 +101,7 @@ private func todayString() -> String {
         "2026-06-02": DailyUsage.empty(date: "2026-06-02"),
         "2026-06-03": makeUsage(date: "2026-06-03", input: 50),
         "2026-06-04": DailyUsage.empty(date: "2026-06-04"),
-        "2026-06-05": makeUsage(date: "2026-06-05", input: 200),
+        "2026-06-05": makeUsage(date: "2026-06-05", input: 200)
     ]
     let result = builder.build(dailyUsage: data, metric: .totalTokens)
     // Empty days are filtered from totals; the three non-empty days sum to 380
@@ -142,7 +142,7 @@ private func todayString() -> String {
     let data: [String: DailyUsage] = [
         "2026-06-01": makeUsage(date: "2026-06-01", input: 100, output: 10, sessions: ["s1"]),
         "2026-06-02": makeUsage(date: "2026-06-02", input: 200, output: 20, sessions: ["s2", "s3"]),
-        "2026-06-03": makeUsage(date: "2026-06-03", input: 300, output: 30, sessions: ["s4", "s5", "s6"]),
+        "2026-06-03": makeUsage(date: "2026-06-03", input: 300, output: 30, sessions: ["s4", "s5", "s6"])
     ]
     let result = builder.build(dailyUsage: data, metric: .totalTokens)
     #expect(result.summary.totalTokens == (110 + 220 + 330))
@@ -155,7 +155,7 @@ private func todayString() -> String {
         "2026-06-01": makeUsage(date: "2026-06-01"),
         "2026-06-02": makeUsage(date: "2026-06-02"),
         "2026-06-03": makeUsage(date: "2026-06-03"),
-        "2026-06-07": makeUsage(date: "2026-06-07"),
+        "2026-06-07": makeUsage(date: "2026-06-07")
     ]
     let result = builder.build(dailyUsage: data, metric: .totalTokens)
     #expect(result.summary.longestStreak == 3)
@@ -166,7 +166,7 @@ private func todayString() -> String {
     let data: [String: DailyUsage] = [
         "2026-06-01": makeUsage(date: "2026-06-01"),
         "2026-06-03": makeUsage(date: "2026-06-03"),
-        "2026-06-05": makeUsage(date: "2026-06-05"),
+        "2026-06-05": makeUsage(date: "2026-06-05")
     ]
     let result = builder.build(dailyUsage: data, metric: .totalTokens)
     #expect(result.summary.longestStreak == 1)
@@ -180,7 +180,7 @@ private func todayString() -> String {
     let data: [String: DailyUsage] = [
         twoDaysAgo: makeUsage(date: twoDaysAgo),
         yesterday: makeUsage(date: yesterday),
-        today: makeUsage(date: today),
+        today: makeUsage(date: today)
     ]
     let result = builder.build(dailyUsage: data, metric: .totalTokens)
     #expect(result.summary.currentStreak == 3)
@@ -190,7 +190,7 @@ private func todayString() -> String {
     let builder = WallDataBuilder()
     let data: [String: DailyUsage] = [
         "2026-01-01": makeUsage(date: "2026-01-01"),
-        "2026-01-02": makeUsage(date: "2026-01-02"),
+        "2026-01-02": makeUsage(date: "2026-01-02")
     ]
     let result = builder.build(dailyUsage: data, metric: .totalTokens)
     #expect(result.summary.currentStreak == 0)
@@ -200,7 +200,7 @@ private func todayString() -> String {
     let builder = WallDataBuilder()
     let data: [String: DailyUsage] = [
         "2026-06-01": makeUsage(date: "2026-06-01", projects: ["/a", "/b"]),
-        "2026-06-02": makeUsage(date: "2026-06-02", projects: ["/a", "/c"]),
+        "2026-06-02": makeUsage(date: "2026-06-02", projects: ["/a", "/c"])
     ]
     let result = builder.build(dailyUsage: data, metric: .totalTokens)
     #expect(result.projects == ["/a", "/b", "/c"])
@@ -210,7 +210,7 @@ private func todayString() -> String {
     let builder = WallDataBuilder()
     let data: [String: DailyUsage] = [
         "2026-06-01": makeUsage(date: "2026-06-01", models: ["sonnet", "opus"]),
-        "2026-06-02": makeUsage(date: "2026-06-02", models: ["sonnet", "haiku"]),
+        "2026-06-02": makeUsage(date: "2026-06-02", models: ["sonnet", "haiku"])
     ]
     let result = builder.build(dailyUsage: data, metric: .totalTokens)
     #expect(result.models == ["haiku", "opus", "sonnet"])
@@ -220,7 +220,7 @@ private func todayString() -> String {
     let builder = WallDataBuilder()
     let data: [String: DailyUsage] = [
         "2026-06-01": makeUsage(date: "2026-06-01", input: 100),
-        "2026-06-05": makeUsage(date: "2026-06-05", input: 200),
+        "2026-06-05": makeUsage(date: "2026-06-05", input: 200)
     ]
     let result = builder.build(dailyUsage: data, metric: .totalTokens)
 
@@ -235,7 +235,7 @@ private func todayString() -> String {
 @Test func testBuildWithTotalTokensMetric() {
     let builder = WallDataBuilder()
     let data: [String: DailyUsage] = [
-        "2026-06-05": makeUsage(date: "2026-06-05", cacheCreation: 75, cacheRead: 25),
+        "2026-06-05": makeUsage(date: "2026-06-05", cacheCreation: 75, cacheRead: 25)
     ]
     let result = builder.build(dailyUsage: data, metric: .totalTokens)
     let day = result.days.first { $0.date == "2026-06-05" }
@@ -245,7 +245,7 @@ private func todayString() -> String {
 @Test func testBuildExplicitDateRange() {
     let builder = WallDataBuilder()
     let data: [String: DailyUsage] = [
-        "2026-06-05": makeUsage(date: "2026-06-05"),
+        "2026-06-05": makeUsage(date: "2026-06-05")
     ]
     let result = builder.build(
         dailyUsage: data,
@@ -264,7 +264,7 @@ private func todayString() -> String {
     let data: [String: DailyUsage] = [
         "2026-06-01": makeUsage(date: "2026-06-01", requestCount: 5),
         "2026-06-02": makeUsage(date: "2026-06-02", requestCount: 15),
-        "2026-06-03": makeUsage(date: "2026-06-03", requestCount: 25),
+        "2026-06-03": makeUsage(date: "2026-06-03", requestCount: 25)
     ]
     let result = builder.build(dailyUsage: data, metric: .requestCount)
 
