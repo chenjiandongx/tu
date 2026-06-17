@@ -1,5 +1,9 @@
 import SwiftUI
 
+enum RefreshThrottle {
+    static let windowReactivation: TimeInterval = 60  // seconds
+}
+
 struct MenuBarView: View {
     @Environment(WallViewModel.self) private var vm
     @State private var showCustomRangePopover = false
@@ -171,7 +175,7 @@ struct MenuBarView: View {
         // Window-reactivation refresh, throttled to 60s so cmd-tab binges
         // don't kick off repeated SQLite scans + 5-provider quota fetches.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
-            guard Date().timeIntervalSince(lastRefreshAt) > 60 else { return }
+            guard Date().timeIntervalSince(lastRefreshAt) > RefreshThrottle.windowReactivation else { return }
             lastRefreshAt = Date()
             Task { await vm.refresh() }
         }

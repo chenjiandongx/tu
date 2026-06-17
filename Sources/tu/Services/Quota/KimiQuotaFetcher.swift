@@ -3,6 +3,8 @@ import Foundation
 final class KimiQuotaFetcher: QuotaFetcher {
     let agent: QuotaAgent = .kimi
 
+    private static let endpoint = URL(string: "https://api.kimi.com/coding/v1/usages")!
+
     private let openCode: OpenCodeAuthStore
     private let apiClient: APIClient
 
@@ -20,7 +22,7 @@ final class KimiQuotaFetcher: QuotaFetcher {
             return Self.notFound()
         }
 
-        let url = URL(string: "https://api.kimi.com/coding/v1/usages")!
+        let url = Self.endpoint
         let headers = [
             HTTPHeader.authorization: "Bearer \(key)",
             HTTPHeader.accept: "application/json"
