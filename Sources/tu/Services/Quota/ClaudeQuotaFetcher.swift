@@ -123,7 +123,7 @@ final class ClaudeQuotaFetcher: QuotaFetcher {
             let (data, http) = try await apiClient.get(url: url, headers: headers)
             return parseUsageResponse(data: data, status: http.statusCode)
         } catch {
-            return Self.error(status: .valid, message: "Network error: \(error.localizedDescription)")
+            return Self.networkError(error)
         }
     }
 
