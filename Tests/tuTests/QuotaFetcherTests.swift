@@ -689,7 +689,8 @@ struct QuotaFetcherTests {
 // a placeholder — tu's decoder never verifies it.
 private func makeJWT(payload: [String: Any]) -> String {
     let headerJson = "{\"alg\":\"HS256\",\"typ\":\"JWT\"}"
-    let payloadData = try! JSONSerialization.data(withJSONObject: payload)
+    // Hardcoded dictionary input can't fail serialization; fall back to empty to satisfy swiftlint.
+    let payloadData = (try? JSONSerialization.data(withJSONObject: payload)) ?? Data()
     func b64Url(_ data: Data) -> String {
         data.base64EncodedString()
             .replacingOccurrences(of: "+", with: "-")
