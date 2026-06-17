@@ -44,7 +44,7 @@ struct QuotaSummaryView: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .center)
                 Color.clear.frame(width: 28, height: 1)
-                Color.clear.frame(width: 48, height: 1)
+                Color.clear.frame(width: 60, height: 1)
             }
             .frame(maxWidth: .infinity)
             HStack(spacing: 6) {
@@ -53,7 +53,7 @@ struct QuotaSummaryView: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .center)
                 Color.clear.frame(width: 28, height: 1)
-                Color.clear.frame(width: 48, height: 1)
+                Color.clear.frame(width: 60, height: 1)
             }
             .frame(maxWidth: .infinity)
         }
@@ -110,7 +110,7 @@ private struct QuotaSummaryRow: View {
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
                     .frame(width: 28, alignment: .trailing)
                 resetCountdown(tier.resetsAt)
-                    .frame(width: 48, alignment: .trailing)
+                    .frame(width: 60, alignment: .trailing)
             }
             .frame(maxWidth: .infinity)
         } else {
