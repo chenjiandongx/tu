@@ -36,8 +36,8 @@ struct QuotaSummaryView: View {
         HStack(spacing: 14) {
             Text("Quota Used")
                 .font(.system(size: 11, weight: .medium))
-                .frame(width: 88, alignment: .leading)
-            HStack(spacing: 6) {
+                .frame(width: 96, alignment: .leading)
+            HStack(spacing: 2) {
                 Text("5h")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
@@ -46,7 +46,7 @@ struct QuotaSummaryView: View {
                 Color.clear.frame(width: 60, height: 1)
             }
             .frame(maxWidth: .infinity)
-            HStack(spacing: 6) {
+            HStack(spacing: 2) {
                 Text("7d")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
@@ -67,7 +67,7 @@ private struct QuotaSummaryRow: View {
     // the display name so the user can tell which tier they're paying for.
     private var rowDisplayName: String {
         guard let msg = quota.credentialMessage, !msg.isEmpty else { return agent.displayName }
-        return "\(agent.displayName)(\(msg.capitalized))"
+        return "\(agent.displayName) (\(msg.capitalized))"
     }
 
     private var fiveHourTier: QuotaTier? {
@@ -89,7 +89,7 @@ private struct QuotaSummaryRow: View {
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(width: 88, alignment: .leading)
+            .frame(width: 96, alignment: .leading)
             tierColumn(fiveHourTier)
             tierColumn(weeklyTier)
         }
@@ -101,7 +101,7 @@ private struct QuotaSummaryRow: View {
     @ViewBuilder
     private func tierColumn(_ tier: QuotaTier?) -> some View {
         if let tier {
-            HStack(spacing: 6) {
+            HStack(spacing: 2) {
                 progressBar(utilization: tier.utilization)
                     .frame(height: 8)
                 Text(percent(tier.utilization))
