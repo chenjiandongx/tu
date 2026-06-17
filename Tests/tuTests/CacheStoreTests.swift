@@ -4,9 +4,6 @@ import SQLite3
 @testable import tu
 
 // swiftlint:disable file_length
-// Aggregates schema-version, write-path, aggregate, and read-path tests.
-// Splitting by area is a follow-up; the file_length rule is locally disabled
-// to keep the lint strictness on production code.
 
 @Test func testCacheStoreMergeAndGet() {
     let cache = CacheStore(dbPath: ":memory:")
