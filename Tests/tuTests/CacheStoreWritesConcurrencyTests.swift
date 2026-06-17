@@ -2,16 +2,11 @@ import Foundation
 import Testing
 @testable import tu
 
-// Regression guard for the queue.sync wrap on lastScanTime (Plan 1 Phase 5).
-// Pre-fix, lastScanTime bypassed the serial queue and read the db pointer
-// directly. Under Swift 6 strict concurrency with concurrent writers, this
-// would race against applyIncrementalUpdate's queue.sync'd write block.
-//
-// The test cannot assert "no EXC_BAD_ACCESS" directly (the test runner
-// catches crashes). Survival to completion is the assertion: if the queue
-// deadlocks or SQLite returns SQLITE_MISUSE under contention, the test
-// hangs or fails. The final-state check verifies reads still return
-// consistent values after concurrent writes.
+// Smoke test that lastScanTime's queue.sync wrap does not deadlock when
+// readers and writers run concurrently on :memory:. Does NOT catch data
+// races (the test runner crashes on EXC_BAD_ACCESS rather than failing
+// gracefully); survival to completion + a consistent final read is the
+// assertion.
 @Test func testCacheStoreConcurrentReadsAndWritesSurvive() async {
     let cache = CacheStore(dbPath: ":memory:")
     let agent = Agent.claudeCode
@@ -44,8 +39,6 @@ import Testing
         }
     }
 
-    // After all writes complete, lastScanTime must return a positive value:
-    // proves the queue.sync'd read still works after the contention.
     let final = cache.lastScanTime(agent: agent)
     #expect(final != nil)
     #expect(final! > 0)

@@ -2,9 +2,9 @@ import Foundation
 import Testing
 @testable import tu
 
-// Locks the behavior of projectUsage/modelUsage after the helper extraction
-// in Plan 1 Phase 2. If the bind/WHERE-clause refactor accidentally changes
-// SQL semantics, these assertions catch it.
+// Locks projectUsage/modelUsage behavior after the bind+WHERE helper
+// extraction. If the refactor accidentally changes SQL semantics
+// (bind order, filter shape), these assertions catch it.
 @Test func testProjectUsageNoFilter() {
     let cache = seedReadsFixture()
     let projects = cache.projectUsage(agent: nil, dateRange: nil)
