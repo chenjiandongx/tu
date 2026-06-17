@@ -11,6 +11,16 @@ enum AgentIcon {
         return cache
     }()
 
+    static let quotaImages: [QuotaAgent: NSImage] = {
+        var cache: [QuotaAgent: NSImage] = [:]
+        for agent in QuotaAgent.allCases {
+            if let img = loadSVG(name: agent.iconName) {
+                cache[agent] = img
+            }
+        }
+        return cache
+    }()
+
     private static func loadSVG(name: String) -> NSImage? {
         guard let url = Bundle.main.url(forResource: name, withExtension: "svg", subdirectory: "Icons"),
               let image = NSImage(contentsOf: url) else { return nil }

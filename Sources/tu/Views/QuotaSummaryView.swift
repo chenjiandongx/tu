@@ -84,12 +84,33 @@ private struct QuotaSummaryRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Text(rowDisplayName)
-                .font(.system(size: 11))
-                .lineLimit(1)
-                .frame(width: 88, alignment: .leading)
+            HStack(spacing: 4) {
+                iconView(size: 14)
+                Text(rowDisplayName)
+                    .font(.system(size: 11))
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(width: 88, alignment: .leading)
             tierColumn(fiveHourTier)
             tierColumn(weeklyTier)
+        }
+    }
+
+    // SVG first (template-mode tint follows .foregroundStyle); SF Symbol fallback
+    // covers the Phase 5 TODO cases where GLM/Kimi still point at the opencode
+    // placeholder or where loadSVG fails for any reason.
+    @ViewBuilder
+    private func iconView(size: CGFloat) -> some View {
+        if let img = AgentIcon.quotaImages[agent] {
+            Image(nsImage: img)
+                .resizable()
+                .scaledToFit()
+                .frame(width: size, height: size)
+        } else {
+            Image(systemName: agent.sfSymbol)
+                .font(.system(size: size))
+                .frame(width: size, height: size)
         }
     }
 
