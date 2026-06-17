@@ -5,17 +5,7 @@ extension CacheStore {
     func changedFiles(allFiles: [(path: String, mtime: Int)], agent: Agent) -> [(path: String, mtime: Int)] {
         queue.sync {
             guard let db else { return allFiles }
-            var stored = [String: Int]()
-            var stmt: OpaquePointer?
-            let sql = "SELECT path, mtime FROM file_scan_log WHERE agent = ?"
-            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return allFiles }
-            defer { sqlite3_finalize(stmt) }
-            sqlite3_bind_text(stmt, 1, agent.rawValue, -1, sqliteTransient)
-            while sqlite3_step(stmt) == SQLITE_ROW {
-                let path = String(cString: sqlite3_column_text(stmt, 0))
-                let mtime = Int(sqlite3_column_int64(stmt, 1))
-                stored[path] = mtime
-            }
+            let stored = scanLogPathsWithMtime(for: agent, db: db)
             return allFiles.filter { stored[$0.path] != $0.mtime }
         }
     }
@@ -24,22 +14,26 @@ extension CacheStore {
         queue.sync {
             guard let db else { return [] }
             let currentPaths = Set(allFiles.map(\.path))
-
-            var stmt: OpaquePointer?
-            let sql = "SELECT path FROM file_scan_log WHERE agent = ?"
-            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
-            defer { sqlite3_finalize(stmt) }
-            sqlite3_bind_text(stmt, 1, agent.rawValue, -1, sqliteTransient)
-
-            var deleted: [String] = []
-            while sqlite3_step(stmt) == SQLITE_ROW {
-                let path = String(cString: sqlite3_column_text(stmt, 0))
-                if !currentPaths.contains(path) {
-                    deleted.append(path)
-                }
-            }
-            return deleted
+            let stored = scanLogPathsWithMtime(for: agent, db: db)
+            return stored.keys.filter { !currentPaths.contains($0) }
         }
+    }
+
+    // Shared SELECT-then-build-map for changedFiles and deletedFiles.
+    // Caller is responsible for queue.sync; helper reads db directly.
+    private func scanLogPathsWithMtime(for agent: Agent, db: OpaquePointer) -> [String: Int] {
+        var stored = [String: Int]()
+        var stmt: OpaquePointer?
+        let sql = "SELECT path, mtime FROM file_scan_log WHERE agent = ?"
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return stored }
+        defer { sqlite3_finalize(stmt) }
+        sqlite3_bind_text(stmt, 1, agent.rawValue, -1, sqliteTransient)
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            let path = String(cString: sqlite3_column_text(stmt, 0))
+            let mtime = Int(sqlite3_column_int64(stmt, 1))
+            stored[path] = mtime
+        }
+        return stored
     }
 
     private func deleteFrom(table: String, column: String, values: [String], agent: Agent) {
@@ -100,15 +94,17 @@ extension CacheStore {
     }
 
     func lastScanTime(agent: Agent) -> Int? {
-        guard let db else { return nil }
-        var stmt: OpaquePointer?
-        let sql = "SELECT MAX(scanned_at) FROM file_scan_log WHERE agent = ?"
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
-        defer { sqlite3_finalize(stmt) }
-        sqlite3_bind_text(stmt, 1, agent.rawValue, -1, sqliteTransient)
-        guard sqlite3_step(stmt) == SQLITE_ROW else { return nil }
-        let val = sqlite3_column_int64(stmt, 0)
-        return val > 0 ? Int(val) : nil
+        queue.sync {
+            guard let db else { return nil }
+            var stmt: OpaquePointer?
+            let sql = "SELECT MAX(scanned_at) FROM file_scan_log WHERE agent = ?"
+            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
+            defer { sqlite3_finalize(stmt) }
+            sqlite3_bind_text(stmt, 1, agent.rawValue, -1, sqliteTransient)
+            guard sqlite3_step(stmt) == SQLITE_ROW else { return nil }
+            let val = sqlite3_column_int64(stmt, 0)
+            return val > 0 ? Int(val) : nil
+        }
     }
 
     func applyIncrementalUpdate(
