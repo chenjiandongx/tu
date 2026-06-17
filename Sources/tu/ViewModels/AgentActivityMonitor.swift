@@ -18,9 +18,9 @@ final class AgentActivityMonitor {
         startPolling()
     }
 
-    // Polling at 10s is tighter than the 15s detection window so overlapping
+    // Polling at 15s is tighter than the 30s detection window so overlapping
     // polls never miss a newly-active file. Values differ by design.
-    func startPolling(every interval: Duration = .seconds(10)) {
+    func startPolling(every interval: Duration = .seconds(15)) {
         guard pollTask == nil else { return }
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -47,7 +47,7 @@ final class AgentActivityMonitor {
         await withTaskGroup(of: Bool.self) { group in
             for provider in providers where provider.isAvailable {
                 group.addTask {
-                    provider.anyFileModifiedWithin(threshold: 15, now: now)
+                    provider.anyFileModifiedWithin(threshold: 30, now: now)
                 }
             }
             for await working in group where working {
