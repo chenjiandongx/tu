@@ -172,25 +172,16 @@ extension CacheStore {
                 FROM parsed_messages
                 WHERE project_path != ''
                 """
-            if agent != nil { sql += " AND agent = ?" }
-            if dateRange != nil { sql += " AND date >= ? AND date <= ?" }
+            if let filter = agentDateRangeFilter(agent: agent, dateRange: dateRange) {
+                sql += filter
+            }
             sql += " GROUP BY project_path, normalized_model"
 
             var stmt: OpaquePointer?
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
             defer { sqlite3_finalize(stmt) }
 
-            var bindIndex: Int32 = 1
-            if let agent {
-                sqlite3_bind_text(stmt, bindIndex, agent.rawValue, -1, sqliteTransient)
-                bindIndex += 1
-            }
-            if let dateRange {
-                sqlite3_bind_text(stmt, bindIndex, dateRange.start, -1, sqliteTransient)
-                bindIndex += 1
-                sqlite3_bind_text(stmt, bindIndex, dateRange.end, -1, sqliteTransient)
-                bindIndex += 1
-            }
+            bindAgentOptionalDateRange(stmt, agent: agent, dateRange: dateRange)
 
             var grouped = [String: ProjectUsage]()
             while sqlite3_step(stmt) == SQLITE_ROW {
@@ -251,25 +242,16 @@ extension CacheStore {
                        SUM(cache_creation_tokens), SUM(cache_read_tokens)
                 FROM parsed_messages WHERE model != ''
                 """
-            if agent != nil { sql += " AND agent = ?" }
-            if dateRange != nil { sql += " AND date >= ? AND date <= ?" }
+            if let filter = agentDateRangeFilter(agent: agent, dateRange: dateRange) {
+                sql += filter
+            }
             sql += " GROUP BY normalized_model ORDER BY SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) DESC"
 
             var stmt: OpaquePointer?
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
             defer { sqlite3_finalize(stmt) }
 
-            var bindIndex: Int32 = 1
-            if let agent {
-                sqlite3_bind_text(stmt, bindIndex, agent.rawValue, -1, sqliteTransient)
-                bindIndex += 1
-            }
-            if let dateRange {
-                sqlite3_bind_text(stmt, bindIndex, dateRange.start, -1, sqliteTransient)
-                bindIndex += 1
-                sqlite3_bind_text(stmt, bindIndex, dateRange.end, -1, sqliteTransient)
-                bindIndex += 1
-            }
+            bindAgentOptionalDateRange(stmt, agent: agent, dateRange: dateRange)
 
             var result = [ModelUsage]()
             while sqlite3_step(stmt) == SQLITE_ROW {
