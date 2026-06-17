@@ -34,7 +34,7 @@ private func makeMessage(
     let msgs = [
         makeMessage(agent: .claudeCode, date: d13, hour: 10, sessionId: "s1", inputTokens: 100, dedupKey: "vm1"),
         makeMessage(agent: .claudeCode, date: d9, hour: 11, sessionId: "s2", inputTokens: 100, dedupKey: "vm2"),
-        makeMessage(agent: .claudeCode, date: d5, hour: 12, sessionId: "s3", inputTokens: 100, dedupKey: "vm3"),
+        makeMessage(agent: .claudeCode, date: d5, hour: 12, sessionId: "s3", inputTokens: 100, dedupKey: "vm3")
     ]
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
 
@@ -48,7 +48,7 @@ private func makeMessage(
     let d5 = daysAgo(5)
     let msgs = [
         makeMessage(agent: .claudeCode, date: d5, hour: 9, sessionId: "s1", inputTokens: 1000, outputTokens: 100, dedupKey: "cm1"),
-        makeMessage(agent: .claudeCode, date: d5, hour: 10, sessionId: "s2", inputTokens: 500, outputTokens: 50, dedupKey: "cm2"),
+        makeMessage(agent: .claudeCode, date: d5, hour: 10, sessionId: "s2", inputTokens: 500, outputTokens: 50, dedupKey: "cm2")
     ]
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
 
