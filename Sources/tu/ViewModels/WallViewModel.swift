@@ -64,7 +64,6 @@ final class WallViewModel {
         guard !isLoading else { return }
         isLoading = true
         errorMessage = nil
-        let start = ContinuousClock.now
 
         do {
             availableAgents = providers.filter { $0.isAvailable }.map(\.agent).sorted { $0.rawValue < $1.rawValue }
@@ -104,11 +103,6 @@ final class WallViewModel {
             errorMessage = error.localizedDescription
         }
 
-        // 250ms minimum refresh duration so the reload spinner doesn't flicker on sub-frame incremental updates.
-        let remaining = Duration.milliseconds(250) - (ContinuousClock.now - start)
-        if remaining > .zero {
-            try? await Task.sleep(for: remaining)
-        }
         isLoading = false
     }
 
