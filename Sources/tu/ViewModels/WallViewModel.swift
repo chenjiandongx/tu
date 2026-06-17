@@ -21,6 +21,10 @@ final class WallViewModel {
     var quotaByAgent: [QuotaAgent: SubscriptionQuota] = [:]
     var isLoadingQuota = false
 
+    // Set at the end of refresh() after both refreshLocal and refreshQuotas
+    // finish. Footer reads this for "Updated HH:mm:ss" display.
+    var lastRefreshCompletedAt: Date?
+
     private var isRefreshingQuotas = false
     private var overallDateRange: (first: String, last: String)?
     private var cachedDailyUsage: (agent: AgentFilter, data: [String: DailyUsage])?
@@ -112,6 +116,7 @@ final class WallViewModel {
         async let scan: Void = refreshLocal()
         async let quota: Void = refreshQuotas()
         _ = await (scan, quota)
+        lastRefreshCompletedAt = Date()
     }
 
     func changeMetric(_ metric: Metric) {
