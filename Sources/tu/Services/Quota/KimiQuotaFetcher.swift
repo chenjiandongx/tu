@@ -84,28 +84,4 @@ final class KimiQuotaFetcher: QuotaFetcher {
             queriedAt: Date()
         )
     }
-
-    private static func notFound() -> SubscriptionQuota {
-        SubscriptionQuota(
-            credentialStatus: .notFound,
-            credentialMessage: nil,
-            success: false,
-            tiers: [],
-            extraUsage: nil,
-            error: nil,
-            queriedAt: nil
-        )
-    }
-
-    private static func error(status: CredentialStatus, message: String) -> SubscriptionQuota {
-        SubscriptionQuota(
-            credentialStatus: status,
-            credentialMessage: message,
-            success: false,
-            tiers: [],
-            extraUsage: nil,
-            error: nil,
-            queriedAt: Date()
-        )
-    }
 }

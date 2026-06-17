@@ -27,10 +27,7 @@ final class ClaudeQuotaFetcher: QuotaFetcher {
         let creds = readCredentials()
         switch creds {
         case .notFound:
-            return SubscriptionQuota(
-                credentialStatus: .notFound, credentialMessage: nil, success: false,
-                tiers: [], extraUsage: nil, error: nil, queriedAt: nil
-            )
+            return Self.notFound()
         case .parseError(let message):
             return SubscriptionQuota(
                 credentialStatus: .parseError, credentialMessage: message, success: false,
@@ -38,10 +35,7 @@ final class ClaudeQuotaFetcher: QuotaFetcher {
             )
         case .expired(let message):
             // Skip the API call — expired token guarantees 401 anyway.
-            return SubscriptionQuota(
-                credentialStatus: .expired, credentialMessage: message, success: false,
-                tiers: [], extraUsage: nil, error: nil, queriedAt: Date()
-            )
+            return Self.error(status: .expired, message: message)
         case .valid(let token):
             return await queryUsage(token: token)
         }
@@ -184,18 +178,6 @@ final class ClaudeQuotaFetcher: QuotaFetcher {
             success: true,
             tiers: tiers,
             extraUsage: extraUsage,
-            error: nil,
-            queriedAt: Date()
-        )
-    }
-
-    private static func error(status: CredentialStatus, message: String) -> SubscriptionQuota {
-        SubscriptionQuota(
-            credentialStatus: status,
-            credentialMessage: message,
-            success: false,
-            tiers: [],
-            extraUsage: nil,
             error: nil,
             queriedAt: Date()
         )

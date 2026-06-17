@@ -132,28 +132,4 @@ final class CodexQuotaFetcher: QuotaFetcher {
             return hours >= 24 ? "\(hours / 24)_day" : "\(hours)_hour"
         }
     }
-
-    private static func notFound() -> SubscriptionQuota {
-        SubscriptionQuota(
-            credentialStatus: .notFound,
-            credentialMessage: nil,
-            success: false,
-            tiers: [],
-            extraUsage: nil,
-            error: nil,
-            queriedAt: nil
-        )
-    }
-
-    private static func error(status: CredentialStatus, message: String) -> SubscriptionQuota {
-        SubscriptionQuota(
-            credentialStatus: status,
-            credentialMessage: message,
-            success: false,
-            tiers: [],
-            extraUsage: nil,
-            error: nil,
-            queriedAt: Date()
-        )
-    }
 }
