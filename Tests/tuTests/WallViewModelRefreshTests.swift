@@ -2,11 +2,9 @@ import Foundation
 import Testing
 @testable import tu
 
-// Drives refreshLocal with providers that deliberately throw, to lock in two
-// properties: (1) the user-facing error message maps DecodingError/CocoaError
-// to "Failed to parse X logs" / "Could not read X log files", and (2) a
-// failing provider no longer aborts its siblings — the loop continues and the
-// rebuilds at the bottom of refreshLocal always run.
+// Locks in two invariants of refreshLocal: error-message mapping for
+// DecodingError/CocoaError, and per-provider isolation (one throwing provider
+// does not abort its siblings or skip the final rebuilds).
 
 private final class ThrowingMockProvider: AgentProvider, @unchecked Sendable {
     let agent: Agent
@@ -65,9 +63,6 @@ private final class StubProvider: AgentProvider, @unchecked Sendable {
 }
 
 @Test @MainActor func testRefreshLocalContinuesOnProviderFailure() async {
-    // Claude throws; Codex succeeds. Codex's data should still reach wallData
-    // (the bug fix — previously the outer do/catch aborted the loop on first
-    // throw and skipped rebuildWallData/rebuildTabData entirely).
     let today = daysAgo(0)
     let codexMsg = AssistantMessage(
         agent: .codex,

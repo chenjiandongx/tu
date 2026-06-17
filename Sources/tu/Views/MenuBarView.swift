@@ -47,8 +47,7 @@ struct MenuBarView: View {
         }
     }
 
-    // Tab picker + agent/metric/time-range controls + refresh button + custom-range
-    // popover. Two top-level statements inside a VStack — @ViewBuilder required.
+    // Two top-level statements (Picker + HStack) — @ViewBuilder required.
     @ViewBuilder
     private var toolbarSection: some View {
         Picker("Tab", selection: Binding(
@@ -133,9 +132,7 @@ struct MenuBarView: View {
         }
     }
 
-    // Full .token branch: summary + heatmap + day detail + hourly chart, with the
-    // error/empty fallback chain, then the unconditional QuotaSummaryView footer.
-    // Two top-level statements — @ViewBuilder required.
+    // Two top-level statements (if/else chain + QuotaSummaryView) — @ViewBuilder required.
     @ViewBuilder
     private var tokenTabContent: some View {
         if let data = vm.wallData, !data.days.isEmpty {
