@@ -63,9 +63,8 @@ extension CacheStore {
         }
     }
 
-    // Per-row decode for dailyUsageWithBreakdown. Returns nil to signal "skip this
-    // row" — replaces the loop's `continue` for unknown agent strings, so the call
-    // site reads as `guard let row = decodeDailyAgentRow(stmt) else { continue }`.
+    // Returns nil for unknown agent strings so the caller can `continue` without
+    // a separate type-check branch.
     private func decodeDailyAgentRow(
         _ stmt: OpaquePointer?
     ) -> (date: String, agent: Agent, usage: DailyUsage.AgentDayUsage, models: Set<String>, projects: Set<String>)? {

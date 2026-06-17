@@ -1,8 +1,7 @@
 import Foundation
 
-// Shared factories for the 5 quota fetchers. Every fetcher returned byte-identical
-// SubscriptionQuota shapes from these sites; lifting them to a protocol extension
-// removes ~200 LOC of copy-paste without changing the wire shape.
+// Shared factories for the 5 quota fetchers — every fetcher returned byte-identical
+// SubscriptionQuota shapes from these sites.
 extension QuotaFetcher {
     static func notFound() -> SubscriptionQuota {
         SubscriptionQuota(
