@@ -3,6 +3,11 @@ import Testing
 import SQLite3
 @testable import tu
 
+// swiftlint:disable file_length
+// Aggregates schema-version, write-path, aggregate, and read-path tests.
+// Splitting by area is a follow-up; the file_length rule is locally disabled
+// to keep the lint strictness on production code.
+
 @Test func testCacheStoreMergeAndGet() {
     let cache = CacheStore(dbPath: ":memory:")
 
@@ -493,6 +498,11 @@ import SQLite3
     #expect(result["2026-06-05"]?.activeHours == 3)
     #expect(result["2026-06-05"]?.perAgentBreakdown[.claudeCode]?.activeHours == 2)
     #expect(result["2026-06-05"]?.perAgentBreakdown[.codex]?.activeHours == 2)
+}
+
+// Pinned to detect accidental schemaSQL whitespace changes that would wipe user caches.
+@Test func testSchemaVersionIsPinned() {
+    #expect(CacheStore.schemaVersion == -1580156100)
 }
 
 // Simulates an upgrade from a previous schema version: seed a real file DB,

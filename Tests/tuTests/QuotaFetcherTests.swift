@@ -11,7 +11,12 @@ import Testing
 // per-provider grouping in the test output naming. We prefix each test name
 // with the provider instead.
 
+// swiftlint:disable file_length
+// One file per provider would split this naturally, but the serialized suite
+// requires all tests in one struct. type_body_length/file_length re-enabled
+// in this repo; split is a follow-up.
 @Suite(.serialized)
+// swiftlint:disable:next type_body_length
 struct QuotaFetcherTests {
     // MARK: - Claude
 
