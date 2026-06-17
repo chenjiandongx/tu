@@ -8,7 +8,7 @@ final class ClaudeQuotaFetcher: QuotaFetcher {
     private let apiClient: APIClient
     private let keychainReader: @Sendable (String) -> String?
 
-    private static let logger = Logger(subsystem: "com.tu", category: "ClaudeQuotaFetcher")
+    private static let logger = Logger(subsystem: "com.tu.app", category: "ClaudeQuotaFetcher")
 
     init(
         credentialsPath: URL? = nil,
