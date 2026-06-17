@@ -98,8 +98,8 @@ private struct QuotaSummaryRow: View {
     }
 
     // SVG first (template-mode tint follows .foregroundStyle); SF Symbol fallback
-    // covers the Phase 5 TODO cases where GLM/Kimi still point at the opencode
-    // placeholder or where loadSVG fails for any reason.
+    // covers providers that still point at the opencode placeholder (see
+    // QuotaAgent.iconName TODOs) or where loadSVG fails for any reason.
     @ViewBuilder
     private func iconView(size: CGFloat) -> some View {
         if let img = AgentIcon.quotaImages[agent] {
