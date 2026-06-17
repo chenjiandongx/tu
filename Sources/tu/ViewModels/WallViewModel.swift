@@ -203,8 +203,7 @@ final class WallViewModel {
             overallDateRange = WallDataBuilder.weekWindow(weekCount: 26)
         }
 
-        let summaryBounds = TimeRange.lastThirtyDays.dateBounds()
-        wallData = builder.build(dailyUsage: dailyUsage, metric: selectedMetric, dateRange: overallDateRange, summaryDateRange: summaryBounds)
+        wallData = builder.build(dailyUsage: dailyUsage, metric: selectedMetric, dateRange: overallDateRange)
         if selectedDate == nil {
             selectedDate = wallData?.days.last(where: { $0.value > 0 })?.date
         }

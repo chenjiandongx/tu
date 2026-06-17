@@ -85,7 +85,7 @@ private struct QuotaSummaryRow: View {
     var body: some View {
         HStack(spacing: 14) {
             HStack(spacing: 4) {
-                iconView(size: 14)
+                AgentIconImage(image: AgentIcon.quotaImages[agent], sfFallback: agent.sfSymbol, size: 14)
                 Text(rowDisplayName)
                     .font(.system(size: 11))
                     .lineLimit(1)
@@ -94,23 +94,6 @@ private struct QuotaSummaryRow: View {
             .frame(width: 88, alignment: .leading)
             tierColumn(fiveHourTier)
             tierColumn(weeklyTier)
-        }
-    }
-
-    // SVG first (template-mode tint follows .foregroundStyle); SF Symbol fallback
-    // covers providers that still point at the opencode placeholder (see
-    // QuotaAgent.iconName TODOs) or where loadSVG fails for any reason.
-    @ViewBuilder
-    private func iconView(size: CGFloat) -> some View {
-        if let img = AgentIcon.quotaImages[agent] {
-            Image(nsImage: img)
-                .resizable()
-                .scaledToFit()
-                .frame(width: size, height: size)
-        } else {
-            Image(systemName: agent.sfSymbol)
-                .font(.system(size: size))
-                .frame(width: size, height: size)
         }
     }
 

@@ -21,7 +21,7 @@ struct WallDataBuilder {
         return (formatter.string(from: windowStart), formatter.string(from: windowEnd))
     }
 
-    func build(dailyUsage: [String: DailyUsage], metric: Metric, dateRange: (first: String, last: String)? = nil, summaryDateRange: (start: String, end: String)? = nil) -> WallData {
+    func build(dailyUsage: [String: DailyUsage], metric: Metric, dateRange: (first: String, last: String)? = nil) -> WallData {
         guard !dailyUsage.isEmpty else {
             return WallData(days: [], metric: metric, summary: .empty, projects: [], models: [])
         }
@@ -61,12 +61,12 @@ struct WallDataBuilder {
 
         let allActiveDays = dailyUsage.values.filter { !$0.isEmpty }
         let allTimeActiveSet = Set(allActiveDays.map(\.date))
-        let summaryActiveDays: [DailyUsage]
-        if let summaryDateRange {
-            summaryActiveDays = allActiveDays.filter { $0.date >= summaryDateRange.start && $0.date <= summaryDateRange.end }
-        } else {
-            summaryActiveDays = allActiveDays
-        }
+        // Summary window is fixed at the rolling 30d — couples the builder to
+        // TimeRange.lastThirtyDays, which is intentional: every call site wants
+        // the same window and exposing it as a param only created tuple-label
+        // drift vs the heatmap's dateRange.
+        let summaryBounds = TimeRange.lastThirtyDays.dateBounds()!
+        let summaryActiveDays = allActiveDays.filter { $0.date >= summaryBounds.start && $0.date <= summaryBounds.end }
         let summary = calculateSummary(summaryActiveDays: summaryActiveDays, allTimeActiveSet: allTimeActiveSet, today: todayString())
 
         let allProjects = dailyUsage.values.flatMap { $0.projects }.sorted().unique

@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 enum AgentIcon {
     static let images: [Agent: NSImage] = {
@@ -26,5 +27,28 @@ enum AgentIcon {
               let image = NSImage(contentsOf: url) else { return nil }
         image.size = NSSize(width: 14, height: 14)
         return image
+    }
+}
+
+// Shared SVG-first / SF-Symbol-fallback render. Both call sites (quota row +
+// day-detail breakdown) go through this so sizing and fallback behavior can't
+// drift apart.
+struct AgentIconImage: View {
+    let image: NSImage?
+    let sfFallback: String
+    let size: CGFloat
+
+    var body: some View {
+        if let image {
+            Image(nsImage: image)
+                .resizable()
+                .scaledToFit()
+                .frame(width: size, height: size)
+        } else {
+            Image(systemName: sfFallback)
+                .resizable()
+                .scaledToFit()
+                .frame(width: size, height: size)
+        }
     }
 }

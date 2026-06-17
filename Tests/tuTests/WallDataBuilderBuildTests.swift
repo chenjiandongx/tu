@@ -140,12 +140,7 @@ private func daysAgo(_ n: Int) -> String {
         data[d] = makeUsage(date: d, input: 100)
     }
 
-    let bounds = TimeRange.lastThirtyDays.dateBounds()!
-    let result = builder.build(
-        dailyUsage: data,
-        metric: .totalTokens,
-        summaryDateRange: bounds
-    )
+    let result = builder.build(dailyUsage: data, metric: .totalTokens)
 
     // Summary totals only include the 5 recent in-window days (5 * 110 = 550).
     #expect(result.summary.totalTokens == 550)
