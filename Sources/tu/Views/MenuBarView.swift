@@ -148,14 +148,14 @@ struct MenuBarView: View {
         .frame(width: 480)
         .task {
             lastRefreshAt = Date()
-            await vm.refreshAll()
+            await vm.refresh()
         }
         // Window-reactivation refresh, throttled to 60s so cmd-tab binges
         // don't kick off repeated SQLite scans + 5-provider quota fetches.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             guard Date().timeIntervalSince(lastRefreshAt) > 60 else { return }
             lastRefreshAt = Date()
-            Task { await vm.refreshAll() }
+            Task { await vm.refresh() }
         }
     }
 

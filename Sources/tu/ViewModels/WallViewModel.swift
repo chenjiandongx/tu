@@ -58,7 +58,9 @@ final class WallViewModel {
         Task { await refreshQuotas() }
     }
 
-    func refresh() async {
+    // Local-only scan: JSONL → cache.db → wall/tab data rebuild. Skips quota.
+    // Internal (not private) so tests can drive it directly with mock providers.
+    func refreshLocal() async {
         guard !isLoading else { return }
         isLoading = true
         errorMessage = nil
@@ -112,9 +114,9 @@ final class WallViewModel {
 
     // Combined refresh: local token scan + remote quota fetch in parallel.
     // Triggered on popover open so both data sources stay in sync.
-    func refreshAll() async {
-        async let scan = refresh()
-        async let quota = refreshQuotas()
+    func refresh() async {
+        async let scan: Void = refreshLocal()
+        async let quota: Void = refreshQuotas()
         _ = await (scan, quota)
     }
 
