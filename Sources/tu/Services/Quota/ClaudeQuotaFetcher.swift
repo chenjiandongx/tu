@@ -128,17 +128,11 @@ final class ClaudeQuotaFetcher: QuotaFetcher {
     }
 
     private func parseUsageResponse(data: Data, status: Int) -> SubscriptionQuota {
-        if status == 401 || status == 403 {
-            return Self.error(
-                status: .expired,
-                message: "Authentication failed (HTTP \(status)). Re-login via Claude CLI."
-            )
-        }
-        guard (200..<300).contains(status) else {
-            // Status code only — don't surface response body, which can echo
-            // request headers/tokens on auth-protected endpoints and reach UI
-            // + crash logs via credentialMessage.
-            return Self.error(status: .valid, message: "API error (HTTP \(status))")
+        if let terminal = parseResponseStatus(
+            status,
+            authMessage: "Authentication failed (HTTP \(status)). Re-login via Claude CLI."
+        ) {
+            return terminal
         }
 
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
