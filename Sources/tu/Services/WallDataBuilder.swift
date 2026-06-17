@@ -15,6 +15,8 @@ struct WallDataBuilder {
         let today = Date.now
         let weekday = calendar.component(.weekday, from: today) // 1=Sunday
         let daysBackToSunday = weekday - 1
+        // Safe: all three dates derive from Date.now with a gregorian calendar;
+        // date(byAdding:) is unreachable-nil in practice for these inputs.
         let thisSunday = calendar.date(byAdding: .day, value: -daysBackToSunday, to: today)!
         let windowStart = calendar.date(byAdding: .weekOfYear, value: -(weekCount - 1), to: thisSunday)!
         let windowEnd = calendar.date(byAdding: .day, value: 6, to: thisSunday)!
@@ -65,7 +67,9 @@ struct WallDataBuilder {
         // TimeRange.lastThirtyDays, which is intentional: every call site wants
         // the same window and exposing it as a param only created tuple-label
         // drift vs the heatmap's dateRange.
-        let summaryBounds = TimeRange.lastThirtyDays.dateBounds()!
+        guard let summaryBounds = TimeRange.lastThirtyDays.dateBounds() else {
+            return WallData(days: [], metric: metric, summary: .empty, projects: [], models: [])
+        }
         let summaryActiveDays = allActiveDays.filter { $0.date >= summaryBounds.start && $0.date <= summaryBounds.end }
         let summary = calculateSummary(summaryActiveDays: summaryActiveDays, allTimeActiveSet: allTimeActiveSet, today: todayString())
 
