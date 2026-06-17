@@ -71,6 +71,8 @@ struct WallDataBuilder {
         // TimeRange.lastThirtyDays, which is intentional: every call site wants
         // the same window and exposing it as a param only created tuple-label
         // drift vs the heatmap's dateRange.
+        // lastThirtyDays cannot return nil; the empty-return branch is unreachable
+        // but documents the assumption and removes the crash path.
         guard let summaryBounds = TimeRange.lastThirtyDays.dateBounds() else {
             return WallData(days: [], metric: metric, summary: .empty, projects: [], models: [])
         }
