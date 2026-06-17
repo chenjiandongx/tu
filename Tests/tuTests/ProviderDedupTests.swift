@@ -123,8 +123,8 @@ private func writeFile(_ dir: URL, name: String, content: String) throws -> URL 
     {"type":"event_msg","timestamp":"2026-06-05T10:02:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":3000,"cached_input_tokens":500,"output_tokens":600,"reasoning_output_tokens":0}}}}
     """
 
-    try writeFile(dir, name: "parent.jsonl", content: parentContent)
-    try writeFile(dir, name: "branch.jsonl", content: branchContent)
+    _ = try writeFile(dir, name: "parent.jsonl", content: parentContent)
+    _ = try writeFile(dir, name: "branch.jsonl", content: branchContent)
 
     let provider = CodexProvider(sessionsBaseURL: dir, archivedSessionsBaseURL: nonExistentSibling(of: dir))
     let allFiles = provider.enumerateFiles()
@@ -155,8 +155,8 @@ private func writeFile(_ dir: URL, name: String, content: String) throws -> URL 
     {"type":"event_msg","timestamp":"2026-06-05T10:00:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":2000,"cached_input_tokens":0,"output_tokens":400,"reasoning_output_tokens":0}}}}
     """
 
-    try writeFile(dir, name: "session1.jsonl", content: session1)
-    try writeFile(dir, name: "session2.jsonl", content: session2)
+    _ = try writeFile(dir, name: "session1.jsonl", content: session1)
+    _ = try writeFile(dir, name: "session2.jsonl", content: session2)
 
     let provider = CodexProvider(sessionsBaseURL: dir, archivedSessionsBaseURL: nonExistentSibling(of: dir))
     let messages = try await provider.parseFiles(provider.enumerateFiles())
@@ -176,7 +176,7 @@ private func writeFile(_ dir: URL, name: String, content: String) throws -> URL 
     {"type":"event_msg","timestamp":1749124800.0,"payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000,"cached_input_tokens":0,"output_tokens":200,"reasoning_output_tokens":0}}}}
     """
 
-    try writeFile(dir, name: "session.jsonl", content: session)
+    _ = try writeFile(dir, name: "session.jsonl", content: session)
 
     let provider = CodexProvider(sessionsBaseURL: dir, archivedSessionsBaseURL: nonExistentSibling(of: dir))
     let messages = try await provider.parseFiles(provider.enumerateFiles())
