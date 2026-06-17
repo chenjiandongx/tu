@@ -2,19 +2,6 @@ import Foundation
 import Testing
 @testable import tu
 
-private let dateFormatter: DateFormatter = {
-    let f = DateFormatter()
-    f.dateFormat = "yyyy-MM-dd"
-    f.locale = Locale(identifier: "en_US_POSIX")
-    return f
-}()
-
-private func daysAgo(_ n: Int) -> String {
-    let cal = Calendar(identifier: .gregorian)
-    let d = cal.date(byAdding: .day, value: -n, to: Date.now)!
-    return dateFormatter.string(from: d)
-}
-
 private func makeMessage(
     agent: Agent = .claudeCode,
     date: String,
