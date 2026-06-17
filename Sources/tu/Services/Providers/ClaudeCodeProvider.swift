@@ -53,8 +53,7 @@ private enum FileParser {
         let newline = UInt8(ascii: "\n")
 
         while true {
-            // 64 KiB matches typical filesystem block size; amortizes read() without bloating peak buffer on huge rollouts.
-            let chunk = handle.readData(ofLength: 64 * 1024)
+            let chunk = handle.readData(ofLength: FileParserConstants.readChunkSize)
             if chunk.isEmpty && buffer.isEmpty { break }
             buffer.append(chunk)
 

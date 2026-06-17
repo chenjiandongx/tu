@@ -91,7 +91,7 @@ private struct CodexFileParser {
         let newline = UInt8(ascii: "\n")
 
         while true {
-            let chunk = handle.readData(ofLength: 64 * 1024)
+            let chunk = handle.readData(ofLength: FileParserConstants.readChunkSize)
             if chunk.isEmpty && buffer.isEmpty { break }
             buffer.append(chunk)
 
