@@ -135,24 +135,21 @@ struct MenuBarView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+
+                QuotaSummaryView()
             } else if vm.selectedTab == .project {
                 ProjectListView(stats: vm.projectStats)
             } else if vm.selectedTab == .model {
                 ModelListView(stats: vm.modelStats)
-            } else if vm.selectedTab == .quota {
-                QuotaTabView()
             }
         }
         .padding(16)
         .frame(width: 480)
         .task {
-            await vm.refresh()
+            await vm.refreshAll()
         }
-        .task {
-            while !Task.isCancelled {
-                await vm.refreshQuotas()
-                try? await Task.sleep(for: .seconds(300))
-            }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            Task { await vm.refreshAll() }
         }
     }
 

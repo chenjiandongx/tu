@@ -11,7 +11,7 @@ enum QuotaAgent: String, CaseIterable, Codable, Sendable {
         switch self {
         case .claudeCode: "Claude Code"
         case .codex: "Codex"
-        case .glm: "GLM Coding Plan"
+        case .glm: "GLM"
         case .kimi: "Kimi"
         case .minimax: "MiniMax"
         }
