@@ -190,14 +190,15 @@ struct MenuBarView: View {
         let labelWidth: CGFloat = 24 + 4 + 1
         let months = computeMonths(days: days)
 
-        return Canvas { context, _ in
-            for month in months {
-                let x = labelWidth + CGFloat(month.col) * step
-                let point = CGPoint(x: x, y: 10)
-                context.draw(Text(month.name).font(.system(size: 9)).foregroundStyle(.secondary), at: point)
+        return ZStack(alignment: .topLeading) {
+            ForEach(months, id: \.col) { month in
+                Text(month.name)
+                    .font(.system(size: 9))
+                    .foregroundStyle(.secondary)
+                    .offset(x: labelWidth + CGFloat(month.col) * step, y: 4)
             }
         }
-        .frame(height: 18)
+        .frame(height: 18, alignment: .topLeading)
     }
 
     private struct MonthLabel {
