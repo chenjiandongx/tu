@@ -36,8 +36,8 @@ struct QuotaSummaryView: View {
         HStack(spacing: 14) {
             Text("Quota Used")
                 .font(.system(size: 11, weight: .medium))
-                .frame(width: 96, alignment: .leading)
-            HStack(spacing: 2) {
+                .frame(width: 106, alignment: .leading)
+            HStack(spacing: 0) {
                 Text("5h")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
@@ -46,7 +46,7 @@ struct QuotaSummaryView: View {
                 Color.clear.frame(width: 60, height: 1)
             }
             .frame(maxWidth: .infinity)
-            HStack(spacing: 2) {
+            HStack(spacing: 0) {
                 Text("7d")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
@@ -89,7 +89,7 @@ private struct QuotaSummaryRow: View {
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(width: 96, alignment: .leading)
+            .frame(width: 106, alignment: .leading)
             tierColumn(fiveHourTier)
             tierColumn(weeklyTier)
         }
@@ -101,7 +101,7 @@ private struct QuotaSummaryRow: View {
     @ViewBuilder
     private func tierColumn(_ tier: QuotaTier?) -> some View {
         if let tier {
-            HStack(spacing: 2) {
+            HStack(spacing: 0) {
                 progressBar(utilization: tier.utilization)
                     .frame(height: 8)
                 Text(percent(tier.utilization))
