@@ -88,34 +88,29 @@ private struct QuotaSummaryRow: View {
                 .font(.system(size: 11))
                 .lineLimit(1)
                 .frame(width: 88, alignment: .leading)
-            if let t5h = fiveHourTier {
-                HStack(spacing: 6) {
-                    progressBar(utilization: t5h.utilization)
-                        .frame(height: 8)
-                    Text(percent(t5h.utilization))
-                        .font(.system(size: 11, weight: .medium, design: .monospaced))
-                        .frame(width: 28, alignment: .trailing)
-                    resetCountdown(t5h.resetsAt)
-                        .frame(width: 48, alignment: .trailing)
-                }
-                .frame(maxWidth: .infinity)
-            } else {
-                Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+            tierColumn(fiveHourTier)
+            tierColumn(weeklyTier)
+        }
+    }
+
+    // One bar + percent + countdown slot. The empty case renders an
+    // equally-wide Color.clear so the two tier columns stay aligned
+    // across rows regardless of which tiers a provider surfaces.
+    @ViewBuilder
+    private func tierColumn(_ tier: QuotaTier?) -> some View {
+        if let tier {
+            HStack(spacing: 6) {
+                progressBar(utilization: tier.utilization)
+                    .frame(height: 8)
+                Text(percent(tier.utilization))
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .frame(width: 28, alignment: .trailing)
+                resetCountdown(tier.resetsAt)
+                    .frame(width: 48, alignment: .trailing)
             }
-            if let t7d = weeklyTier {
-                HStack(spacing: 6) {
-                    progressBar(utilization: t7d.utilization)
-                        .frame(height: 8)
-                    Text(percent(t7d.utilization))
-                        .font(.system(size: 11, weight: .medium, design: .monospaced))
-                        .frame(width: 28, alignment: .trailing)
-                    resetCountdown(t7d.resetsAt)
-                        .frame(width: 48, alignment: .trailing)
-                }
-                .frame(maxWidth: .infinity)
-            } else {
-                Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
-            }
+            .frame(maxWidth: .infinity)
+        } else {
+            Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
         }
     }
 
