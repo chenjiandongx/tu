@@ -39,7 +39,7 @@ private func makeMessage(
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
 
     let vm = WallViewModel(providers: [], cache: cache)
-    await vm.refresh()
+    await vm.refreshLocal()
     #expect(vm.selectedDate == d5)
 }
 
@@ -53,7 +53,7 @@ private func makeMessage(
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
 
     let vm = WallViewModel(providers: [], cache: cache)
-    await vm.refresh()
+    await vm.refreshLocal()
     let totalTokensValue = vm.wallData?.days.first { $0.date == vm.selectedDate }?.value
     vm.changeMetric(.requestCount)
     let requestCountValue = vm.wallData?.days.first { $0.date == vm.selectedDate }?.value
@@ -75,7 +75,7 @@ private func makeMessage(
     cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: codexMsgs, agent: .codex, fullReplace: true)
 
     let vm = WallViewModel(providers: [], cache: cache)
-    await vm.refresh()
+    await vm.refreshLocal()
     let dayAll = vm.wallData?.days.first { $0.date == d5 }
     #expect(dayAll?.usage.perAgentBreakdown.count == 2)
     vm.changeAgent(.agent(.codex))
@@ -87,7 +87,7 @@ private func makeMessage(
 @Test @MainActor func testEmptyCacheProducesEmptyWallData() async {
     let cache = CacheStore(dbPath: ":memory:")
     let vm = WallViewModel(providers: [], cache: cache)
-    await vm.refresh()
+    await vm.refreshLocal()
     #expect(vm.wallData?.days.isEmpty == true)
     #expect(vm.errorMessage == nil)
 }
@@ -113,16 +113,16 @@ private final class CountingMockProvider: AgentProvider, @unchecked Sendable {
     }
 }
 
-@Test @MainActor func testRefreshIsReentrantGuarded() async {
+@Test @MainActor func testRefreshLocalIsReentrantGuarded() async {
     let provider = CountingMockProvider()
     let cache = CacheStore(dbPath: ":memory:")
     let vm = WallViewModel(providers: [provider], cache: cache)
 
     await withTaskGroup(of: Void.self) { group in
-        group.addTask { await vm.refresh() }
+        group.addTask { await vm.refreshLocal() }
         // Yield so the first task flips isLoading before the second reaches the guard.
         await Task.yield()
-        group.addTask { await vm.refresh() }
+        group.addTask { await vm.refreshLocal() }
     }
 
     #expect(await provider.counter.count == 1)
