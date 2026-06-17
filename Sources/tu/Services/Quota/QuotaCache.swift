@@ -11,8 +11,15 @@ final class QuotaCache: Sendable {
         if let url {
             self.url = url
         } else {
-            let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-                .appendingPathComponent("tu", isDirectory: true)
+            // Fallback replicates the full path: NSHomeDirectory() alone drops
+            // Library/Application Support and would write quota.json to ~/.
+            let dir: URL
+            if let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+                dir = base.appendingPathComponent("tu", isDirectory: true)
+            } else {
+                dir = FileManager.default.homeDirectoryForCurrentUser
+                    .appendingPathComponent("Library/Application Support/tu", isDirectory: true)
+            }
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             self.url = dir.appendingPathComponent("quota.json")
         }

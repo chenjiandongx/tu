@@ -1,6 +1,10 @@
 import Foundation
 import Observation
 
+enum PollingInterval {
+    static let idle: Duration = .seconds(15)
+}
+
 @MainActor
 @Observable
 final class AgentActivityMonitor {
@@ -20,7 +24,7 @@ final class AgentActivityMonitor {
 
     // Polling at 15s is tighter than the 30s detection window so overlapping
     // polls never miss a newly-active file. Values differ by design.
-    func startPolling(every interval: Duration = .seconds(15)) {
+    func startPolling(every interval: Duration = PollingInterval.idle) {
         guard pollTask == nil else { return }
         pollTask = Task { [weak self] in
             while !Task.isCancelled {

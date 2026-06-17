@@ -1,5 +1,9 @@
 import Foundation
 
+enum WallWindow {
+    static let heatmapWeekCount = 26  // ≈ 6 months
+}
+
 struct WallDataBuilder {
     private static let formatter: DateFormatter = {
         let f = DateFormatter()

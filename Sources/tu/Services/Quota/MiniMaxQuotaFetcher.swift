@@ -3,6 +3,8 @@ import Foundation
 final class MiniMaxQuotaFetcher: QuotaFetcher {
     let agent: QuotaAgent = .minimax
 
+    private static let endpoint = URL(string: "https://api.minimaxi.com/v1/api/openplatform/coding_plan/remains")!
+
     private let apiClient: APIClient
     private let env: @Sendable () -> String?
 
@@ -20,7 +22,7 @@ final class MiniMaxQuotaFetcher: QuotaFetcher {
             return Self.notFound()
         }
 
-        let url = URL(string: "https://api.minimaxi.com/v1/api/openplatform/coding_plan/remains")!
+        let url = Self.endpoint
         let headers = [
             HTTPHeader.authorization: "Bearer \(key)",
             HTTPHeader.contentType: "application/json"

@@ -1,6 +1,7 @@
 import Foundation
 
 final class CodexQuotaFetcher: QuotaFetcher {
+    private static let endpoint = URL(string: "https://chatgpt.com/backend-api/wham/usage")!
     let agent: QuotaAgent = .codex
 
     private let authPath: URL
@@ -59,7 +60,7 @@ final class CodexQuotaFetcher: QuotaFetcher {
     // API is the sole source of truth for token validity. `last_refresh` age
     // is documentation about Codex CLI's auto-refresh, not actionable for tu.
     private func queryUsage(token: String, accountID: String?, plan: String?) async -> SubscriptionQuota {
-        let url = URL(string: "https://chatgpt.com/backend-api/wham/usage")!
+        let url = Self.endpoint
         var headers: [String: String] = [
             HTTPHeader.authorization: "Bearer \(token)",
             "User-Agent": "codex-cli",

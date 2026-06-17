@@ -4,6 +4,8 @@ import os
 final class ClaudeQuotaFetcher: QuotaFetcher {
     let agent: QuotaAgent = .claudeCode
 
+    private static let endpoint = URL(string: "https://api.anthropic.com/api/oauth/usage")!
+
     private let credentialsPath: URL
     private let apiClient: APIClient
     private let keychainReader: @Sendable (String) -> String?
@@ -116,7 +118,7 @@ final class ClaudeQuotaFetcher: QuotaFetcher {
     // MARK: - Usage query
 
     private func queryUsage(token: String) async -> SubscriptionQuota {
-        let url = URL(string: "https://api.anthropic.com/api/oauth/usage")!
+        let url = Self.endpoint
         let headers = [
             HTTPHeader.authorization: "Bearer \(token)",
             "anthropic-beta": "oauth-2025-04-20",

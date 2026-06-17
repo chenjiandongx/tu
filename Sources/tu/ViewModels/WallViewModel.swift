@@ -62,7 +62,6 @@ final class WallViewModel {
         Task { await refreshQuotas() }
     }
 
-    // Local-only scan: JSONL → cache.db → wall/tab data rebuild. Skips quota.
     // Internal (not private) so tests can drive it directly with mock providers.
     func refreshLocal() async {
         guard !isLoading else { return }
@@ -110,8 +109,6 @@ final class WallViewModel {
         isLoading = false
     }
 
-    // Combined refresh: local token scan + remote quota fetch in parallel.
-    // Triggered on popover open so both data sources stay in sync.
     func refresh() async {
         async let scan: Void = refreshLocal()
         async let quota: Void = refreshQuotas()
@@ -200,8 +197,7 @@ final class WallViewModel {
         // a specific agent, the previous `.all` window stays in use so the heatmap
         // width doesn't jump between agent selections.
         if case .all = selectedAgent {
-            // 26 weeks ≈ 6-month rolling window
-            overallDateRange = WallDataBuilder.weekWindow(weekCount: 26)
+            overallDateRange = WallDataBuilder.weekWindow(weekCount: WallWindow.heatmapWeekCount)
         }
 
         wallData = builder.build(dailyUsage: dailyUsage, metric: selectedMetric, dateRange: overallDateRange)
