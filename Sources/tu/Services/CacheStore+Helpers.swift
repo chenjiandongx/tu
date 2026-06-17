@@ -37,4 +37,39 @@ extension CacheStore {
             sqlite3_bind_text(stmt, index, buf.baseAddress!.assumingMemoryBound(to: CChar.self), Int32(data.count), sqliteTransient)
         }
     }
+
+    // Shared by projectUsage / modelUsage: binds optional agent + date range
+    // to a prepared statement starting at index 1. Order matches the WHERE
+    // fragment produced by `agentDateRangeFilter`.
+    func bindAgentOptionalDateRange(
+        _ stmt: OpaquePointer?,
+        agent: Agent?,
+        dateRange: (start: String, end: String)?
+    ) {
+        var bindIndex: Int32 = 1
+        if let agent {
+            sqlite3_bind_text(stmt, bindIndex, agent.rawValue, -1, sqliteTransient)
+            bindIndex += 1
+        }
+        if let dateRange {
+            sqlite3_bind_text(stmt, bindIndex, dateRange.start, -1, sqliteTransient)
+            bindIndex += 1
+            sqlite3_bind_text(stmt, bindIndex, dateRange.end, -1, sqliteTransient)
+            bindIndex += 1
+        }
+    }
+
+    // Returns the AND-joined filter fragment for optional agent/date filters,
+    // or nil if neither applies. Caller appends to a SQL string that already
+    // has a WHERE clause.
+    func agentDateRangeFilter(
+        agent: Agent?,
+        dateRange: (start: String, end: String)?
+    ) -> String? {
+        guard agent != nil || dateRange != nil else { return nil }
+        var parts: [String] = []
+        if agent != nil { parts.append("agent = ?") }
+        if dateRange != nil { parts.append("date >= ? AND date <= ?") }
+        return " AND " + parts.joined(separator: " AND ")
+    }
 }
