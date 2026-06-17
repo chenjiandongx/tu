@@ -9,10 +9,6 @@ opt_in_rules:
   - unneeded_parentheses_in_closure_argument
   - vertical_whitespace_closing_braces
 
-disabled_rules:
-  - cyclomatic_complexity
-  - function_body_length
-
 type_body_length:
   warning: 350
   error: 600
@@ -24,6 +20,14 @@ file_length:
 large_tuple:
   warning: 5
   error: 10
+
+cyclomatic_complexity:
+  warning: 15
+  error: 30
+
+function_body_length:
+  warning: 100
+  error: 200
 
 identifier_name:
   min_length:
