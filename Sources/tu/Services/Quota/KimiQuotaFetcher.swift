@@ -14,7 +14,7 @@ final class KimiQuotaFetcher: QuotaFetcher {
     func fetch() async -> SubscriptionQuota {
         guard let key = APIKeyResolver.resolve(
             openCode: openCode,
-            providerID: "kimi-for-coding",
+            providerID: OpenCodePlanID.kimi,
             envVars: ["MOONSHOT_API_KEY", "KIMI_API_KEY"]
         ) else {
             return Self.notFound()
@@ -22,8 +22,8 @@ final class KimiQuotaFetcher: QuotaFetcher {
 
         let url = URL(string: "https://api.kimi.com/coding/v1/usages")!
         let headers = [
-            "Authorization": "Bearer \(key)",
-            "Accept": "application/json"
+            HTTPHeader.authorization: "Bearer \(key)",
+            HTTPHeader.accept: "application/json"
         ]
 
         do {

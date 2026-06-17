@@ -61,9 +61,9 @@ final class CodexQuotaFetcher: QuotaFetcher {
     private func queryUsage(token: String, accountID: String?, plan: String?) async -> SubscriptionQuota {
         let url = URL(string: "https://chatgpt.com/backend-api/wham/usage")!
         var headers: [String: String] = [
-            "Authorization": "Bearer \(token)",
+            HTTPHeader.authorization: "Bearer \(token)",
             "User-Agent": "codex-cli",
-            "Accept": "application/json"
+            HTTPHeader.accept: "application/json"
         ]
         if let id = accountID, !id.isEmpty {
             headers["ChatGPT-Account-Id"] = id
@@ -124,8 +124,8 @@ final class CodexQuotaFetcher: QuotaFetcher {
     private func tierName(forSeconds seconds: Int?) -> String {
         guard let seconds else { return "unknown" }
         switch seconds {
-        case 18000: return QuotaTier.fiveHour
-        case 604800: return QuotaTier.sevenDay
+        case CodexTierWindow.fiveHourSeconds: return QuotaTier.fiveHour
+        case CodexTierWindow.sevenDaySeconds: return QuotaTier.sevenDay
         default:
             let hours = seconds / 3600
             return hours >= 24 ? "\(hours / 24)_day" : "\(hours)_hour"
