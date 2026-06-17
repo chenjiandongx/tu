@@ -256,8 +256,8 @@ struct MenuBarView: View {
             if case .all = vm.selectedAgent, !day.usage.perAgentBreakdown.isEmpty {
                 ForEach(Array(day.usage.perAgentBreakdown.keys.sorted(by: { $0.rawValue < $1.rawValue })), id: \.rawValue) { agent in
                     if let agentUsage = day.usage.perAgentBreakdown[agent] {
-                        HStack(spacing: 8) {
-                            AgentIconImage(image: AgentIcon.images[agent], sfFallback: agent.icon, size: 12)
+                        HStack(spacing: 4) {
+                            AgentIconImage(image: AgentIcon.images[agent], sfFallback: agent.icon, size: 11)
                             Text(agent.displayName)
                                 .font(.system(size: 11))
                         }

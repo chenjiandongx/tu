@@ -85,7 +85,7 @@ private struct QuotaSummaryRow: View {
     var body: some View {
         HStack(spacing: 14) {
             HStack(spacing: 4) {
-                AgentIconImage(image: AgentIcon.quotaImages[agent], sfFallback: agent.sfSymbol, size: 12)
+                AgentIconImage(image: AgentIcon.quotaImages[agent], sfFallback: agent.sfSymbol, size: 11)
                 Text(rowDisplayName)
                     .font(.system(size: 11))
                     .lineLimit(1)
