@@ -9,7 +9,7 @@ final class CacheStore: @unchecked Sendable {
     let db: OpaquePointer?
     let queue = DispatchQueue(label: "com.tu.cachestore")
 
-    static let logger = Logger(subsystem: "com.tu", category: "CacheStore")
+    static let logger = Logger(subsystem: "com.tu.app", category: "CacheStore")
 
     // Single source of truth for the cache schema. Any change here flips
     // schemaVersion, which triggers a wipe + rebuild on the next launch
