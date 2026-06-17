@@ -257,16 +257,7 @@ struct MenuBarView: View {
                 ForEach(Array(day.usage.perAgentBreakdown.keys.sorted(by: { $0.rawValue < $1.rawValue })), id: \.rawValue) { agent in
                     if let agentUsage = day.usage.perAgentBreakdown[agent] {
                         HStack(spacing: 8) {
-                            if let img = AgentIcon.images[agent] {
-                                Image(nsImage: img)
-                                    .resizable()
-                                    .scaledToFit()
-                                    .frame(width: 12, height: 12)
-                            } else {
-                                Image(systemName: agent.icon)
-                                    .font(.system(size: 9))
-                                    .frame(width: 14)
-                            }
+                            AgentIconImage(image: AgentIcon.images[agent], sfFallback: agent.icon, size: 12)
                             Text(agent.displayName)
                                 .font(.system(size: 11))
                         }
