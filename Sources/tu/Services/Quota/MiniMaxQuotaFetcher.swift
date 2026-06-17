@@ -22,8 +22,8 @@ final class MiniMaxQuotaFetcher: QuotaFetcher {
 
         let url = URL(string: "https://api.minimaxi.com/v1/api/openplatform/coding_plan/remains")!
         let headers = [
-            "Authorization": "Bearer \(key)",
-            "Content-Type": "application/json"
+            HTTPHeader.authorization: "Bearer \(key)",
+            HTTPHeader.contentType: "application/json"
         ]
 
         do {

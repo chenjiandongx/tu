@@ -118,9 +118,9 @@ final class ClaudeQuotaFetcher: QuotaFetcher {
     private func queryUsage(token: String) async -> SubscriptionQuota {
         let url = URL(string: "https://api.anthropic.com/api/oauth/usage")!
         let headers = [
-            "Authorization": "Bearer \(token)",
+            HTTPHeader.authorization: "Bearer \(token)",
             "anthropic-beta": "oauth-2025-04-20",
-            "Accept": "application/json"
+            HTTPHeader.accept: "application/json"
         ]
 
         do {
@@ -153,8 +153,8 @@ final class ClaudeQuotaFetcher: QuotaFetcher {
         let knownNames = [
             QuotaTier.fiveHour,
             QuotaTier.sevenDay,
-            "seven_day_opus",
-            "seven_day_sonnet"
+            QuotaTier.sevenDayOpus,
+            QuotaTier.sevenDaySonnet
         ]
         let iso = ISO8601DateFormatter()
         for name in knownNames {

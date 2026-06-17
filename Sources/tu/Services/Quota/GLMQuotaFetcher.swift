@@ -14,7 +14,7 @@ final class GLMQuotaFetcher: QuotaFetcher {
     func fetch() async -> SubscriptionQuota {
         guard let key = APIKeyResolver.resolve(
             openCode: openCode,
-            providerID: "zai-coding-plan",
+            providerID: OpenCodePlanID.glm,
             envVars: ["ZHIPU_API_KEY", "ZAI_API_KEY"]
         ) else {
             return Self.notFound()
@@ -85,8 +85,8 @@ final class GLMQuotaFetcher: QuotaFetcher {
         // Zhipu quirks: Authorization is the raw key (no Bearer), and the GET
         // still needs Content-Type + Accept-Language.
         let headers = [
-            "Authorization": key,
-            "Content-Type": "application/json",
+            HTTPHeader.authorization: key,
+            HTTPHeader.contentType: "application/json",
             "Accept-Language": "en-US,en"
         ]
 
