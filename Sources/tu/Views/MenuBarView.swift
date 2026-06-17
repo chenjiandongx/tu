@@ -5,6 +5,17 @@ struct MenuBarView: View {
     @State private var showCustomRangePopover = false
     @State private var lastRefreshAt: Date = .distantPast
 
+    // Local timezone intentionally — refresh time is "wall clock when refresh
+    // finished", not a parseable ISO string. Locale pinned to en_US_POSIX for
+    // stable 24-hour format regardless of user region. (WallColors.isoInFormatter
+    // uses GMT because it parses ISO date strings — different use case.)
+    private static let refreshTimeFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "HH:mm:ss"
+        return f
+    }()
+
     var body: some View {
         VStack(spacing: 8) {
             Picker("Tab", selection: Binding(
@@ -90,9 +101,16 @@ struct MenuBarView: View {
 
             if vm.selectedTab == .token {
                 if let data = vm.wallData, !data.days.isEmpty {
-                    Text(summaryText(data.summary))
-                        .font(.system(size: 12))
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(summaryText(data.summary))
+                            .font(.system(size: 12))
+                        Spacer()
+                        if let refreshed = vm.lastRefreshCompletedAt {
+                            Text("Updated \(Self.refreshTimeFormatter.string(from: refreshed))")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -173,7 +191,7 @@ struct MenuBarView: View {
     private func summaryText(_ summary: UsageSummary) -> String {
         let base: String
         if vm.selectedMetric == .requestCount {
-            base = "\(summary.totalRequests) requests in last 30d"
+            base = "\(WallColors.formatCount(summary.totalRequests)) requests in last 30d"
         } else if vm.selectedMetric == .cost {
             base = "\(WallColors.formatCost(summary.totalCostUSD)) in last 30d"
         } else {
