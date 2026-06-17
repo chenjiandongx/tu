@@ -10,7 +10,7 @@ enum QuotaAgent: String, CaseIterable, Codable, Sendable {
     var displayName: String {
         switch self {
         case .claudeCode: "Claude Code"
-        case .codex: "Codex"
+        case .codex: "ChatGPT"
         case .glm: "GLM"
         case .kimi: "Kimi"
         case .minimax: "MiniMax"
