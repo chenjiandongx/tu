@@ -3,13 +3,13 @@ import SQLite3
 import os
 
 // SQLITE_TRANSIENT: tells SQLite to copy bound text. -1 reinterpretation because the C macro isn't imported.
-private let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 final class CacheStore: @unchecked Sendable {
-    private let db: OpaquePointer?
+    let db: OpaquePointer?
     private let queue = DispatchQueue(label: "com.tu.cachestore")
 
-    private static let logger = Logger(subsystem: "com.tu", category: "CacheStore")
+    static let logger = Logger(subsystem: "com.tu", category: "CacheStore")
 
     // Single source of truth for the cache schema. Any change here flips
     // schemaVersion, which triggers a wipe + rebuild on the next launch
@@ -753,41 +753,6 @@ CREATE INDEX IF NOT EXISTS idx_parsed_messages_project ON parsed_messages (proje
     }
 
     // MARK: - Private
-
-    private func exec(_ sql: String) {
-        guard let db else { return }
-        var errMsg: UnsafeMutablePointer<CChar>?
-        if sqlite3_exec(db, sql, nil, nil, &errMsg) != SQLITE_OK {
-            if let errMsg {
-                Self.logger.error("Exec failed: \(sql) — \(String(cString: errMsg))")
-                sqlite3_free(errMsg)
-            }
-        }
-    }
-
-    private func prepare(_ sql: String) -> OpaquePointer? {
-        guard let db else { return nil }
-        var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) != SQLITE_OK {
-            Self.logger.error("Prepare failed: \(sql) — \(String(cString: sqlite3_errmsg(db)))")
-            return nil
-        }
-        return stmt
-    }
-
-    private func parseCSVColumn(_ stmt: OpaquePointer?, column: Int32) -> Set<String> {
-        guard let text = sqlite3_column_text(stmt, column) else { return [] }
-        let str = String(cString: text)
-        guard !str.isEmpty else { return [] }
-        return Set(str.components(separatedBy: ","))
-    }
-
-    private func bindJSONSet(_ stmt: OpaquePointer?, index: Int32, set: Set<String>) {
-        let data = (try? JSONEncoder().encode(set)) ?? Data("[]".utf8)
-        _ = data.withUnsafeBytes { buf in
-            sqlite3_bind_text(stmt, index, buf.baseAddress!.assumingMemoryBound(to: CChar.self), Int32(data.count), sqliteTransient)
-        }
-    }
 
     private func computeCosts(agent: Agent, groupBy: String, extraWhere: String, updateTable: String, updateColumn: String) {
         let sql = """
