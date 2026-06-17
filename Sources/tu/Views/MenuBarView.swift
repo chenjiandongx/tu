@@ -22,147 +22,13 @@ struct MenuBarView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Picker("Tab", selection: Binding(
-                get: { vm.selectedTab },
-                set: { vm.changeTab($0) }
-            )) {
-                ForEach(DisplayTab.allCases) { tab in
-                    Text(tab.displayName).tag(tab)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-
-            HStack {
-                if vm.availableAgents.count > 1 {
-                    Text("Agents:")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                    AgentPicker(
-                        agents: vm.availableAgents,
-                        selection: Binding(
-                            get: { vm.selectedAgent },
-                            set: { vm.changeAgent($0) }
-                        )
-                    )
-                }
-
-                Spacer()
-
-                if vm.selectedTab == .token {
-                    Text("View:")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                    MetricPicker(
-                        selection: Binding(
-                            get: { vm.selectedMetric },
-                            set: { vm.changeMetric($0) }
-                        )
-                    )
-                } else if vm.selectedTab == .project || vm.selectedTab == .model {
-                    Text("Time:")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                    TimeRangePicker(
-                        selection: Binding(
-                            get: { vm.selectedTimeRange },
-                            set: { vm.changeTimeRange($0) }
-                        ),
-                        onChooseCustom: { showCustomRangePopover = true }
-                    )
-                }
-
-                Button {
-                    Task { await vm.refresh() }
-                } label: {
-                    Color.clear
-                        .frame(width: 16, height: 16)
-                        .overlay {
-                            if vm.isLoading {
-                                ProgressView()
-                                    .controlSize(.small)
-                            } else {
-                                Image(systemName: "arrow.clockwise")
-                            }
-                        }
-                }
-                .buttonStyle(.plain)
-            }
-            .popover(isPresented: $showCustomRangePopover, arrowEdge: .top) {
-                let initial = customRangeInitial()
-                CustomRangePopover(
-                    initialStart: initial.start,
-                    initialEnd: initial.end,
-                    onApply: { s, e in
-                        vm.changeTimeRange(.custom(start: s, end: e))
-                        showCustomRangePopover = false
-                    },
-                    onCancel: { showCustomRangePopover = false }
-                )
-                .frame(width: 250)
-                .padding(10)
-            }
-
-            if vm.selectedTab == .token {
-                if let data = vm.wallData, !data.days.isEmpty {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(summaryText(data.summary))
-                            .font(.system(size: 12))
-                        Spacer()
-                        if let refreshed = vm.lastRefreshCompletedAt {
-                            Text("Updated \(Self.refreshTimeFormatter.string(from: refreshed))")
-                                .font(.system(size: 11))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            monthLabels(days: data.days)
-
-                            HStack(alignment: .top, spacing: 4) {
-                                VStack(alignment: .trailing, spacing: 2) {
-                                    Text("").frame(height: 15)
-                                    Text("Mon").font(.system(size: 9)).foregroundStyle(.secondary)
-                                    Text("").frame(height: 15)
-                                    Text("Wed").font(.system(size: 9)).foregroundStyle(.secondary)
-                                    Text("").frame(height: 15)
-                                    Text("Fri").font(.system(size: 9)).foregroundStyle(.secondary)
-                                    Text("").frame(height: 15)
-                                }
-                                .frame(width: 24)
-
-                                HeatmapView(days: data.days, metric: vm.selectedMetric, selectedDate: Binding(
-                                    get: { vm.selectedDate },
-                                    set: { vm.selectDate($0) }
-                                ))
-                            }
-                        }
-                    }
-                    .scrollClipDisabled()
-                    if let selected = vm.selectedDate,
-                       let day = data.days.first(where: { $0.date == selected }) {
-                        dayDetail(day)
-                        if !vm.hourlyData.isEmpty {
-                            HourlyChartView(data: vm.hourlyData, metric: vm.selectedMetric)
-                                .id(vm.selectedDate)
-                        }
-                    }
-                } else if let error = vm.errorMessage {
-                    Text(error)
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                } else if !vm.isLoading {
-                    Text("No usage data found.\nSupported: Claude Code, Codex, OpenCode.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                QuotaSummaryView()
-            } else if vm.selectedTab == .project {
+            toolbarSection
+            switch vm.selectedTab {
+            case .token:
+                tokenTabContent
+            case .project:
                 ProjectListView(stats: vm.projectStats)
-            } else if vm.selectedTab == .model {
+            case .model:
                 ModelListView(stats: vm.modelStats)
             }
         }
@@ -179,6 +45,155 @@ struct MenuBarView: View {
             lastRefreshAt = Date()
             Task { await vm.refresh() }
         }
+    }
+
+    // Tab picker + agent/metric/time-range controls + refresh button + custom-range
+    // popover. Two top-level statements inside a VStack — @ViewBuilder required.
+    @ViewBuilder
+    private var toolbarSection: some View {
+        Picker("Tab", selection: Binding(
+            get: { vm.selectedTab },
+            set: { vm.changeTab($0) }
+        )) {
+            ForEach(DisplayTab.allCases) { tab in
+                Text(tab.displayName).tag(tab)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+
+        HStack {
+            if vm.availableAgents.count > 1 {
+                Text("Agents:")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                AgentPicker(
+                    agents: vm.availableAgents,
+                    selection: Binding(
+                        get: { vm.selectedAgent },
+                        set: { vm.changeAgent($0) }
+                    )
+                )
+            }
+
+            Spacer()
+
+            if vm.selectedTab == .token {
+                Text("View:")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                MetricPicker(
+                    selection: Binding(
+                        get: { vm.selectedMetric },
+                        set: { vm.changeMetric($0) }
+                    )
+                )
+            } else if vm.selectedTab == .project || vm.selectedTab == .model {
+                Text("Time:")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                TimeRangePicker(
+                    selection: Binding(
+                        get: { vm.selectedTimeRange },
+                        set: { vm.changeTimeRange($0) }
+                    ),
+                    onChooseCustom: { showCustomRangePopover = true }
+                )
+            }
+
+            Button {
+                Task { await vm.refresh() }
+            } label: {
+                Color.clear
+                    .frame(width: 16, height: 16)
+                    .overlay {
+                        if vm.isLoading {
+                            ProgressView()
+                                .controlSize(.small)
+                        } else {
+                            Image(systemName: "arrow.clockwise")
+                        }
+                    }
+            }
+            .buttonStyle(.plain)
+        }
+        .popover(isPresented: $showCustomRangePopover, arrowEdge: .top) {
+            let initial = customRangeInitial()
+            CustomRangePopover(
+                initialStart: initial.start,
+                initialEnd: initial.end,
+                onApply: { s, e in
+                    vm.changeTimeRange(.custom(start: s, end: e))
+                    showCustomRangePopover = false
+                },
+                onCancel: { showCustomRangePopover = false }
+            )
+            .frame(width: 250)
+            .padding(10)
+        }
+    }
+
+    // Full .token branch: summary + heatmap + day detail + hourly chart, with the
+    // error/empty fallback chain, then the unconditional QuotaSummaryView footer.
+    // Two top-level statements — @ViewBuilder required.
+    @ViewBuilder
+    private var tokenTabContent: some View {
+        if let data = vm.wallData, !data.days.isEmpty {
+            HStack(alignment: .firstTextBaseline) {
+                Text(summaryText(data.summary))
+                    .font(.system(size: 12))
+                Spacer()
+                if let refreshed = vm.lastRefreshCompletedAt {
+                    Text("Updated \(Self.refreshTimeFormatter.string(from: refreshed))")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 2) {
+                    monthLabels(days: data.days)
+
+                    HStack(alignment: .top, spacing: 4) {
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text("").frame(height: 15)
+                            Text("Mon").font(.system(size: 9)).foregroundStyle(.secondary)
+                            Text("").frame(height: 15)
+                            Text("Wed").font(.system(size: 9)).foregroundStyle(.secondary)
+                            Text("").frame(height: 15)
+                            Text("Fri").font(.system(size: 9)).foregroundStyle(.secondary)
+                            Text("").frame(height: 15)
+                        }
+                        .frame(width: 24)
+
+                        HeatmapView(days: data.days, metric: vm.selectedMetric, selectedDate: Binding(
+                            get: { vm.selectedDate },
+                            set: { vm.selectDate($0) }
+                        ))
+                    }
+                }
+            }
+            .scrollClipDisabled()
+            if let selected = vm.selectedDate,
+               let day = data.days.first(where: { $0.date == selected }) {
+                dayDetail(day)
+                if !vm.hourlyData.isEmpty {
+                    HourlyChartView(data: vm.hourlyData, metric: vm.selectedMetric)
+                        .id(vm.selectedDate)
+                }
+            }
+        } else if let error = vm.errorMessage {
+            Text(error)
+                .font(.caption)
+                .foregroundStyle(.red)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else if !vm.isLoading {
+            Text("No usage data found.\nSupported: Claude Code, Codex, OpenCode.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+
+        QuotaSummaryView()
     }
 
     // MARK: - Custom range popover initial values
