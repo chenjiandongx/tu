@@ -239,7 +239,7 @@ struct MenuBarView: View {
 
             HStack(spacing: 4) {
                 Text(day.date)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 11, weight: .medium))
                 if day.usage.activeHours > 0 {
                     Text("(Active \(day.usage.activeHours)h)")
                         .font(.system(size: 10))
@@ -312,7 +312,7 @@ struct MenuBarView: View {
     private func colSlot(_ header: String, content: () -> some View) -> some View {
         Text(header)
             .hidden()
-            .padding(.trailing, 22)
+            .padding(.trailing, 24)
             .overlay(alignment: .leading) { content() }
     }
 

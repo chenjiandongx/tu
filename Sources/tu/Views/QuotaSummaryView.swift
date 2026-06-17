@@ -36,7 +36,6 @@ struct QuotaSummaryView: View {
         HStack(spacing: 14) {
             Text("Quota Used")
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.secondary)
                 .frame(width: 88, alignment: .leading)
             HStack(spacing: 6) {
                 Text("5h")
