@@ -21,9 +21,12 @@ enum QuotaAgent: String, CaseIterable, Codable, Sendable {
         switch self {
         case .claudeCode: "claude"
         case .codex: "openai"
+        // TODO: replace with official GLM (Zhipu) SVG — official brand page only
+        // ships PNG/WebP, and simple-icons does not carry this mark yet.
         case .glm: "opencode-logo-light"
+        // TODO: replace with official Kimi (Moonshot) SVG — same situation as GLM.
         case .kimi: "opencode-logo-light"
-        case .minimax: "opencode-logo-light"
+        case .minimax: "minimax"
         }
     }
 
