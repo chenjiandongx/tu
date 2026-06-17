@@ -20,87 +20,102 @@ extension CacheStore {
             defer { sqlite3_finalize(stmt) }
 
             while sqlite3_step(stmt) == SQLITE_ROW {
-                let date = String(cString: sqlite3_column_text(stmt, 0))
-                let agentStr = String(cString: sqlite3_column_text(stmt, 1))
-                guard let agent = Agent(rawValue: agentStr) else { continue }
-
-                let inputTokens = Int(sqlite3_column_int64(stmt, 2))
-                let outputTokens = Int(sqlite3_column_int64(stmt, 3))
-                let cacheCreationTokens = Int(sqlite3_column_int64(stmt, 4))
-                let cacheReadTokens = Int(sqlite3_column_int64(stmt, 5))
-                let requestCount = Int(sqlite3_column_int64(stmt, 6))
-                let sessionCount = Int(sqlite3_column_int64(stmt, 7))
-                let activeHours = Int(sqlite3_column_int64(stmt, 8))
-                let costUSD = sqlite3_column_double(stmt, 9)
-                let models: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 10)).utf8))) ?? []
-                let projects: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 11)).utf8))) ?? []
-
-                let agentUsage = DailyUsage.AgentDayUsage(
-                    inputTokens: inputTokens,
-                    outputTokens: outputTokens,
-                    cacheCreationTokens: cacheCreationTokens,
-                    cacheReadTokens: cacheReadTokens,
-                    totalTokens: inputTokens + outputTokens + cacheCreationTokens + cacheReadTokens,
-                    sessionCount: sessionCount,
-                    requestCount: requestCount,
-                    activeHours: activeHours,
-                    models: models,
-                    costUSD: costUSD
-                )
-
-                if var existing = result[date] {
-                    existing.inputTokens += inputTokens
-                    existing.outputTokens += outputTokens
-                    existing.cacheCreationTokens += cacheCreationTokens
-                    existing.cacheReadTokens += cacheReadTokens
-                    existing.totalTokens += inputTokens + outputTokens + cacheCreationTokens + cacheReadTokens
-                    existing.sessionCount += sessionCount
-                    existing.requestCount += requestCount
-                    existing.costUSD += costUSD
-                    existing.models.formUnion(models)
-                    existing.projects.formUnion(projects)
-                    existing.perAgentBreakdown[agent] = agentUsage
-                    result[date] = existing
+                guard let row = decodeDailyAgentRow(stmt) else { continue }
+                if var existing = result[row.date] {
+                    existing.inputTokens += row.usage.inputTokens
+                    existing.outputTokens += row.usage.outputTokens
+                    existing.cacheCreationTokens += row.usage.cacheCreationTokens
+                    existing.cacheReadTokens += row.usage.cacheReadTokens
+                    existing.totalTokens += row.usage.totalTokens
+                    existing.sessionCount += row.usage.sessionCount
+                    existing.requestCount += row.usage.requestCount
+                    existing.costUSD += row.usage.costUSD
+                    existing.models.formUnion(row.models)
+                    existing.projects.formUnion(row.projects)
+                    existing.perAgentBreakdown[row.agent] = row.usage
+                    result[row.date] = existing
                 } else {
-                    result[date] = DailyUsage(
-                        date: date,
-                        inputTokens: inputTokens,
-                        outputTokens: outputTokens,
-                        cacheCreationTokens: cacheCreationTokens,
-                        cacheReadTokens: cacheReadTokens,
-                        totalTokens: inputTokens + outputTokens + cacheCreationTokens + cacheReadTokens,
-                        sessionCount: sessionCount,
-                        requestCount: requestCount,
+                    result[row.date] = DailyUsage(
+                        date: row.date,
+                        inputTokens: row.usage.inputTokens,
+                        outputTokens: row.usage.outputTokens,
+                        cacheCreationTokens: row.usage.cacheCreationTokens,
+                        cacheReadTokens: row.usage.cacheReadTokens,
+                        totalTokens: row.usage.totalTokens,
+                        sessionCount: row.usage.sessionCount,
+                        requestCount: row.usage.requestCount,
                         activeHours: 0,
                         sessions: [],
-                        models: models,
-                        projects: projects,
-                        perAgentBreakdown: [agent: agentUsage],
-                        costUSD: costUSD
+                        models: row.models,
+                        projects: row.projects,
+                        perAgentBreakdown: [row.agent: row.usage],
+                        costUSD: row.usage.costUSD
                     )
                 }
             }
 
-            // UNION across agents: per-agent rows would double-count overlapping work windows.
-            var unionActiveHours = [String: Int]()
-            let unionSQL = """
-                SELECT date, COUNT(DISTINCT hour) as active_hours
-                FROM parsed_messages WHERE session_id != ''
-                GROUP BY date
-                """
-            if let unionStmt = prepare(unionSQL) {
-                while sqlite3_step(unionStmt) == SQLITE_ROW {
-                    let date = String(cString: sqlite3_column_text(unionStmt, 0))
-                    unionActiveHours[date] = Int(sqlite3_column_int64(unionStmt, 1))
-                }
-                sqlite3_finalize(unionStmt)
-            }
+            let unionActiveHours = fetchUnionActiveHours(db)
             for (date, _) in result {
                 result[date]?.activeHours = unionActiveHours[date] ?? 0
             }
 
             return result
         }
+    }
+
+    // Per-row decode for dailyUsageWithBreakdown. Returns nil to signal "skip this
+    // row" — replaces the loop's `continue` for unknown agent strings, so the call
+    // site reads as `guard let row = decodeDailyAgentRow(stmt) else { continue }`.
+    private func decodeDailyAgentRow(
+        _ stmt: OpaquePointer?
+    ) -> (date: String, agent: Agent, usage: DailyUsage.AgentDayUsage, models: Set<String>, projects: Set<String>)? {
+        let agentStr = String(cString: sqlite3_column_text(stmt, 1))
+        guard let agent = Agent(rawValue: agentStr) else { return nil }
+
+        let date = String(cString: sqlite3_column_text(stmt, 0))
+        let inputTokens = Int(sqlite3_column_int64(stmt, 2))
+        let outputTokens = Int(sqlite3_column_int64(stmt, 3))
+        let cacheCreationTokens = Int(sqlite3_column_int64(stmt, 4))
+        let cacheReadTokens = Int(sqlite3_column_int64(stmt, 5))
+        let requestCount = Int(sqlite3_column_int64(stmt, 6))
+        let sessionCount = Int(sqlite3_column_int64(stmt, 7))
+        let activeHours = Int(sqlite3_column_int64(stmt, 8))
+        let costUSD = sqlite3_column_double(stmt, 9)
+        let models: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 10)).utf8))) ?? []
+        let projects: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 11)).utf8))) ?? []
+
+        let usage = DailyUsage.AgentDayUsage(
+            inputTokens: inputTokens,
+            outputTokens: outputTokens,
+            cacheCreationTokens: cacheCreationTokens,
+            cacheReadTokens: cacheReadTokens,
+            totalTokens: inputTokens + outputTokens + cacheCreationTokens + cacheReadTokens,
+            sessionCount: sessionCount,
+            requestCount: requestCount,
+            activeHours: activeHours,
+            models: models,
+            costUSD: costUSD
+        )
+        return (date, agent, usage, models, projects)
+    }
+
+    // UNION across agents: per-agent rows would double-count overlapping work windows.
+    // This is the asymmetry that projectUsage/modelUsage don't share, so it stays its
+    // own helper rather than going through bindAgentOptionalDateRange.
+    private func fetchUnionActiveHours(_ db: OpaquePointer?) -> [String: Int] {
+        var unionActiveHours = [String: Int]()
+        let unionSQL = """
+            SELECT date, COUNT(DISTINCT hour) as active_hours
+            FROM parsed_messages WHERE session_id != ''
+            GROUP BY date
+            """
+        guard let unionStmt = prepare(unionSQL) else { return unionActiveHours }
+        while sqlite3_step(unionStmt) == SQLITE_ROW {
+            let date = String(cString: sqlite3_column_text(unionStmt, 0))
+            unionActiveHours[date] = Int(sqlite3_column_int64(unionStmt, 1))
+        }
+        sqlite3_finalize(unionStmt)
+        return unionActiveHours
     }
 
     func dailyUsage(agent: Agent) -> [String: DailyUsage] {
