@@ -110,6 +110,14 @@ final class WallViewModel {
         isLoading = false
     }
 
+    // Combined refresh: local token scan + remote quota fetch in parallel.
+    // Triggered on popover open so both data sources stay in sync.
+    func refreshAll() async {
+        async let scan = refresh()
+        async let quota = refreshQuotas()
+        _ = await (scan, quota)
+    }
+
     func changeMetric(_ metric: Metric) {
         selectedMetric = metric
         rebuildWallData()
@@ -135,9 +143,6 @@ final class WallViewModel {
     func changeTab(_ tab: DisplayTab) {
         selectedTab = tab
         rebuildTabData()
-        if tab == .quota {
-            Task { await refreshStaleQuotas() }
-        }
     }
 
     // Parallel fetch across all providers. Guards against re-entry (timer fires
@@ -174,29 +179,6 @@ final class WallViewModel {
         quotaByAgent = snapshot
         await quotaCache.save(snapshot)
         isLoadingQuota = false
-    }
-
-    func refreshQuotas(for agent: QuotaAgent) async {
-        // Defer if a bulk refresh is in flight — its snapshot would overwrite
-        // ours, losing this single-agent result.
-        while isRefreshingQuotas {
-            try? await Task.sleep(for: .milliseconds(50))
-        }
-        guard let fetcher = fetchers.first(where: { $0.agent == agent }) else { return }
-        let quota = await fetcher.fetch()
-        quotaByAgent[agent] = quota
-        await quotaCache.save(quotaByAgent)
-    }
-
-    private func refreshStaleQuotas() async {
-        let now = Date()
-        let stale = quotaByAgent.filter { _, q in
-            guard let queriedAt = q.queriedAt else { return true }
-            return now.timeIntervalSince(queriedAt) > 300
-        }
-        for (agent, _) in stale {
-            await refreshQuotas(for: agent)
-        }
     }
 
     private func rebuildWallData() {
