@@ -21,7 +21,7 @@ struct WallDataBuilder {
         return (formatter.string(from: windowStart), formatter.string(from: windowEnd))
     }
 
-    func build(dailyUsage: [String: DailyUsage], metric: Metric, dateRange: (first: String, last: String)? = nil) -> WallData {
+    func build(dailyUsage: [String: DailyUsage], metric: Metric, dateRange: (first: String, last: String)? = nil, summaryDateRange: (start: String, end: String)? = nil) -> WallData {
         guard !dailyUsage.isEmpty else {
             return WallData(days: [], metric: metric, summary: .empty, projects: [], models: [])
         }
@@ -59,8 +59,15 @@ struct WallDataBuilder {
             )
         }
 
-        let activeDays = dailyUsage.values.filter { !$0.isEmpty }
-        let summary = calculateSummary(activeDays: activeDays, allDays: classifiedDays, today: todayString())
+        let allActiveDays = dailyUsage.values.filter { !$0.isEmpty }
+        let allTimeActiveSet = Set(allActiveDays.map(\.date))
+        let summaryActiveDays: [DailyUsage]
+        if let summaryDateRange {
+            summaryActiveDays = allActiveDays.filter { $0.date >= summaryDateRange.start && $0.date <= summaryDateRange.end }
+        } else {
+            summaryActiveDays = allActiveDays
+        }
+        let summary = calculateSummary(summaryActiveDays: summaryActiveDays, allTimeActiveSet: allTimeActiveSet, today: todayString())
 
         let allProjects = dailyUsage.values.flatMap { $0.projects }.sorted().unique
         let allModels = dailyUsage.values.flatMap { $0.models }.sorted().unique
@@ -94,16 +101,14 @@ struct WallDataBuilder {
         }
     }
 
-    private func calculateSummary(activeDays: [DailyUsage], allDays: [WallDay], today: String) -> UsageSummary {
-        let activeSet = Set(activeDays.map(\.date))
+    private func calculateSummary(summaryActiveDays: [DailyUsage], allTimeActiveSet: Set<String>, today: String) -> UsageSummary {
         return UsageSummary(
-            activeDays: activeDays.count,
-            totalTokens: activeDays.reduce(0) { $0 + $1.totalTokens },
-            totalRequests: activeDays.reduce(0) { $0 + $1.requestCount },
-            totalActiveHours: activeDays.reduce(0) { $0 + $1.activeHours },
-            totalCostUSD: activeDays.reduce(0) { $0 + $1.costUSD },
-            longestStreak: longestStreak(activeSet: activeSet),
-            currentStreak: currentStreak(activeSet: activeSet, today: today)
+            totalTokens: summaryActiveDays.reduce(0) { $0 + $1.totalTokens },
+            totalRequests: summaryActiveDays.reduce(0) { $0 + $1.requestCount },
+            totalActiveHours: summaryActiveDays.reduce(0) { $0 + $1.activeHours },
+            totalCostUSD: summaryActiveDays.reduce(0) { $0 + $1.costUSD },
+            longestStreak: longestStreak(activeSet: allTimeActiveSet),
+            currentStreak: currentStreak(activeSet: allTimeActiveSet, today: today)
         )
     }
 

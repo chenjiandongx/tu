@@ -1,7 +1,6 @@
 import Foundation
 
 struct UsageSummary {
-    let activeDays: Int
     let totalTokens: Int
     let totalRequests: Int
     let totalActiveHours: Int
@@ -9,7 +8,7 @@ struct UsageSummary {
     let longestStreak: Int
     let currentStreak: Int
 
-    static let empty = UsageSummary(activeDays: 0, totalTokens: 0, totalRequests: 0, totalActiveHours: 0, totalCostUSD: 0, longestStreak: 0, currentStreak: 0)
+    static let empty = UsageSummary(totalTokens: 0, totalRequests: 0, totalActiveHours: 0, totalCostUSD: 0, longestStreak: 0, currentStreak: 0)
 }
 
 struct WallData {
