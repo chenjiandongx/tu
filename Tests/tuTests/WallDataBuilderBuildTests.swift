@@ -51,7 +51,6 @@ private func daysAgo(_ n: Int) -> String {
     let builder = WallDataBuilder()
     let result = builder.build(dailyUsage: [:], metric: .totalTokens)
     #expect(result.days.isEmpty)
-    #expect(result.summary.activeDays == 0)
     #expect(result.summary.totalTokens == 0)
     #expect(result.projects.isEmpty)
     #expect(result.models.isEmpty)
@@ -68,7 +67,6 @@ private func daysAgo(_ n: Int) -> String {
     #expect(june5 != nil)
     #expect(june5?.value == 1100)
     #expect(june5?.level == 4) // single non-zero value gets level 4
-    #expect(result.summary.activeDays == 1)
     #expect(result.summary.totalTokens == 1100)
 }
 
@@ -119,7 +117,42 @@ private func daysAgo(_ n: Int) -> String {
         "2026-06-05": makeUsage(date: "2026-06-05", input: 200),
     ]
     let result = builder.build(dailyUsage: data, metric: .totalTokens)
-    #expect(result.summary.activeDays == 3)
+    // Empty days are filtered from totals; the three non-empty days sum to 380
+    // ((100+10) + (50+10) + (200+10)).
+    #expect(result.summary.totalTokens == 380)
+}
+
+@Test func testBuildSummarySplitsThirtyDayTotalsFromAllTimeStreak() {
+    let builder = WallDataBuilder()
+    let cal = Calendar(identifier: .gregorian)
+
+    // 10-day streak ending 45 days ago (outside the 30d window).
+    let streakEnd = cal.date(byAdding: .day, value: -45, to: Date.now)!
+    var data: [String: DailyUsage] = [:]
+    for i in 0..<10 {
+        let d = dateFormatter.string(from: cal.date(byAdding: .day, value: -i, to: streakEnd)!)
+        data[d] = makeUsage(date: d, input: 1000)
+    }
+    // 5-day streak ending today (all within the 30d window). Distinct token value
+    // so the filter is observable through totalTokens.
+    for n in 0..<5 {
+        let d = daysAgo(n)
+        data[d] = makeUsage(date: d, input: 100)
+    }
+
+    let bounds = TimeRange.lastThirtyDays.dateBounds()!
+    let result = builder.build(
+        dailyUsage: data,
+        metric: .totalTokens,
+        summaryDateRange: bounds
+    )
+
+    // Summary totals only include the 5 recent in-window days (5 * 110 = 550).
+    #expect(result.summary.totalTokens == 550)
+    // Streak uses the full all-time active set; the older 10-day run is the longest.
+    #expect(result.summary.longestStreak == 10)
+    // Current streak walks back from today; 5 consecutive in-window days.
+    #expect(result.summary.currentStreak == 5)
 }
 
 @Test func testBuildSummaryTotals() {
@@ -260,7 +293,6 @@ private func daysAgo(_ n: Int) -> String {
     #expect(d2?.value == 15)
     #expect(d3?.value == 25)
     #expect(result.summary.totalRequests == 45)
-    #expect(result.summary.activeDays == 3)
 }
 
 @Test func testEnumerateDatesEndBeforeStartReturnsEmpty() {
