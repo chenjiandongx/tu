@@ -79,14 +79,11 @@ final class CodexQuotaFetcher: QuotaFetcher {
     }
 
     private func parseUsageResponse(data: Data, status: Int, plan: String?) -> SubscriptionQuota {
-        if status == 401 || status == 403 {
-            return Self.error(
-                status: .expired,
-                message: "Authentication failed (HTTP \(status)). Re-login via Codex CLI."
-            )
-        }
-        guard (200..<300).contains(status) else {
-            return Self.error(status: .valid, message: "API error (HTTP \(status))")
+        if let terminal = parseResponseStatus(
+            status,
+            authMessage: "Authentication failed (HTTP \(status)). Re-login via Codex CLI."
+        ) {
+            return terminal
         }
 
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
