@@ -68,16 +68,20 @@ final class WallViewModel {
         isLoading = true
         errorMessage = nil
 
-        do {
-            availableAgents = providers.filter { $0.isAvailable }.map(\.agent).sorted { $0.rawValue < $1.rawValue }
+        availableAgents = providers.filter { $0.isAvailable }.map(\.agent).sorted { $0.rawValue < $1.rawValue }
 
-            for provider in providers where availableAgents.contains(provider.agent) {
-                let allFiles = provider.enumerateFiles()
-                let changedFiles = cache.changedFiles(allFiles: allFiles, agent: provider.agent)
-                let deletedFiles = cache.deletedFiles(allFiles: allFiles, agent: provider.agent)
+        // Per-provider do/catch so one provider throwing does not abort the
+        // remaining providers or skip the final rebuilds. The last failing
+        // provider's message wins; multi-provider failure is rare and the
+        // message names the agent so the source is unambiguous.
+        for provider in providers where availableAgents.contains(provider.agent) {
+            let allFiles = provider.enumerateFiles()
+            let changedFiles = cache.changedFiles(allFiles: allFiles, agent: provider.agent)
+            let deletedFiles = cache.deletedFiles(allFiles: allFiles, agent: provider.agent)
 
-                if changedFiles.isEmpty && deletedFiles.isEmpty { continue }
+            if changedFiles.isEmpty && deletedFiles.isEmpty { continue }
 
+            do {
                 let messages: [AssistantMessage]
                 let fullReplace: Bool
 
@@ -97,16 +101,27 @@ final class WallViewModel {
                     agent: provider.agent,
                     fullReplace: fullReplace
                 )
+            } catch {
+                errorMessage = friendlyMessage(for: error, agent: provider.agent)
             }
-
-            cachedDailyUsage = nil
-            rebuildWallData()
-            rebuildTabData()
-        } catch {
-            errorMessage = error.localizedDescription
         }
 
+        cachedDailyUsage = nil
+        rebuildWallData()
+        rebuildTabData()
+
         isLoading = false
+    }
+
+    private func friendlyMessage(for error: Error, agent: Agent) -> String {
+        switch error {
+        case is DecodingError:
+            return "Failed to parse \(agent.displayName) logs"
+        case is CocoaError:
+            return "Could not read \(agent.displayName) log files"
+        default:
+            return error.localizedDescription
+        }
     }
 
     func refresh() async {
