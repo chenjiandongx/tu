@@ -31,6 +31,8 @@ struct MenuBarView: View {
                 ProjectListView(stats: vm.projectStats)
             case .model:
                 ModelListView(stats: vm.modelStats)
+            case .receipt:
+                ReceiptTabContent()
             }
         }
         .padding(16)
@@ -88,7 +90,7 @@ struct MenuBarView: View {
                         set: { vm.changeMetric($0) }
                     )
                 )
-            } else if vm.selectedTab == .project || vm.selectedTab == .model {
+            } else if vm.selectedTab == .project || vm.selectedTab == .model || vm.selectedTab == .receipt {
                 Text("Time:")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
