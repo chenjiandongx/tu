@@ -48,14 +48,15 @@ import CoreGraphics
         #expect(innerDashes.count >= 2)
     }
 
-    @Test func renderedReceiptRowsAreFiftyTwoCharactersWide() {
+    @Test func renderedReceiptRowsMatchFrameWidth() {
         let text = ReceiptText.render(makeReceipt(
             models: [UsageReceipt.ModelLine(modelName: "gpt-5", totalTokens: 1_234)],
             totalTokens: 1_234
         ))
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
 
-        #expect(lines.allSatisfy { $0.count == 52 })
+        // Inner width + 2 frame chars + 2 padding spaces.
+        #expect(lines.allSatisfy { $0.count == ReceiptText.width + 4 })
     }
 
     @Test func dottedRowFitsWidthWhenLabelAndValueAreShort() {
