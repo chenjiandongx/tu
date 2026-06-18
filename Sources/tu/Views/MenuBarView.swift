@@ -196,9 +196,14 @@ struct MenuBarView: View {
         Divider()
 
         HStack {
-            Button("Settings...") { openWindow(id: SettingsWindow.id) }
-                .buttonStyle(.plain)
-                .font(.system(size: 12))
+            Button("Settings...") {
+                // LSUIElement apps don't auto-activate on openWindow; without
+                // this, the new window is buried under whatever was frontmost.
+                NSApp.activate(ignoringOtherApps: true)
+                openWindow(id: SettingsWindow.id)
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 12))
             Spacer()
             Button("Quit tu") { NSApp.terminate(nil) }
                 .buttonStyle(.plain)

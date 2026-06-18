@@ -11,6 +11,7 @@ struct SettingsView: View {
                 .tabItem { Label("Pricing", systemImage: "dollarsign.circle") }
         }
         .tabViewStyle(.automatic)
-        .frame(width: 420, height: 320)
+        .frame(width: 640, height: 420)
+        .frame(minWidth: 540, minHeight: 360)
     }
 }
