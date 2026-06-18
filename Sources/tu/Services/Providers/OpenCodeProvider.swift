@@ -112,7 +112,7 @@ struct OpenCodeProvider: AgentProvider {
             let tokens = json["tokens"] as? [String: Any] ?? [:]
             let cache = tokens["cache"] as? [String: Any] ?? [:]
             let inputTokens = tokens["input"] as? Int ?? 0
-            // Reasoning tokens are billed/displayed as output for OpenCode (mirrors Codex).
+            // Mirrors Codex: reasoning is billed as output.
             let outputTokens = (tokens["output"] as? Int ?? 0) + (tokens["reasoning"] as? Int ?? 0)
             let cacheCreation = cache["write"] as? Int ?? 0
             let cacheRead = cache["read"] as? Int ?? 0

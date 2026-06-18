@@ -1,7 +1,6 @@
 import Foundation
 
 enum JSONLEnumeration {
-    // Missing/unreadable dir returns [].
     static func collect(in dir: URL) -> [(path: String, mtime: Int)] {
         let fm = FileManager.default
         guard let enumerator = fm.enumerator(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { return [] }

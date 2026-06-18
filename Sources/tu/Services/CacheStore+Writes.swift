@@ -19,7 +19,6 @@ extension CacheStore {
         }
     }
 
-    // Shared SELECT-then-build-map for changedFiles and deletedFiles.
     // Caller is responsible for queue.sync; helper reads db directly.
     private func scanLogPathsWithMtime(for agent: Agent, db: OpaquePointer) -> [String: Int] {
         var stored = [String: Int]()
