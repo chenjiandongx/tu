@@ -9,7 +9,7 @@ import Foundation
         .appendingPathComponent("cache.db")
 
     let store = CacheStore(dbPath: cacheURL.path)
-    guard let receipt = store.receiptData(agent: nil, dateRange: nil, models: nil) else {
+    guard let receipt = store.receiptData(dateRange: nil, models: nil) else {
         Issue.record("no receipt data — is the real cache present?")
         return
     }
