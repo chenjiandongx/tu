@@ -63,8 +63,7 @@ extension CacheStore {
         }
     }
 
-    // Returns nil for unknown agent strings so the caller can `continue` without
-    // a separate type-check branch.
+    // Unknown agent strings return nil so callers can `continue` without a type-check branch.
     private func decodeDailyAgentRow(
         _ stmt: OpaquePointer?
     ) -> (date: String, agent: Agent, usage: DailyUsage.AgentDayUsage, models: Set<String>, projects: Set<String>)? {
@@ -99,8 +98,6 @@ extension CacheStore {
     }
 
     // UNION across agents: per-agent rows would double-count overlapping work windows.
-    // This is the asymmetry that projectUsage/modelUsage don't share, so it stays its
-    // own helper rather than going through bindAgentOptionalDateRange.
     private func fetchUnionActiveHours(_ db: OpaquePointer?) -> [String: Int] {
         var unionActiveHours = [String: Int]()
         let unionSQL = """

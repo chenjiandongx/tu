@@ -38,9 +38,7 @@ extension CacheStore {
         }
     }
 
-    // Shared by projectUsage / modelUsage: binds optional agent + date range
-    // to a prepared statement starting at index 1. Order matches the WHERE
-    // fragment produced by `agentDateRangeFilter`.
+    // Bind order matches the WHERE fragment produced by `agentDateRangeFilter`.
     func bindAgentOptionalDateRange(
         _ stmt: OpaquePointer?,
         agent: Agent?,
@@ -59,9 +57,7 @@ extension CacheStore {
         }
     }
 
-    // Returns the AND-joined filter fragment for optional agent/date filters,
-    // or nil if neither applies. Caller appends to a SQL string that already
-    // has a WHERE clause.
+    // Caller appends to a SQL string that already has a WHERE clause.
     func agentDateRangeFilter(
         agent: Agent?,
         dateRange: (start: String, end: String)?

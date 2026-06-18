@@ -1,9 +1,8 @@
 import Foundation
 
-// Separate from `Agent` (claudeCode | codex | openCode) which models local log
-// sources. Quota needs finer granularity: Kimi and MiniMax have no local parsers
-// (they appear via OpenCode under `.openCode`). Mixing them into `Agent` would
-// pollute the heatmap/project/model tabs.
+// Quota needs finer granularity than `Agent`: Kimi and MiniMax have no
+// local parsers (they surface via OpenCode under `.openCode`), so mixing
+// them into `Agent` would pollute the heatmap/project/model tabs.
 enum QuotaAgent: String, CaseIterable, Codable, Sendable {
     case claudeCode, codex, glm, kimi, minimax
 
