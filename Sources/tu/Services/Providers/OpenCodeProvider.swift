@@ -86,7 +86,7 @@ struct OpenCodeProvider: AgentProvider {
         var stmt: OpaquePointer?
         let sql: String
         if since != nil {
-            sql = "SELECT id, session_id, data FROM message WHERE updated_at > ?"
+            sql = "SELECT id, session_id, data FROM message WHERE time_updated > ?"
         } else {
             sql = "SELECT id, session_id, data FROM message"
         }
