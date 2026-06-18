@@ -156,6 +156,35 @@ import SQLite3
     #expect(receipt?.dateRange?.end == "2026-06-06")
 }
 
+@Test func testAvailableModelsFiltersByDateRange() {
+    let cache = CacheStore(dbPath: ":memory:")
+    let msgs = [
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-01", hour: 10, sessionId: "s1", projectPath: "/a", model: "claude-a",
+            inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "scoped-m1", filePath: "/f1", timestamp: 0
+        ),
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-10", hour: 10, sessionId: "s2", projectPath: "/a", model: "claude-b",
+            inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "scoped-m2", filePath: "/f2", timestamp: 0
+        )
+    ]
+    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
+
+    let all = cache.availableModels().map { $0.normalized }
+    #expect(Set(all) == ["claude-a", "claude-b"])
+
+    let narrowStart = cache.availableModels(dateRange: (start: "2026-06-01", end: "2026-06-05")).map { $0.normalized }
+    #expect(narrowStart == ["claude-a"])
+
+    let narrowEnd = cache.availableModels(dateRange: (start: "2026-06-06", end: "2026-06-30")).map { $0.normalized }
+    #expect(narrowEnd == ["claude-b"])
+
+    let empty = cache.availableModels(dateRange: (start: "2026-07-01", end: "2026-07-31")).map { $0.normalized }
+    #expect(empty.isEmpty)
+}
+
 @Test func testProjectUsageQuery() {
     let cache = CacheStore(dbPath: ":memory:")
 
