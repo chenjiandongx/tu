@@ -74,53 +74,5 @@ extension CacheStore {
             sqlite3_step(upsertStmt)
             sqlite3_reset(upsertStmt)
         }
-
-        computeCosts(
-            agent: agent,
-            groupBy: "date",
-            extraWhere: "",
-            updateTable: "daily_usage",
-            updateColumn: "date"
-        )
-    }
-
-    private func computeCosts(agent: Agent, groupBy: String, extraWhere: String, updateTable: String, updateColumn: String) {
-        let sql = """
-            SELECT \(groupBy), normalized_model,
-                   SUM(input_tokens), SUM(output_tokens),
-                   SUM(cache_creation_tokens), SUM(cache_read_tokens)
-            FROM parsed_messages WHERE agent = ? AND normalized_model != ''\(extraWhere)
-            GROUP BY \(groupBy), normalized_model
-            """
-        guard let stmt = prepare(sql) else { return }
-        sqlite3_bind_text(stmt, 1, agent.rawValue, -1, sqliteTransient)
-
-        var costs = [String: Double]()
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            let group = String(cString: sqlite3_column_text(stmt, 0))
-            let normalizedModel = String(cString: sqlite3_column_text(stmt, 1))
-            let input = Int(sqlite3_column_int64(stmt, 2))
-            let output = Int(sqlite3_column_int64(stmt, 3))
-            let cacheCreate = Int(sqlite3_column_int64(stmt, 4))
-            let cacheRead = Int(sqlite3_column_int64(stmt, 5))
-            let cost = PricingEngine.shared.cost(
-                input: input, output: output,
-                cacheCreation: cacheCreate, cacheRead: cacheRead,
-                model: normalizedModel
-            )
-            costs[group, default: 0] += cost
-        }
-        sqlite3_finalize(stmt)
-
-        let updateSQL = "UPDATE \(updateTable) SET cost_usd = ? WHERE \(updateColumn) = ? AND agent = ?"
-        guard let updateStmt = prepare(updateSQL) else { return }
-        defer { sqlite3_finalize(updateStmt) }
-        for (group, cost) in costs {
-            sqlite3_bind_double(updateStmt, 1, cost)
-            sqlite3_bind_text(updateStmt, 2, group, -1, sqliteTransient)
-            sqlite3_bind_text(updateStmt, 3, agent.rawValue, -1, sqliteTransient)
-            sqlite3_step(updateStmt)
-            sqlite3_reset(updateStmt)
-        }
     }
 }

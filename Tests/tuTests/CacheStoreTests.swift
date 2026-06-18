@@ -499,7 +499,7 @@ import SQLite3
 
 // Pinned to detect accidental schemaSQL whitespace changes that would wipe user caches.
 @Test func testSchemaVersionIsPinned() {
-    #expect(CacheStore.schemaVersion == -1580156100)
+    #expect(CacheStore.schemaVersion == 779512341)
 }
 
 // Simulates an upgrade from a previous schema version: seed a real file DB,
