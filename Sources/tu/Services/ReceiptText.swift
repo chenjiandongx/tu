@@ -1,12 +1,13 @@
 import Foundation
 
 enum ReceiptText {
-    static let width = 50
+    static let width = 48
+    private static let username = "@mandochen"
 
-    private static let dateFormatter: DateFormatter = {
+    private static let generatedDateFormatter: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd HH:mm"
+        f.dateFormat = "yyyy/MM/dd"
         return f
     }()
 
@@ -15,21 +16,22 @@ enum ReceiptText {
         inner.append(center("AI CODING USAGE RECEIPT"))
         inner.append(rule("="))
         inner.append("TXN: \(txnID(from: receipt.generatedAt))")
-        inner.append(dotted("Date:", dateFormatter.string(from: receipt.generatedAt)))
+        inner.append(dotted("User:", username))
+        inner.append(dotted("Date:", displayDate(for: receipt)))
         inner.append(rule("-"))
         inner.append(rightHeader("TOKENS"))
         inner.append(dotted("USAGE", WallColors.formatCount(receipt.totalTokens)))
         for model in receipt.models {
-            inner.append(dotted("  - \(model.modelName)", WallColors.formatCount(model.totalTokens)))
+            inner.append(dotted(" - \(model.modelName)", WallColors.formatCount(model.totalTokens)))
         }
         inner.append(rule("-"))
         inner.append(rightHeader("COST"))
         inner.append(dotted("TOTAL", WallColors.formatCost(receipt.totalCost)))
-        inner.append(dotted("  - input", WallColors.formatCost(receipt.inputCost)))
-        inner.append(dotted("  - output", WallColors.formatCost(receipt.outputCost)))
-        inner.append(dotted("  - cache", WallColors.formatCost(receipt.cacheCost)))
+        inner.append(dotted(" - INPUT", WallColors.formatCost(receipt.inputCost)))
+        inner.append(dotted(" - OUTPUT", WallColors.formatCost(receipt.outputCost)))
+        inner.append(dotted(" - CACHE", WallColors.formatCost(receipt.cacheCost)))
         inner.append(rule("="))
-        inner.append(center("Thank you, come again"))
+        inner.append(center("Happy Vibe Coding"))
 
         let border = "+" + String(repeating: "-", count: width + 2) + "+"
         var framed: [String] = [border]
@@ -55,6 +57,19 @@ enum ReceiptText {
 
     private static func rule(_ ch: String) -> String {
         String(repeating: ch, count: width)
+    }
+
+    private static func displayDate(for receipt: UsageReceipt) -> String {
+        guard let range = receipt.dateRange else {
+            return generatedDateFormatter.string(from: receipt.generatedAt)
+        }
+        let start = slashDate(range.start)
+        let end = slashDate(range.end)
+        return start == end ? start : "\(start) - \(end)"
+    }
+
+    private static func slashDate(_ date: String) -> String {
+        date.replacingOccurrences(of: "-", with: "/")
     }
 
     private static func pad(_ s: String, to target: Int) -> String {
