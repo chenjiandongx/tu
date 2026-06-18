@@ -1,75 +1,164 @@
 import Testing
 @testable import tu
 
-@Test func testNormalizeStripsDateSuffix() {
-    #expect(PricingEngine.normalize("claude-sonnet-4-20250514") == "claude-sonnet-4")
-}
+// All tests touching PricingEngine.shared (directly or indirectly via
+// reload/cost) route through PricingTestSerializer so they don't race with
+// each other across parallel Swift Testing suites.
+@Suite(.serialized)
+struct PricingEngineTests {
+    @Test func testNormalizeStripsDateSuffix() {
+        #expect(PricingEngine.normalize("claude-sonnet-4-20250514") == "claude-sonnet-4")
+    }
 
-@Test func testNormalizeStripsProviderPrefix() {
-    #expect(PricingEngine.normalize("anthropic/claude-sonnet-4-20250514") == "claude-sonnet-4")
-}
+    @Test func testNormalizeStripsProviderPrefix() {
+        #expect(PricingEngine.normalize("anthropic/claude-sonnet-4-20250514") == "claude-sonnet-4")
+    }
 
-@Test func testNormalizeLowercases() {
-    #expect(PricingEngine.normalize("GPT-4.1") == "gpt-4.1")
-}
+    @Test func testNormalizeLowercases() {
+        #expect(PricingEngine.normalize("GPT-4.1") == "gpt-4.1")
+    }
 
-@Test func testNormalizeStripsLatest() {
-    #expect(PricingEngine.normalize("claude-opus-4-latest") == "claude-opus-4")
-}
+    @Test func testNormalizeStripsLatest() {
+        #expect(PricingEngine.normalize("claude-opus-4-latest") == "claude-opus-4")
+    }
 
-@Test func testNormalizeUnknownModelPassthrough() {
-    #expect(PricingEngine.normalize("deepseek-chat") == "deepseek-chat")
-}
+    @Test func testNormalizeUnknownModelPassthrough() {
+        #expect(PricingEngine.normalize("deepseek-chat") == "deepseek-chat")
+    }
 
-@Test func testNormalizeNoOp() {
-    #expect(PricingEngine.normalize("claude-sonnet-4") == "claude-sonnet-4")
-}
+    @Test func testNormalizeNoOp() {
+        #expect(PricingEngine.normalize("claude-sonnet-4") == "claude-sonnet-4")
+    }
 
-@Test func testKnownModelPricing() {
-    let p = PricingEngine.shared.pricing(for: "claude-sonnet-4")
-    #expect(p != nil)
-    #expect(p!.input > 0)
-    #expect(p!.output > p!.input)
-}
+    @Test func testKnownModelPricing() async {
+        try? await withTestSerializer {
+            let p = PricingEngine.shared.pricing(for: "claude-sonnet-4")
+            #expect(p != nil)
+            #expect(p!.input > 0)
+            #expect(p!.output > p!.input)
+        }
+    }
 
-@Test func testUnknownModelReturnsNil() {
-    let p = PricingEngine.shared.pricing(for: "totally-fake-model-xyz")
-    #expect(p == nil)
-}
+    @Test func testUnknownModelReturnsNil() async {
+        try? await withTestSerializer {
+            let p = PricingEngine.shared.pricing(for: "totally-fake-model-xyz")
+            #expect(p == nil)
+        }
+    }
 
-@Test func testCostCalculation() {
-    let cost = PricingEngine.shared.cost(
-        input: 1_000_000, output: 1_000_000,
-        cacheCreation: 0, cacheRead: 0,
-        model: "claude-sonnet-4"
-    )
-    #expect(cost > 0)
-    let p = PricingEngine.shared.pricing(for: "claude-sonnet-4")!
-    let expected = 1_000_000.0 * (p.input + p.output)
-    #expect(abs(cost - expected) < 0.0001)
-}
+    @Test func testCostCalculation() async {
+        try? await withTestSerializer {
+            let cost = PricingEngine.shared.cost(
+                input: 1_000_000, output: 1_000_000,
+                cacheCreation: 0, cacheRead: 0,
+                model: "claude-sonnet-4"
+            )
+            #expect(cost > 0)
+            let p = PricingEngine.shared.pricing(for: "claude-sonnet-4")!
+            let expected = 1_000_000.0 * (p.input + p.output)
+            #expect(abs(cost - expected) < 0.0001)
+        }
+    }
 
-@Test func testCostUnknownModel() {
-    let cost = PricingEngine.shared.cost(
-        input: 1_000_000, output: 1_000_000,
-        cacheCreation: 0, cacheRead: 0,
-        model: "totally-fake-model-xyz"
-    )
-    #expect(cost == 0)
-}
+    @Test func testCostUnknownModel() async {
+        try? await withTestSerializer {
+            let cost = PricingEngine.shared.cost(
+                input: 1_000_000, output: 1_000_000,
+                cacheCreation: 0, cacheRead: 0,
+                model: "totally-fake-model-xyz"
+            )
+            #expect(cost == 0)
+        }
+    }
 
-@Test func testFormatCostZero() {
-    #expect(WallColors.formatCost(0) == "$0.00")
-}
+    @Test func testReloadSwapsTableUnderLock() async {
+        try? await withTestSerializer {
+            let engine = PricingEngine.shared
+            let original = PricingEngine.loadBundled()
+            defer { engine.reload(original) }
 
-@Test func testFormatCostSmall() {
-    #expect(WallColors.formatCost(0.005) == "$0.01")
-}
+            engine.reload(["totally-fake-model-xyz": ModelPricing(input: 1, output: 2, cacheCreation: 0, cacheRead: 0)])
+            #expect(engine.pricing(for: "totally-fake-model-xyz")?.input == 1)
+            // Reload fully replaces; bundled keys no longer resolve.
+            #expect(engine.pricing(for: "claude-sonnet-4") == nil)
+        }
+    }
 
-@Test func testFormatCostMedium() {
-    #expect(WallColors.formatCost(12.50) == "$12.50")
-}
+    @Test func testReloadNormalizesKeys() async {
+        try? await withTestSerializer {
+            let engine = PricingEngine.shared
+            let original = PricingEngine.loadBundled()
+            defer { engine.reload(original) }
 
-@Test func testFormatCostLarge() {
-    #expect(WallColors.formatCost(1234.56) == "$1234.56")
+            engine.reload(["anthropic/claude-haiku-4-latest": ModelPricing(input: 1, output: 2, cacheCreation: 0, cacheRead: 0)])
+            #expect(engine.pricing(for: "Claude-Haiku-4-20251001")?.input == 1)
+        }
+    }
+
+    @Test func testMatchesReturnsTrueForIdenticalTable() async {
+        try? await withTestSerializer {
+            let engine = PricingEngine.shared
+            let original = PricingEngine.loadBundled()
+            defer { engine.reload(original) }
+
+            let table = ["claude-sonnet-4": ModelPricing(input: 1, output: 2, cacheCreation: 0, cacheRead: 0)]
+            engine.reload(table)
+            #expect(engine.matches(table))
+        }
+    }
+
+    @Test func testMatchesReturnsFalseForDifferentTable() async {
+        try? await withTestSerializer {
+            let engine = PricingEngine.shared
+            let original = PricingEngine.loadBundled()
+            defer { engine.reload(original) }
+
+            engine.reload(["claude-sonnet-4": ModelPricing(input: 1, output: 2, cacheCreation: 0, cacheRead: 0)])
+            let different = ["claude-sonnet-4": ModelPricing(input: 3, output: 4, cacheCreation: 0, cacheRead: 0)]
+            #expect(!engine.matches(different))
+        }
+    }
+
+    @Test func testMatchesNormalizesKeysBeforeComparing() async {
+        try? await withTestSerializer {
+            let engine = PricingEngine.shared
+            let original = PricingEngine.loadBundled()
+            defer { engine.reload(original) }
+
+            // Non-normalized keys that collapse to the same normalized form.
+            let normalized = ["claude-haiku-4": ModelPricing(input: 1, output: 2, cacheCreation: 0, cacheRead: 0)]
+            engine.reload(normalized)
+            let preNormalized = ["anthropic/claude-haiku-4-latest": ModelPricing(input: 1, output: 2, cacheCreation: 0, cacheRead: 0)]
+            #expect(engine.matches(preNormalized))
+        }
+    }
+
+    @Test func testConcurrentReadsAreSafe() async {
+        try? await withTestSerializer {
+            let engine = PricingEngine.shared
+            await withTaskGroup(of: Void.self) { group in
+                for _ in 0..<200 {
+                    group.addTask {
+                        _ = engine.pricing(for: "claude-sonnet-4")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func testFormatCostZero() {
+        #expect(WallColors.formatCost(0) == "$0.00")
+    }
+
+    @Test func testFormatCostSmall() {
+        #expect(WallColors.formatCost(0.005) == "$0.01")
+    }
+
+    @Test func testFormatCostMedium() {
+        #expect(WallColors.formatCost(12.50) == "$12.50")
+    }
+
+    @Test func testFormatCostLarge() {
+        #expect(WallColors.formatCost(1234.56) == "$1234.56")
+    }
 }

@@ -35,3 +35,51 @@ func tempFile(containing json: String, prefix: String = "fixture") throws -> URL
     try json.data(using: .utf8)!.write(to: url)
     return url
 }
+
+// Cross-suite serialization for tests that touch process-global mutable
+// state — `MockURLProtocol.handler` (shared by QuotaFetcherTests and
+// PricingSyncerTests) and `PricingEngine.shared` (PricingEngineTests,
+// PricingSyncerTests, and indirectly CacheStoreCostTests). Swift Testing's
+// @Suite(.serialized) only serializes within a suite, so tests that touch
+// this shared state route through AsyncTestGate. The gate is an actor but
+// tracks its own waiter queue so it does NOT rely on the actor's "one
+// method at a time" guarantee — which is reentrant across awaits. The
+// waiter queue holds the lock across the test body's awaits.
+actor AsyncTestGate {
+    static let shared = AsyncTestGate()
+
+    private var held = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func acquire() async {
+        guard held else {
+            held = true
+            return
+        }
+        await withCheckedContinuation { c in
+            waiters.append(c)
+        }
+    }
+
+    func release() {
+        if let next = waiters.first {
+            waiters.removeFirst()
+            next.resume()
+            // Hand-off: lock stays held, new owner inherits it.
+        } else {
+            held = false
+        }
+    }
+}
+
+func withTestSerializer<T>(_ body: () async throws -> T) async rethrows -> T {
+    await AsyncTestGate.shared.acquire()
+    do {
+        let result = try await body()
+        await AsyncTestGate.shared.release()
+        return result
+    } catch {
+        await AsyncTestGate.shared.release()
+        throw error
+    }
+}
