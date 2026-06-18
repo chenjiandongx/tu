@@ -12,10 +12,11 @@ final class WallViewModel {
     var selectedAgent: AgentFilter = .all
     var selectedTimeRange: TimeRange = .lastThirtyDays
     var availableAgents: [Agent] = []
-    var selectedTab: DisplayTab = .activity
+    var selectedTab: DisplayTab = .receipt  // PROTOTYPE: screenshot default, revert to .activity
     var projectStats: [ProjectUsage] = []
     var modelStats: [ModelUsage] = []
     var hourlyData: [HourlyUsage] = []
+    var receipt: UsageReceipt?
 
     // Quota state — separate from token/project/model which derive from cache.db.
     var quotaByAgent: [QuotaAgent: SubscriptionQuota] = [:]
@@ -287,6 +288,9 @@ final class WallViewModel {
         }
         if selectedTab == .model {
             modelStats = cache.modelUsage(agent: agent, dateRange: bounds)
+        }
+        if selectedTab == .receipt {
+            receipt = cache.receiptData(agent: agent, dateRange: bounds)
         }
     }
 }
