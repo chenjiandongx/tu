@@ -3,12 +3,6 @@ import Foundation
 import SQLite3
 @testable import tu
 
-private func makeTempDir() -> URL {
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    return dir
-}
-
 // SQLITE_TRANSIENT: same sentinel the production CacheStore uses to make SQLite copy bound text.
 // Without it, Swift String's temporary UTF-8 buffer may be released before sqlite3_step reads it.
 private let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)

@@ -2,12 +2,6 @@ import Testing
 import Foundation
 @testable import tu
 
-private func makeTempDir() -> URL {
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    return dir
-}
-
 // Guaranteed-not-to-exist sibling path for the archivedSessionsBaseURL argument,
 // so tests don't pick up the developer's real ~/.codex/archived_sessions.
 private func nonExistentSibling(of dir: URL) -> URL {
