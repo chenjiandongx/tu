@@ -12,7 +12,7 @@ final class WallViewModel {
     var selectedAgent: AgentFilter = .all
     var selectedTimeRange: TimeRange = .lastThirtyDays
     var availableAgents: [Agent] = []
-    var selectedTab: DisplayTab = .receipt  // PROTOTYPE: screenshot default, revert to .activity
+    var selectedTab: DisplayTab = .activity
     var projectStats: [ProjectUsage] = []
     var modelStats: [ModelUsage] = []
     var hourlyData: [HourlyUsage] = []
