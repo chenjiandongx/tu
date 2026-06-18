@@ -207,7 +207,12 @@ struct MenuBarView: View {
             .buttonStyle(.plain)
             .font(.system(size: 12))
             Spacer()
-            Button { NSApp.terminate(nil) } label: {
+            // exit(0) bypasses NSApp.terminate's popover-dismissal animation,
+            // window-close sequence, and in-flight Task cleanup — for a
+            // read-only menu bar app with no pending flushes that's just UI
+            // stutter. PricingStore.save uses atomic writes so a mid-flight
+            // exit can't corrupt the file.
+            Button { exit(0) } label: {
                 Label("Quit", systemImage: "power")
             }
             .buttonStyle(.plain)
