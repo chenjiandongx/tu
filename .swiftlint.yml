@@ -26,8 +26,8 @@ cyclomatic_complexity:
   error: 30
 
 function_body_length:
-  warning: 100
-  error: 200
+  warning: 80
+  error: 160
 
 identifier_name:
   min_length:
