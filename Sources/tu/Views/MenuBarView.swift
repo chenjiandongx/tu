@@ -25,7 +25,7 @@ struct MenuBarView: View {
         VStack(spacing: 8) {
             toolbarSection
             switch vm.selectedTab {
-            case .token:
+            case .activity:
                 tokenTabContent
             case .project:
                 ProjectListView(stats: vm.projectStats)
@@ -78,7 +78,7 @@ struct MenuBarView: View {
 
             Spacer()
 
-            if vm.selectedTab == .token {
+            if vm.selectedTab == .activity {
                 Text("View:")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
@@ -196,19 +196,23 @@ struct MenuBarView: View {
         Divider()
 
         HStack {
-            Button("Settings...") {
+            Button {
                 // LSUIElement apps don't auto-activate on openWindow; without
                 // this, the new window is buried under whatever was frontmost.
                 NSApp.activate(ignoringOtherApps: true)
                 openWindow(id: SettingsWindow.id)
+            } label: {
+                Label("Settings", systemImage: "gearshape")
             }
             .buttonStyle(.plain)
             .font(.system(size: 12))
             Spacer()
-            Button("Quit tu") { NSApp.terminate(nil) }
-                .buttonStyle(.plain)
-                .font(.system(size: 12))
-                .keyboardShortcut("q", modifiers: .command)
+            Button { NSApp.terminate(nil) } label: {
+                Label("Quit", systemImage: "power")
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 12))
+            .keyboardShortcut("q", modifiers: .command)
         }
     }
 

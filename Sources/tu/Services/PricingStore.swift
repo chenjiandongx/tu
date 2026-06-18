@@ -1,8 +1,8 @@
 import Foundation
 
 // App Support override of the bundled Pricing.json. Plain `final class: Sendable`
-// (only `let` storage) mirrors QuotaCache; the file APIs used here are all
-// thread-safe, so no internal locking is needed.
+// (only `let` storage); file APIs used here are thread-safe, so no internal
+// locking is needed.
 final class PricingStore: Sendable {
     static let shared = PricingStore()
     private let url: URL
@@ -18,8 +18,8 @@ final class PricingStore: Sendable {
         return entries
     }
 
-    // Encode on the caller, atomic write on a utility-priority detached task
-    // — mirrors QuotaCache.save. Throws propagate to the caller.
+    // Encode on the caller, atomic write on a utility-priority detached task.
+    // Throws propagate to the caller.
     func save(_ table: [String: ModelPricing]) async throws {
         let data = try JSONEncoder().encode(table)
         let url = self.url
