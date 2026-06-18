@@ -11,7 +11,7 @@ struct ReceiptTabContent: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
                 }
-                .frame(maxHeight: 680)
+                .frame(maxHeight: 800)
             } else {
                 emptyState
             }
@@ -31,10 +31,10 @@ struct ReceiptTabContent: View {
             Spacer()
             Button {
                 if let receipt = vm.receipt {
-                    ReceiptExporter.copyPNG(receipt: receipt)
+                    ReceiptExporter.copyText(receipt: receipt)
                 }
             } label: {
-                Label("Copy", systemImage: "doc.on.doc")
+                Label("Copy Text", systemImage: "doc.on.doc")
             }
             .disabled(vm.receipt == nil)
             Button {

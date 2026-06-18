@@ -32,8 +32,7 @@ import Foundation
         #expect(lines.last == border)
 
         // Header/footer rows live inside the frame, wrapped in "| ... |".
-        #expect(lines[1].contains("tu"))
-        #expect(lines[2].contains("AI CODING USAGE RECEIPT"))
+        #expect(lines[1].contains("AI CODING USAGE RECEIPT"))
         #expect(lines[lines.count - 2].contains("Thank you, come again"))
 
         // Inner heavy/light rules are still full-width runs of = / -, now also
@@ -50,7 +49,8 @@ import Foundation
         let text = ReceiptText.render(makeReceipt(
             models: [UsageReceipt.ModelLine(modelName: "gpt-5", totalTokens: 1_234)]
         ))
-        let modelLine = text.split(separator: "\n").first { $0.contains("gpt-5") }
+        // Model rows are now indented as "  - gpt-5".
+        let modelLine = text.split(separator: "\n").first { $0.contains("- gpt-5") }
         #expect(modelLine != nil)
         // Frame wraps the inner row with "| " and " |" — total length is width + 4.
         #expect(modelLine?.count == ReceiptText.width + 4)
@@ -59,7 +59,8 @@ import Foundation
     }
 
     @Test func dottedRowOverflowsWhenLabelAndValueExceedWidth() {
-        let longName = String(repeating: "x", count: 55)
+        // Label is "  - " (4 chars) + name; needs to overflow the inner width.
+        let longName = String(repeating: "x", count: 50)
         let text = ReceiptText.render(makeReceipt(
             models: [UsageReceipt.ModelLine(modelName: longName, totalTokens: 50)]
         ))
@@ -97,15 +98,23 @@ import Foundation
             outputCost: 6.00,
             cacheCost: 2.34
         ))
-        #expect(text.contains("SUBTOTAL"))
+        // Section headers (right-aligned).
+        #expect(text.contains("TOKENS"))
+        #expect(text.contains("COST"))
+        // Section totals — USAGE (tokens) and TOTAL (cost).
+        #expect(text.contains("USAGE"))
+        #expect(text.contains("TOTAL"))
+        // Cost breakdown.
         #expect(text.contains("- input"))
         #expect(text.contains("- output"))
         #expect(text.contains("- cache"))
-        #expect(text.contains("Tokens"))
-        #expect(text.contains("Requests"))
+        // Token total is rendered as USAGE value (5.0M), not as "Tokens" label.
         #expect(text.contains("$12.34"))
         #expect(text.contains("5.0M"))
-        #expect(text.contains("423"))
+        // TXN line present.
+        #expect(text.contains("TXN:"))
+        // Requests no longer rendered.
+        #expect(text.contains("Requests") == false)
     }
 
     @Test func dateRowUsesReceiptTimestamp() {
@@ -114,5 +123,14 @@ import Foundation
         // generatedAt = 1700000000 = 2023-11-14 22:13:20 UTC. Local TZ shifts
         // the day ±1, but year-month is stable across all TZs.
         #expect(text.contains("2023-11"))
+    }
+
+    @Test func txnIdIsHexWithDash() {
+        let text = ReceiptText.render(makeReceipt())
+        // TXN line: "TXN: XXXX-XXXX" where X is uppercase hex.
+        let txnLine = text.split(separator: "\n").first { $0.contains("TXN:") }
+        #expect(txnLine != nil)
+        let pattern = "TXN: [0-9A-F]{4}-[0-9A-F]{4}"
+        #expect((txnLine?.range(of: pattern, options: .regularExpression)) != nil)
     }
 }

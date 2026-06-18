@@ -4,7 +4,7 @@ import AppKit
 enum ReceiptExporter {
     static func renderPNG(receipt: UsageReceipt) -> Data? {
         let text = ReceiptText.render(receipt)
-        let font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+        let font = NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
         let attrs: [NSAttributedString.Key: Any] = [
             .font: font,
             .foregroundColor: NSColor.black
@@ -72,15 +72,10 @@ enum ReceiptExporter {
         }
     }
 
-    static func copyPNG(receipt: UsageReceipt) {
-        guard let png = renderPNG(receipt: receipt),
-              let nsImage = NSImage(data: png) else {
-            presentFailure(ReceiptExportError.renderFailed)
-            return
-        }
+    static func copyText(receipt: UsageReceipt) {
         let pb = NSPasteboard.general
         pb.clearContents()
-        pb.writeObjects([nsImage])
+        pb.setString(ReceiptText.render(receipt), forType: .string)
     }
 
     private static func presentFailure(_ error: Error) {

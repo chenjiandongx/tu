@@ -15,9 +15,12 @@ struct ModelPicker: NSViewRepresentable {
         button.controlSize = .small
         button.font = .systemFont(ofSize: 12)
         button.lineBreakMode = .byTruncatingTail
-        button.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)
-        button.imagePosition = .imageRight
+        let icon = NSImage(systemSymbolName: "square.grid.2x2", accessibilityDescription: nil)
+        icon?.size = NSSize(width: 12, height: 12)
+        button.image = icon
+        button.imagePosition = .imageLeading
         button.imageScaling = .scaleNone
+        button.alignment = .left
         button.title = summaryText
         button.target = context.coordinator
         button.action = #selector(Coordinator.buttonClicked)
@@ -26,6 +29,7 @@ struct ModelPicker: NSViewRepresentable {
         context.coordinator.models = models
         context.coordinator.currentSelection = selection
         context.coordinator.onSelect = { newSelection in selection = newSelection }
+        button.frame.size.width = max(button.frame.width, 120)
         button.widthAnchor.constraint(greaterThanOrEqualToConstant: 130).isActive = true
         return button
     }
@@ -65,12 +69,12 @@ struct ModelPicker: NSViewRepresentable {
             if popover == nil {
                 let pop = NSPopover()
                 pop.behavior = .transient
-                pop.contentSize = NSSize(width: 240, height: 360)
+                pop.contentSize = NSSize(width: 240, height: 300)
                 popover = pop
             }
             let view = ModelPickerPanel(
                 models: models,
-                selection: currentSelection,
+                initialSelection: currentSelection,
                 onChange: { [weak self] newSelection in
                     guard let self else { return }
                     self.currentSelection = newSelection
@@ -88,17 +92,32 @@ struct ModelPicker: NSViewRepresentable {
 
 private struct ModelPickerPanel: View {
     let models: [(normalized: String, friendly: String)]
-    let selection: Set<String>
+    let initialSelection: Set<String>
     let onChange: (Set<String>) -> Void
+
+    @State private var selection: Set<String>
+
+    init(
+        models: [(normalized: String, friendly: String)],
+        initialSelection: Set<String>,
+        onChange: @escaping (Set<String>) -> Void
+    ) {
+        self.models = models
+        self.initialSelection = initialSelection
+        self.onChange = onChange
+        _selection = State(initialValue: initialSelection)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Button("Select All") {
-                    onChange(Set(models.map(\.normalized)))
+                    selection = Set(models.map(\.normalized))
+                    onChange(selection)
                 }
                 Button("Clear") {
-                    onChange([])
+                    selection = []
+                    onChange(selection)
                 }
                 .disabled(selection.isEmpty)
                 Spacer()
@@ -114,9 +133,9 @@ private struct ModelPickerPanel: View {
                         Toggle(isOn: Binding(
                             get: { selection.contains(model.normalized) },
                             set: { isOn in
-                                var s = selection
-                                if isOn { s.insert(model.normalized) } else { s.remove(model.normalized) }
-                                onChange(s)
+                                if isOn { selection.insert(model.normalized) }
+                                else { selection.remove(model.normalized) }
+                                onChange(selection)
                             }
                         )) {
                             Text(model.friendly)
@@ -124,7 +143,8 @@ private struct ModelPickerPanel: View {
                                 .lineLimit(1)
                         }
                         .toggleStyle(.checkbox)
-                        .padding(.horizontal, 10)
+                        .padding(.leading, 6)
+                        .padding(.trailing, 16)
                         .padding(.vertical, 4)
                     }
                 }

@@ -6,27 +6,28 @@ enum ReceiptText {
     private static let dateFormatter: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd  HH:mm"
+        f.dateFormat = "yyyy-MM-dd HH:mm"
         return f
     }()
 
     static func render(_ receipt: UsageReceipt) -> String {
         var inner: [String] = []
-        inner.append(center("tu"))
         inner.append(center("AI CODING USAGE RECEIPT"))
         inner.append(rule("="))
+        inner.append("TXN: \(txnID(from: receipt.generatedAt))")
         inner.append(dotted("Date:", dateFormatter.string(from: receipt.generatedAt)))
         inner.append(rule("-"))
+        inner.append(rightHeader("TOKENS"))
+        inner.append(dotted("USAGE", WallColors.formatCount(receipt.totalTokens)))
         for model in receipt.models {
-            inner.append(dotted(model.modelName, WallColors.formatCount(model.totalTokens)))
+            inner.append(dotted("  - \(model.modelName)", WallColors.formatCount(model.totalTokens)))
         }
         inner.append(rule("-"))
-        inner.append(dotted("SUBTOTAL", WallColors.formatCost(receipt.totalCost)))
+        inner.append(rightHeader("COST"))
+        inner.append(dotted("TOTAL", WallColors.formatCost(receipt.totalCost)))
         inner.append(dotted("  - input", WallColors.formatCost(receipt.inputCost)))
         inner.append(dotted("  - output", WallColors.formatCost(receipt.outputCost)))
         inner.append(dotted("  - cache", WallColors.formatCost(receipt.cacheCost)))
-        inner.append(dotted("Tokens", WallColors.formatCount(receipt.totalTokens)))
-        inner.append(dotted("Requests", WallColors.formatCount(receipt.totalRequests)))
         inner.append(rule("="))
         inner.append(center("Thank you, come again"))
 
@@ -43,6 +44,10 @@ enum ReceiptText {
         String(repeating: " ", count: max(0, (width - s.count) / 2)) + s
     }
 
+    private static func rightHeader(_ s: String) -> String {
+        String(repeating: " ", count: max(0, width - s.count)) + s
+    }
+
     private static func dotted(_ label: String, _ value: String) -> String {
         let dots = max(0, width - label.count - value.count)
         return label + String(repeating: ".", count: dots) + value
@@ -55,5 +60,14 @@ enum ReceiptText {
     private static func pad(_ s: String, to target: Int) -> String {
         if s.count >= target { return s }
         return s + String(repeating: " ", count: target - s.count)
+    }
+
+    // Same second → same TXN. Hex of unix timestamp, formatted as XXXX-XXXX.
+    private static func txnID(from date: Date) -> String {
+        let seconds = Int(date.timeIntervalSince1970) & 0xFFFFFFFF
+        let hex = String(seconds, radix: 16, uppercase: true)
+        let padded = String(repeating: "0", count: max(0, 8 - hex.count)) + hex
+        let trimmed = padded.suffix(8)
+        return "\(trimmed.prefix(4))-\(trimmed.dropFirst(4))"
     }
 }
