@@ -6,12 +6,6 @@ import Testing
 // only exercised indirectly via Codex archived-sessions enumeration. These
 // tests pin the .jsonl filter and the missing-dir / mtime-fallback paths.
 
-private func makeTempDir() -> URL {
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    return dir
-}
-
 @Test func testCollectReturnsOnlyJSONLFiles() throws {
     let dir = makeTempDir()
     defer { try? FileManager.default.removeItem(at: dir) }

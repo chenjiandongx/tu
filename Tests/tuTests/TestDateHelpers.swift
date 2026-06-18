@@ -14,3 +14,12 @@ func daysAgo(_ n: Int) -> String {
     let d = cal.date(byAdding: .day, value: -n, to: Date.now)!
     return dateFormatter.string(from: d)
 }
+
+// MARK: - File helpers
+
+// Shared by ProviderDedupTests, OpenCodeProviderTests, JSONLEnumerationTests.
+func makeTempDir() -> URL {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    return dir
+}

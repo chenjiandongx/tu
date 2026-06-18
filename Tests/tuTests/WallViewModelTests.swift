@@ -160,7 +160,7 @@ private final class MockFetcher: QuotaFetcher, @unchecked Sendable {
 private final class IncrementalMockProvider: AgentProvider, @unchecked Sendable {
     let agent: Agent = .openCode
     let isAvailable: Bool = true
-    let supportsIncremental: Bool = true  // overrides the protocol default of false
+    let supportsIncremental: Bool = true
     let parseFilesCounter = LockCounter()
     let parseIncrementalCounter = LockCounter()
     let lastSince = OSAllocatedUnfairLock(initialState: 0)
@@ -187,12 +187,21 @@ private func makeQuota(_ agent: QuotaAgent) -> SubscriptionQuota {
                       error: nil, queriedAt: Date())
 }
 
+// Returns (QuotaCache, tempURL) with cleanup wired so each test cleans up its
+// snapshot file. QuotaCache is final so we can't subclass to spy; the URL is
+// returned for direct file inspection in tests that need it.
+private func makeTempQuotaCache() -> (QuotaCache, URL) {
+    let url = FileManager.default.temporaryDirectory
+        .appendingPathComponent("quota-\(UUID().uuidString).json")
+    return (QuotaCache(url: url), url)
+}
+
 @Test @MainActor func testRefreshRunsLocalAndQuotaInParallel() async {
     let provider = CountingMockProvider()
     let cache = CacheStore(dbPath: ":memory:")
     let fetcher = MockFetcher(agent: .claudeCode, quota: makeQuota(.claudeCode))
-    let quotaCache = QuotaCache(url: FileManager.default.temporaryDirectory
-                                    .appendingPathComponent("quota-\(UUID().uuidString).json"))
+    let (quotaCache, quotaURL) = makeTempQuotaCache()
+    defer { try? FileManager.default.removeItem(at: quotaURL) }
     let vm = WallViewModel(providers: [provider], cache: cache,
                            fetchers: [fetcher], quotaCache: quotaCache)
 
@@ -206,10 +215,10 @@ private func makeQuota(_ agent: QuotaAgent) -> SubscriptionQuota {
 
 @Test @MainActor func testRefreshQuotasReentrancyGuard() async {
     let fetcher = MockFetcher(agent: .codex, quota: makeQuota(.codex))
+    let (quotaCache, quotaURL) = makeTempQuotaCache()
+    defer { try? FileManager.default.removeItem(at: quotaURL) }
     let vm = WallViewModel(providers: [], cache: CacheStore(dbPath: ":memory:"),
-                           fetchers: [fetcher],
-                           quotaCache: QuotaCache(url: FileManager.default.temporaryDirectory
-                                                    .appendingPathComponent("quota-\(UUID().uuidString).json")))
+                           fetchers: [fetcher], quotaCache: quotaCache)
 
     await withTaskGroup(of: Void.self) { group in
         group.addTask { await vm.refreshQuotas() }
@@ -224,10 +233,10 @@ private func makeQuota(_ agent: QuotaAgent) -> SubscriptionQuota {
 
 @Test @MainActor func testRefreshQuotasShortCircuitsLoadingFlagWhenEmpty() async {
     let fetcher = MockFetcher(agent: .glm, quota: makeQuota(.glm))
+    let (quotaCache, quotaURL) = makeTempQuotaCache()
+    defer { try? FileManager.default.removeItem(at: quotaURL) }
     let vm = WallViewModel(providers: [], cache: CacheStore(dbPath: ":memory:"),
-                           fetchers: [fetcher],
-                           quotaCache: QuotaCache(url: FileManager.default.temporaryDirectory
-                                                    .appendingPathComponent("quota-\(UUID().uuidString).json")))
+                           fetchers: [fetcher], quotaCache: quotaCache)
 
     // quotaByAgent starts empty (no cached snapshot), so isLoadingQuota must flip on.
     #expect(vm.quotaByAgent.isEmpty)
@@ -237,12 +246,10 @@ private func makeQuota(_ agent: QuotaAgent) -> SubscriptionQuota {
 }
 
 @Test @MainActor func testRefreshQuotasSavesOnceAfterTaskGroup() async throws {
-    let tempURL = FileManager.default.temporaryDirectory
-        .appendingPathComponent("quota-\(UUID().uuidString).json")
+    let (quotaCache, tempURL) = makeTempQuotaCache()
     defer { try? FileManager.default.removeItem(at: tempURL) }
 
     let fetcher = MockFetcher(agent: .kimi, quota: makeQuota(.kimi))
-    let quotaCache = QuotaCache(url: tempURL)
     let vm = WallViewModel(providers: [], cache: CacheStore(dbPath: ":memory:"),
                            fetchers: [fetcher], quotaCache: quotaCache)
 
