@@ -32,7 +32,7 @@ make restart        # Restart the app
 - Instructions in this file take precedence over any skill or agent workflow. When a skill's instructions conflict, follow this file
 - Cache DB is fully rebuildable from source files; schema changes go directly in `createSchema()` without migration
 - Comments explain **why**, not **what**: drop inline WHAT-comments that restate the line below (e.g. `// Clamp x to stay within width`), keep rationale for non-obvious decisions (magic-number anchors, by-design defaults, domain filters, invariant guards, dedup precedence). `// MARK: -` is allowed as a structured Xcode jump-bar anchor, not a prose banner.
-- **Comments must not carry rotting references**: avoid LOC counts (`22-LOC`), source line refs (`CodexProvider:161`, `Foo.swift:123`), and cross-file/cross-test pointers (`mirrors CacheStore+Aggregates.swift`, `see XTests for prior art`). These go stale on any unrelated edit and aren't load-bearing for the reader — describe the invariant itself instead.
+- **Comments state invariants, not rot-prone pointers**: avoid LOC counts, `File:line` refs, and cross-file/cross-test pointers — they decay on unrelated edits. External upstream refs (vendored paths, RFCs) are fine.
 - **Tests exercise real types, not stubs**: drive `AgentProvider` / `CacheStore` with JSONL fixtures and raw SQL rows on `:memory:`. Stubs short-circuit the parser and silently hide regressions.
 
 ## Commit Conventions
