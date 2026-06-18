@@ -6,6 +6,7 @@ enum RefreshThrottle {
 
 struct MenuBarView: View {
     @Environment(WallViewModel.self) private var vm
+    @Environment(\.openWindow) private var openWindow
     @State private var showCustomRangePopover = false
     @State private var lastRefreshAt: Date = .distantPast
 
@@ -191,6 +192,19 @@ struct MenuBarView: View {
         }
 
         QuotaSummaryView()
+
+        Divider()
+
+        HStack {
+            Button("Settings...") { openWindow(id: SettingsWindow.id) }
+                .buttonStyle(.plain)
+                .font(.system(size: 12))
+            Spacer()
+            Button("Quit tu") { NSApp.terminate(nil) }
+                .buttonStyle(.plain)
+                .font(.system(size: 12))
+                .keyboardShortcut("q", modifiers: .command)
+        }
     }
 
     // MARK: - Custom range popover initial values

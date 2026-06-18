@@ -1,5 +1,9 @@
 import SwiftUI
 
+enum SettingsWindow {
+    static let id = "settings"
+}
+
 @main
 struct TUApp: App {
     @State private var viewModel = WallViewModel()
@@ -13,6 +17,16 @@ struct TUApp: App {
             MenuBarLabel(monitor: monitor)
         }
         .menuBarExtraStyle(.window)
+
+        // Independent window (not a popover sheet, which closes on focus loss).
+        // LSUIElement apps have no main-menu bar, so WindowGroup is the entry
+        // point. Shares the viewModel with MenuBarExtra so both surfaces render
+        // against one source of truth.
+        WindowGroup(id: SettingsWindow.id) {
+            SettingsView()
+                .environment(viewModel)
+        }
+        .windowResizability(.contentSize)
     }
 }
 
