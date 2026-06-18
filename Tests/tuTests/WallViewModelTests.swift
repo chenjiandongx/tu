@@ -149,6 +149,10 @@ private final class MockFetcher: QuotaFetcher, @unchecked Sendable {
     }
     func fetch() async -> SubscriptionQuota {
         counter.increment()
+        // Park briefly so concurrent refreshQuotas() callers reliably hit the
+        // isRefreshingQuotas guard while the first call is still in flight —
+        // Task.yield() alone isn't a deterministic suspension point on MainActor.
+        try? await Task.sleep(for: .milliseconds(5))
         return quota
     }
 }
@@ -159,6 +163,7 @@ private final class IncrementalMockProvider: AgentProvider, @unchecked Sendable 
     let supportsIncremental: Bool = true  // overrides the protocol default of false
     let parseFilesCounter = LockCounter()
     let parseIncrementalCounter = LockCounter()
+    let lastSince = OSAllocatedUnfairLock(initialState: 0)
 
     func enumerateFiles() -> [(path: String, mtime: Int)] {
         [(path: "/mock.db", mtime: Int(Date.now.timeIntervalSince1970))]
@@ -171,6 +176,7 @@ private final class IncrementalMockProvider: AgentProvider, @unchecked Sendable 
     }
     func parseIncremental(since: Int) throws -> [AssistantMessage] {
         parseIncrementalCounter.increment()
+        lastSince.withLock { $0 = since }
         return []
     }
 }
@@ -275,4 +281,8 @@ private func makeQuota(_ agent: QuotaAgent) -> SubscriptionQuota {
 
     #expect(provider.parseIncrementalCounter.count == 1)
     #expect(provider.parseFilesCounter.isEmpty)
+    // The `since` value passed to parseIncremental must be the cache's
+    // lastScanTime for the agent — greater than the seed mtime of 100 and
+    // non-zero. Pins that the dispatch is real, not a default-arg fallback.
+    #expect(provider.lastSince.withLock { $0 } > 100)
 }
