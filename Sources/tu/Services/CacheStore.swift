@@ -19,9 +19,11 @@ final class CacheStore: @unchecked Sendable {
     //
     // Denormalization: daily_usage stores sessions/models/projects as JSON
     // blobs (rebuildable from parsed_messages) to keep heatmap reads single-row
-    // instead of join queries. parsed_messages.normalized_model is the
-    // PricingEngine-normalized form written at insert time so computeCosts
-    // doesn't re-normalize per row.
+    // instead of join queries. Cost is NOT denormalized — it's computed at read
+    // time via a JOIN to parsed_messages so price refreshes don't require a
+    // rebuild pass.
+    // parsed_messages.normalized_model is the PricingEngine-normalized form
+    // written at insert time so reads don't re-normalize per row.
     //
     // Indexes back specific read paths:
     //  - idx_parsed_messages_file    → deleteMessages by file_path on full-replace
@@ -40,7 +42,6 @@ CREATE TABLE IF NOT EXISTS daily_usage (
     request_count INTEGER NOT NULL DEFAULT 0,
     session_count INTEGER NOT NULL DEFAULT 0,
     active_hours INTEGER NOT NULL DEFAULT 0,
-    cost_usd REAL NOT NULL DEFAULT 0,
     sessions_json TEXT NOT NULL DEFAULT '{}',
     models_json TEXT NOT NULL DEFAULT '[]',
     projects_json TEXT NOT NULL DEFAULT '[]',
