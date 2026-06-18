@@ -2,9 +2,10 @@ import Foundation
 import Testing
 @testable import tu
 
-// Shares MockURLProtocol.handler with other suites — serialized to avoid
-// racing on the static handler. Also routes through PricingTestSerializer
-// because tests mutate PricingEngine.shared.
+// Tests touch process-global state (MockURLProtocol.handler static,
+// PricingEngine.shared singleton). @Suite(.serialized) keeps tests within
+// this suite sequential; withTestSerializer gates across suites that share
+// the same global state.
 @Suite(.serialized)
 struct PricingSyncerTests {
     @Test func refreshFetchesPersistsAndReloads() async throws {

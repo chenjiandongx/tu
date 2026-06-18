@@ -35,10 +35,8 @@ final class WallViewModel {
     private var isRefreshingQuotas = false
     private var overallDateRange: (first: String, last: String)?
     // Two caches so refreshPricing can invalidate just cost. Token rows stay
-    // valid across price changes (only the multiplier changes); cost map stays
-    // valid across file scans that don't change tokens (rare, but possible
-    // during dedup-only rewrites). Both keyed by agent filter — switching
-    // agents naturally misses both.
+    // valid across price changes (only the multiplier changes). Both keyed by
+    // agent filter — switching agents naturally misses both.
     private var cachedDailyRows: (agent: AgentFilter, data: [String: DailyUsage])?
     private var cachedDayCosts: (agent: AgentFilter, data: [String: [Agent: Double]])?
 

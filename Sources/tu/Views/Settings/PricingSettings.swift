@@ -3,7 +3,7 @@ import SwiftUI
 struct PricingSettings: View {
     @Environment(WallViewModel.self) private var vm
 
-    // Hour-resolution (not second-resolution) — refresh is a manual user action.
+    // Minute-resolution (not second-resolution) — refresh is a manual user action.
     // Locale pinned to en_US_POSIX for stable formatting regardless of user region.
     private static let formatter: DateFormatter = {
         let f = DateFormatter()

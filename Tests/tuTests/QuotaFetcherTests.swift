@@ -3,10 +3,9 @@ import Testing
 @testable import tu
 
 // All fetcher tests share MockURLProtocol.handler — global mutable static.
-// Swift Testing runs tests in parallel by default. To prevent handlers from
-// clobbering each other — both within this suite and across parallel suites
-// that share MockURLProtocol (PricingSyncerTests) — every test body runs
-// inside TestSerializer.shared.run {}, an actor that serializes all callers.
+// @Suite(.serialized) keeps tests within this suite sequential;
+// withTestSerializer gates across suites that touch the same handler or
+// other process-global singletons (e.g. PricingEngine.shared).
 //
 // Using one big serialized suite keeps tests within it sequential, but loses
 // per-provider grouping in the test output naming. We prefix each test name
