@@ -370,7 +370,7 @@ private func writeFile(_ dir: URL, name: String, content: String) throws -> URL 
 
     // Codex sometimes emits token_count events with identical cumulative
     // counters (heartbeat / no-progress tick). The parser must skip them so
-    // request_count isn't inflated. Pins the WHY-comment at CodexProvider:161.
+    // request_count isn't inflated.
     let session = """
     {"type":"session_meta","payload":{"id":"session-abc","cwd":"/project"}}
     {"type":"event_msg","timestamp":"2026-06-05T10:00:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000,"cached_input_tokens":0,"output_tokens":100,"reasoning_output_tokens":0}}}}

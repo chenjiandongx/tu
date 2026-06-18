@@ -26,8 +26,9 @@ final class CacheStore: @unchecked Sendable {
     // Indexes back specific read paths:
     //  - idx_parsed_messages_file    → deleteMessages by file_path on full-replace
     //  - idx_parsed_messages_hourly  → hourlyUsage + fetchUnionActiveHours
-    //  - idx_parsed_messages_model   → modelUsage + cost join
     //  - idx_parsed_messages_project → projectUsage (date included for range scan)
+    // Note: idx_parsed_messages_model is on raw `model` (legacy) but reads
+    // filter/group on `normalized_model` — see opportunity to realign.
     private static let schemaSQL = """
 CREATE TABLE IF NOT EXISTS daily_usage (
     date TEXT NOT NULL,

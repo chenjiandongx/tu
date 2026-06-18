@@ -2,9 +2,9 @@ import Foundation
 import Testing
 @testable import tu
 
-// JSONLEnumeration.collect(in:) is a 16-LOC pure file-enumerator wrapper
-// only exercised indirectly via Codex archived-sessions enumeration. These
-// tests pin the .jsonl filter and the missing-dir / mtime-fallback paths.
+// JSONLEnumeration.collect(in:) is a pure file-enumerator wrapper only
+// exercised indirectly via Codex archived-sessions enumeration. These tests
+// pin the .jsonl filter and the missing-dir / mtime-fallback paths.
 
 @Test func testCollectReturnsOnlyJSONLFiles() throws {
     let dir = makeTempDir()

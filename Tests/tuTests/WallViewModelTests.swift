@@ -93,22 +93,17 @@ private func makeMessage(
     #expect(vm.errorMessage == nil)
 }
 
-private actor ParseCounter {
-    private(set) var count = 0
-    func increment() { count += 1 }
-}
-
 private final class CountingMockProvider: AgentProvider, @unchecked Sendable {
     let agent: Agent = .claudeCode
     let isAvailable: Bool = true
-    let counter = ParseCounter()
+    let counter = LockCounter()
 
     func enumerateFiles() -> [(path: String, mtime: Int)] {
         [(path: "/mock.jsonl", mtime: Int(Date.now.timeIntervalSince1970))]
     }
 
     func parseFiles(_ files: [(path: String, mtime: Int)]) async throws -> [AssistantMessage] {
-        await counter.increment()
+        counter.increment()
         try await Task.sleep(for: .milliseconds(100))
         return []
     }
@@ -126,12 +121,14 @@ private final class CountingMockProvider: AgentProvider, @unchecked Sendable {
         group.addTask { await vm.refreshLocal() }
     }
 
-    #expect(await provider.counter.count == 1)
+    #expect(provider.counter.count == 1)
 }
 
 // MARK: - refresh() + refreshQuotas() coverage
 
-// Sync-safe counter for paths that can't await an actor (e.g. parseIncremental).
+// Lock-based counter usable from both sync (parseIncremental) and async
+// (parseFiles / fetch) paths. OSAllocatedUnfairLock is much cheaper than an
+// actor for a one-int field and avoids the await ceremony at call sites.
 private final class LockCounter: @unchecked Sendable {
     private let value = OSAllocatedUnfairLock(initialState: 0)
     var count: Int { value.withLock { $0 } }
@@ -163,7 +160,8 @@ private final class IncrementalMockProvider: AgentProvider, @unchecked Sendable 
     let supportsIncremental: Bool = true
     let parseFilesCounter = LockCounter()
     let parseIncrementalCounter = LockCounter()
-    let lastSince = OSAllocatedUnfairLock(initialState: 0)
+    private let lastSince = OSAllocatedUnfairLock(initialState: 0)
+    var lastSinceValue: Int { lastSince.withLock { $0 } }
 
     func enumerateFiles() -> [(path: String, mtime: Int)] {
         [(path: "/mock.db", mtime: Int(Date.now.timeIntervalSince1970))]
@@ -208,7 +206,7 @@ private func makeTempQuotaCache() -> (QuotaCache, URL) {
     await vm.refresh()
 
     #expect(vm.lastRefreshCompletedAt != nil)
-    #expect(await provider.counter.count == 1)
+    #expect(provider.counter.count == 1)
     #expect(fetcher.counter.count == 1)
     #expect(vm.quotaByAgent[.claudeCode]?.success == true)
 }
@@ -291,5 +289,5 @@ private func makeTempQuotaCache() -> (QuotaCache, URL) {
     // The `since` value passed to parseIncremental must be the cache's
     // lastScanTime for the agent — greater than the seed mtime of 100 and
     // non-zero. Pins that the dispatch is real, not a default-arg fallback.
-    #expect(provider.lastSince.withLock { $0 } > 100)
+    #expect(provider.lastSinceValue > 100)
 }
