@@ -2,8 +2,7 @@ import SwiftUI
 import AppKit
 
 // NSButton (not NSPopUpButton) so we can host a multi-select checkbox popover
-// without NSMenu's auto-close-on-click behavior. Bezel/controlSize match
-// AgentPicker exactly so the toolbar doesn't jitter when switching tabs.
+// without NSMenu's auto-close-on-click behavior.
 struct ModelPicker: NSViewRepresentable {
     let models: [(normalized: String, friendly: String)]
     @Binding var selection: Set<String>
@@ -133,8 +132,7 @@ private struct ModelPickerPanel: View {
                         Toggle(isOn: Binding(
                             get: { selection.contains(model.normalized) },
                             set: { isOn in
-                                if isOn { selection.insert(model.normalized) }
-                                else { selection.remove(model.normalized) }
+                                if isOn { selection.insert(model.normalized) } else { selection.remove(model.normalized) }
                                 onChange(selection)
                             }
                         )) {
