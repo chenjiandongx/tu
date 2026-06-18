@@ -12,6 +12,12 @@ struct PricingSettings: View {
         return f
     }()
 
+    private static let relativeFormatter: RelativeDateTimeFormatter = {
+        let f = RelativeDateTimeFormatter()
+        f.unitsStyle = .abbreviated
+        return f
+    }()
+
     var body: some View {
         Form {
             Section("Source") {
@@ -44,9 +50,13 @@ struct PricingSettings: View {
     }
 
     private var lastUpdatedText: String {
-        if let date = vm.pricingUpdatedAt {
-            return Self.formatter.string(from: date)
+        guard let date = vm.pricingUpdatedAt else {
+            return "Never refreshed, using bundled prices"
         }
-        return "Never refreshed, using bundled prices"
+        // Absolute + relative: "2026-06-18 14:32 — 2m ago". Developer scans
+        // the relative part for staleness; absolute is the audit trail.
+        let absolute = Self.formatter.string(from: date)
+        let relative = Self.relativeFormatter.localizedString(for: date, relativeTo: Date())
+        return "\(absolute) — \(relative)"
     }
 }
