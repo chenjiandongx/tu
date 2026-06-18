@@ -53,7 +53,8 @@ private final class Resolver: @unchecked Sendable {
         var current = name
         for _ in 0..<Self.maxResolvePasses {
             let (next, didMatch) = applyFirst(current)
-            // Anti-cycle guard: stops when next is a strict subset of current (rule is collapsing, not aliasing). Without it, two rules aliasing each other (X→Y, Y→X) would loop forever.
+            // Anti-cycle guard: stops when next ⊂ current (rule is collapsing, not
+            // aliasing). Without it, X→Y / Y→X aliasing would loop forever.
             guard didMatch, current.contains(next), next != current else { return next }
             current = next
         }

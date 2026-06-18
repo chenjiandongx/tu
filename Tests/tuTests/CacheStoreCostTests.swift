@@ -16,15 +16,14 @@ private let sonnet4Input = 3e-6
 
 private func makeMessage(
     date: String, hour: Int, sessionId: String, dedupKey: String,
-    model: String,
-    inputTokens: Int, outputTokens: Int,
-    cacheCreationTokens: Int = 0, cacheReadTokens: Int = 0
+    inputTokens: Int, outputTokens: Int = 0,
+    model: String = "claude-sonnet-4"
 ) -> AssistantMessage {
     AssistantMessage(
         agent: .claudeCode, date: date, hour: hour,
         sessionId: sessionId, projectPath: "/a", model: model,
         inputTokens: inputTokens, outputTokens: outputTokens,
-        cacheCreationTokens: cacheCreationTokens, cacheReadTokens: cacheReadTokens,
+        cacheCreationTokens: 0, cacheReadTokens: 0,
         dedupKey: dedupKey, filePath: "/f1", timestamp: 0
     )
 }
@@ -33,7 +32,6 @@ private func makeMessage(
     let cache = CacheStore(dbPath: ":memory:")
     cache.insertMessages([makeMessage(
         date: "2026-06-05", hour: 10, sessionId: "s1", dedupKey: "c1",
-        model: "claude-sonnet-4",
         inputTokens: 1000, outputTokens: 100
     )])
     cache.rebuildAggregates(agent: .claudeCode)
@@ -47,8 +45,8 @@ private func makeMessage(
     let cache = CacheStore(dbPath: ":memory:")
     cache.insertMessages([makeMessage(
         date: "2026-06-05", hour: 10, sessionId: "s1", dedupKey: "u1",
-        model: "unknown",
-        inputTokens: 1000, outputTokens: 100
+        inputTokens: 1000, outputTokens: 100,
+        model: "unknown"
     )])
     cache.rebuildAggregates(agent: .claudeCode)
 
@@ -60,9 +58,9 @@ private func makeMessage(
     let cache = CacheStore(dbPath: ":memory:")
     cache.insertMessages([
         makeMessage(date: "2026-06-05", hour: 9, sessionId: "s1", dedupKey: "a1",
-                    model: "claude-sonnet-4", inputTokens: 1000, outputTokens: 0),
+                    inputTokens: 1000),
         makeMessage(date: "2026-06-05", hour: 10, sessionId: "s2", dedupKey: "a2",
-                    model: "claude-sonnet-4", inputTokens: 1000, outputTokens: 0)
+                    inputTokens: 1000)
     ])
     cache.rebuildAggregates(agent: .claudeCode)
 
@@ -76,11 +74,13 @@ private func makeMessage(
     // All three variants normalize to claude-sonnet-4 (strip date suffix + -latest).
     cache.insertMessages([
         makeMessage(date: "2026-06-05", hour: 9, sessionId: "s1", dedupKey: "n1",
-                    model: "claude-sonnet-4", inputTokens: 1000, outputTokens: 0),
+                    inputTokens: 1000),
         makeMessage(date: "2026-06-05", hour: 10, sessionId: "s2", dedupKey: "n2",
-                    model: "claude-sonnet-4-20250514", inputTokens: 1000, outputTokens: 0),
+                    inputTokens: 1000,
+                    model: "claude-sonnet-4-20250514"),
         makeMessage(date: "2026-06-05", hour: 11, sessionId: "s3", dedupKey: "n3",
-                    model: "claude-sonnet-4-latest", inputTokens: 1000, outputTokens: 0)
+                    inputTokens: 1000,
+                    model: "claude-sonnet-4-latest")
     ])
     cache.rebuildAggregates(agent: .claudeCode)
 

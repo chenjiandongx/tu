@@ -195,7 +195,8 @@ struct WallDataBuilder {
         return Self.calendar.dateComponents([.day], from: s, to: e).day ?? 0
     }
 
-    // R-7 quantile convention: linear interpolation between sorted[floor] and sorted[floor+1]. Don't "fix" to nearest-rank without re-checking quartile bucketing.
+    // R-7 quantile convention (linear interpolation). Don't switch to
+    // nearest-rank without re-checking quartile bucketing.
     private func quantile(_ sorted: [Int], _ q: Double) -> Int {
         guard !sorted.isEmpty else { return 0 }
         if sorted.count == 1 { return sorted[0] }
