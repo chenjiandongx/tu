@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct PricingTab: View {
+struct PricingSettings: View {
     @Environment(WallViewModel.self) private var vm
 
     // Hour-resolution (not second-resolution) — refresh is a manual user action.
@@ -13,43 +13,39 @@ struct PricingTab: View {
     }()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Pricing source: OpenRouter")
-                        .font(.system(size: 12, weight: .medium))
-                    Text(lastUpdatedText)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
+        Form {
+            Section("Source") {
+                LabeledContent("Provider", value: "OpenRouter")
+                LabeledContent("Endpoint", value: "openrouter.ai/api/v1/models")
+            }
+            Section("Refresh") {
+                LabeledContent("Last updated", value: lastUpdatedText)
                 Button {
                     Task { await vm.refreshPricing() }
                 } label: {
                     if vm.isRefreshingPricing {
-                        ProgressView().controlSize(.small)
+                        HStack(spacing: 6) {
+                            ProgressView().controlSize(.small)
+                            Text("Refreshing…")
+                        }
                     } else {
                         Text("Refresh Now")
                     }
                 }
                 .disabled(vm.isRefreshingPricing)
+                if let err = vm.pricingErrorMessage {
+                    Text(err)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
             }
-
-            if let err = vm.pricingErrorMessage {
-                Text(err)
-                    .font(.caption)
-                    .foregroundStyle(.red)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            Spacer()
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .formStyle(.grouped)
     }
 
     private var lastUpdatedText: String {
         if let date = vm.pricingUpdatedAt {
-            return "Last updated: \(Self.formatter.string(from: date))"
+            return Self.formatter.string(from: date)
         }
         return "Never refreshed, using bundled prices"
     }

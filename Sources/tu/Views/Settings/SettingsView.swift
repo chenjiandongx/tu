@@ -14,9 +14,9 @@ struct SettingsView: View {
             .navigationSplitViewColumnWidth(180)
         } detail: {
             switch SettingsCategory(rawValue: selectedCategory) ?? .general {
-            case .about: AboutTab()
-            case .general: GeneralTab()
-            case .pricing: PricingTab()
+            case .about: AboutSettings()
+            case .general: GeneralSettings()
+            case .pricing: PricingSettings()
             }
         }
         .frame(width: 640, height: 420)
