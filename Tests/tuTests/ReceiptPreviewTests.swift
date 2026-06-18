@@ -1,26 +1,25 @@
 import Testing
 import Foundation
+import AppKit
 @testable import tu
 
 @MainActor
-@Test func generateReceiptPreview() throws {
-    let cacheURL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        .appendingPathComponent("tu", isDirectory: true)
-        .appendingPathComponent("cache.db")
+@Test func copyReceiptCopiesRenderedText() {
+    let receipt = UsageReceipt(
+        generatedAt: Date(timeIntervalSince1970: 1_700_000_000),
+        dateRange: UsageReceipt.DateRange(start: "2026-06-19", end: "2026-06-19"),
+        models: [UsageReceipt.ModelLine(modelName: "gpt-5", totalTokens: 1_234)],
+        inputTokens: 1_000,
+        outputTokens: 200,
+        cacheTokens: 34,
+        totalTokens: 1_234,
+        inputCost: 0.01,
+        outputCost: 0.02,
+        cacheCost: 0.03,
+        totalRequests: 1
+    )
 
-    let store = CacheStore(dbPath: cacheURL.path)
-    guard let receipt = store.receiptData(dateRange: nil, models: nil) else {
-        Issue.record("no receipt data — is the real cache present?")
-        return
-    }
-    print("receipt models: \(receipt.models.count), total cost: \(receipt.totalCost)")
+    ReceiptExporter.copy(receipt: receipt)
 
-    guard let png = ReceiptExporter.renderPNG(receipt: receipt) else {
-        Issue.record("render failed")
-        return
-    }
-
-    let outURL = URL(fileURLWithPath: "/tmp/tu-receipt-preview.png")
-    try png.write(to: outURL)
-    print("wrote \(outURL.path) (\(png.count) bytes)")
+    #expect(NSPasteboard.general.string(forType: .string) == ReceiptText.render(receipt))
 }

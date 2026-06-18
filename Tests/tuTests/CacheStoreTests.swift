@@ -141,6 +141,21 @@ import SQLite3
     #expect(claude[1].totalTokens == 165)
 }
 
+@Test func testReceiptDataKeepsSelectedDateRange() {
+    let cache = CacheStore(dbPath: ":memory:")
+    let msg = AssistantMessage(
+        agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "m1",
+        inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
+        dedupKey: "receipt-range-d1", filePath: "/f1", timestamp: 0
+    )
+    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [msg], agent: .claudeCode, fullReplace: true)
+
+    let receipt = cache.receiptData(dateRange: (start: "2026-06-05", end: "2026-06-06"), models: nil)
+
+    #expect(receipt?.dateRange?.start == "2026-06-05")
+    #expect(receipt?.dateRange?.end == "2026-06-06")
+}
+
 @Test func testProjectUsageQuery() {
     let cache = CacheStore(dbPath: ":memory:")
 

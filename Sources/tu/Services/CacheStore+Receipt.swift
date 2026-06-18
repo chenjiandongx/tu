@@ -68,6 +68,7 @@ extension CacheStore {
 
             return UsageReceipt(
                 generatedAt: Date.now,
+                dateRange: dateRange.map { UsageReceipt.DateRange(start: $0.start, end: $0.end) },
                 models: lines.map { UsageReceipt.ModelLine(modelName: $0.name, totalTokens: $0.tokens) },
                 inputTokens: inputTokens,
                 outputTokens: outputTokens,

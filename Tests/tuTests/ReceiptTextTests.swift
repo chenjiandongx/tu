@@ -1,9 +1,11 @@
 import Testing
 import Foundation
+import CoreGraphics
 @testable import tu
 
 @Suite struct ReceiptTextTests {
     private func makeReceipt(
+        dateRange: UsageReceipt.DateRange? = nil,
         models: [UsageReceipt.ModelLine] = [],
         totalTokens: Int = 0,
         totalRequests: Int = 0,
@@ -14,6 +16,7 @@ import Foundation
     ) -> UsageReceipt {
         UsageReceipt(
             generatedAt: Date(timeIntervalSince1970: 1_700_000_000),
+            dateRange: dateRange,
             models: models,
             inputTokens: 0, outputTokens: 0, cacheTokens: 0,
             totalTokens: totalTokens,
@@ -33,7 +36,7 @@ import Foundation
 
         // Header/footer rows live inside the frame, wrapped in "| ... |".
         #expect(lines[1].contains("AI CODING USAGE RECEIPT"))
-        #expect(lines[lines.count - 2].contains("Thank you, come again"))
+        #expect(lines[lines.count - 2].contains("Happy Vibe Coding"))
 
         // Inner heavy/light rules are still full-width runs of = / -, now also
         // wrapped by the frame's | ... |.
@@ -45,13 +48,25 @@ import Foundation
         #expect(innerDashes.count >= 2)
     }
 
+    @Test func renderedReceiptRowsAreFiftyTwoCharactersWide() {
+        let text = ReceiptText.render(makeReceipt(
+            models: [UsageReceipt.ModelLine(modelName: "gpt-5", totalTokens: 1_234)],
+            totalTokens: 1_234
+        ))
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+
+        #expect(lines.allSatisfy { $0.count == 52 })
+    }
+
     @Test func dottedRowFitsWidthWhenLabelAndValueAreShort() {
         let text = ReceiptText.render(makeReceipt(
             models: [UsageReceipt.ModelLine(modelName: "gpt-5", totalTokens: 1_234)]
         ))
-        // Model rows are now indented as "  - gpt-5".
+        // Model rows are indented as " - gpt-5".
         let modelLine = text.split(separator: "\n").first { $0.contains("- gpt-5") }
         #expect(modelLine != nil)
+        #expect(modelLine?.hasPrefix("|  - gpt-5") == true)
+        #expect(modelLine?.hasPrefix("|   - gpt-5") == false)
         // Frame wraps the inner row with "| " and " |" — total length is width + 4.
         #expect(modelLine?.count == ReceiptText.width + 4)
         #expect(modelLine?.contains("...") == true)
@@ -59,7 +74,7 @@ import Foundation
     }
 
     @Test func dottedRowOverflowsWhenLabelAndValueExceedWidth() {
-        // Label is "  - " (4 chars) + name; needs to overflow the inner width.
+        // Label is " - " (3 chars) + name; needs to overflow the inner width.
         let longName = String(repeating: "x", count: 50)
         let text = ReceiptText.render(makeReceipt(
             models: [UsageReceipt.ModelLine(modelName: longName, totalTokens: 50)]
@@ -105,9 +120,18 @@ import Foundation
         #expect(text.contains("USAGE"))
         #expect(text.contains("TOTAL"))
         // Cost breakdown.
-        #expect(text.contains("- input"))
-        #expect(text.contains("- output"))
-        #expect(text.contains("- cache"))
+        let inputLine = text.split(separator: "\n").first { $0.contains("- INPUT") }.map(String.init)
+        let outputLine = text.split(separator: "\n").first { $0.contains("- OUTPUT") }.map(String.init)
+        let cacheLine = text.split(separator: "\n").first { $0.contains("- CACHE") }.map(String.init)
+        #expect(inputLine?.hasPrefix("|  - INPUT") == true)
+        #expect(outputLine?.hasPrefix("|  - OUTPUT") == true)
+        #expect(cacheLine?.hasPrefix("|  - CACHE") == true)
+        #expect(inputLine?.hasPrefix("|   - INPUT") == false)
+        #expect(outputLine?.hasPrefix("|   - OUTPUT") == false)
+        #expect(cacheLine?.hasPrefix("|   - CACHE") == false)
+        #expect(text.contains("- input") == false)
+        #expect(text.contains("- output") == false)
+        #expect(text.contains("- cache") == false)
         // Token total is rendered as USAGE value (5.0M), not as "Tokens" label.
         #expect(text.contains("$12.34"))
         #expect(text.contains("5.0M"))
@@ -117,12 +141,50 @@ import Foundation
         #expect(text.contains("Requests") == false)
     }
 
-    @Test func dateRowUsesReceiptTimestamp() {
+    @Test func dateRowUsesReceiptDateWithoutTime() {
         let receipt = makeReceipt()
         let text = ReceiptText.render(receipt)
         // generatedAt = 1700000000 = 2023-11-14 22:13:20 UTC. Local TZ shifts
         // the day ±1, but year-month is stable across all TZs.
-        #expect(text.contains("2023-11"))
+        #expect(text.contains("2023/11"))
+        #expect(text.contains("22:13") == false)
+    }
+
+    @Test func userRowAppearsBetweenTxnAndDate() {
+        let lines = ReceiptText.render(makeReceipt())
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .map(String.init)
+
+        let txnIndex = lines.firstIndex { $0.contains("TXN:") }
+        let userIndex = lines.firstIndex { $0.contains("User:") }
+        let dateIndex = lines.firstIndex { $0.contains("Date:") }
+
+        guard let txnIndex, let userIndex, let dateIndex else {
+            Issue.record("expected TXN, User, and Date rows")
+            return
+        }
+
+        #expect(lines[userIndex].contains("@mandochen"))
+        #expect(txnIndex < userIndex)
+        #expect(userIndex < dateIndex)
+    }
+
+    @Test func dateRowUsesSingleSelectedDate() {
+        let receipt = makeReceipt(dateRange: UsageReceipt.DateRange(start: "2026-06-19", end: "2026-06-19"))
+        let text = ReceiptText.render(receipt)
+
+        #expect(text.contains("Date:"))
+        #expect(text.contains("2026/06/19"))
+        #expect(text.contains("2026-06-19") == false)
+        #expect(text.contains("03:38") == false)
+    }
+
+    @Test func dateRowUsesSelectedDateRange() {
+        let receipt = makeReceipt(dateRange: UsageReceipt.DateRange(start: "2026-06-19", end: "2026-06-20"))
+        let text = ReceiptText.render(receipt)
+
+        #expect(text.contains("2026/06/19 - 2026/06/20"))
+        #expect(text.contains("2026-06-19") == false)
     }
 
     @Test func txnIdIsHexWithDash() {
@@ -132,5 +194,39 @@ import Foundation
         #expect(txnLine != nil)
         let pattern = "TXN: [0-9A-F]{4}-[0-9A-F]{4}"
         #expect((txnLine?.range(of: pattern, options: .regularExpression)) != nil)
+    }
+
+    @Test func receiptScrollHeightFitsSingleModelTextWithoutClipping() {
+        let text = ReceiptText.render(makeReceipt(
+            models: [UsageReceipt.ModelLine(modelName: "gpt-5", totalTokens: 1_234)],
+            totalTokens: 1_234,
+            totalCost: 0.01,
+            inputCost: 0.01
+        ))
+        let lineCount = text.split(separator: "\n", omittingEmptySubsequences: false).count
+        let fullTextHeight = CGFloat(lineCount) * ReceiptLayout.textLineHeight + ReceiptLayout.verticalPadding
+        let height = ReceiptLayout.preferredScrollHeight(for: text)
+
+        #expect(height >= fullTextHeight)
+        #expect(height < ReceiptLayout.maxScrollHeight)
+    }
+
+    @Test func receiptScrollHeightCapsLongReceipts() {
+        let models = (1...80).map {
+            UsageReceipt.ModelLine(modelName: "model-\($0)", totalTokens: $0 * 100)
+        }
+        let text = ReceiptText.render(makeReceipt(models: models, totalTokens: 324_000))
+
+        #expect(ReceiptLayout.preferredScrollHeight(for: text) == ReceiptLayout.maxScrollHeight)
+    }
+
+    @Test func receiptLayoutUsesCompactVerticalChrome() {
+        #expect(ReceiptLayout.contentTopPadding == 6)
+        #expect(ReceiptLayout.contentBottomPadding == 4)
+        #expect(ReceiptLayout.textBottomPadding == 4)
+        #expect(ReceiptLayout.floatingCopyButtonSize == 30)
+        #expect(ReceiptLayout.floatingCopyButtonTopPadding == 10)
+        #expect(ReceiptLayout.floatingCopyButtonTrailingPadding == 10)
+        #expect(ReceiptLayout.verticalPadding == 14)
     }
 }

@@ -4,18 +4,35 @@ struct ReceiptTabContent: View {
     @Environment(WallViewModel.self) private var vm
 
     var body: some View {
-        VStack(spacing: 8) {
-            if let receipt = vm.receipt {
+        if let receipt = vm.receipt {
+            let text = ReceiptText.render(receipt)
+            ZStack(alignment: .topTrailing) {
                 ScrollView {
-                    ReceiptView(receipt: receipt)
+                    ReceiptView(text: text)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
+                        .padding(.top, ReceiptLayout.contentTopPadding)
+                        .padding(.bottom, ReceiptLayout.contentBottomPadding)
                 }
-                .frame(maxHeight: 800)
-            } else {
-                emptyState
+                .frame(height: ReceiptLayout.preferredScrollHeight(for: text))
+
+                Button {
+                    ReceiptExporter.copy(receipt: receipt)
+                } label: {
+                    Label("Copy", systemImage: "doc.on.doc")
+                        .labelStyle(.iconOnly)
+                }
+                .frame(
+                    width: ReceiptLayout.floatingCopyButtonSize,
+                    height: ReceiptLayout.floatingCopyButtonSize
+                )
+                .buttonStyle(.plain)
+                .contentShape(Rectangle())
+                .help("Copy")
+                .padding(.top, ReceiptLayout.floatingCopyButtonTopPadding)
+                .padding(.trailing, ReceiptLayout.floatingCopyButtonTrailingPadding)
             }
-            actionButtons
+        } else {
+            emptyState
         }
     }
 
@@ -24,28 +41,5 @@ struct ReceiptTabContent: View {
             .font(.caption)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, minHeight: 200)
-    }
-
-    private var actionButtons: some View {
-        HStack {
-            Spacer()
-            Button {
-                if let receipt = vm.receipt {
-                    ReceiptExporter.copyText(receipt: receipt)
-                }
-            } label: {
-                Label("Copy Text", systemImage: "doc.on.doc")
-            }
-            .disabled(vm.receipt == nil)
-            Button {
-                if let receipt = vm.receipt {
-                    ReceiptExporter.savePNG(receipt: receipt)
-                }
-            } label: {
-                Label("Save PNG", systemImage: "square.and.arrow.down")
-            }
-            .disabled(vm.receipt == nil)
-        }
-        .font(.system(size: 12))
     }
 }
