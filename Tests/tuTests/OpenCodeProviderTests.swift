@@ -32,7 +32,11 @@ private func makeOpenCodeDB(at dir: URL,
     defer { sqlite3_close(db) }
 
     sqlite3_exec(db, "CREATE TABLE session (id TEXT PRIMARY KEY, directory TEXT)", nil, nil, nil)
-    sqlite3_exec(db, "CREATE TABLE message (id TEXT PRIMARY KEY, session_id TEXT, data TEXT, updated_at INTEGER)", nil, nil, nil)
+    // Schema mirrored from a real ~/.local/share/opencode/opencode.db — keep
+    // this in lockstep with upstream. A prior version of this fixture used
+    // `updated_at`, matching a buggy production query; tests stayed green
+    // while production silently dropped OpenCode messages on incremental scans.
+    sqlite3_exec(db, "CREATE TABLE message (id TEXT PRIMARY KEY, session_id TEXT, data TEXT, time_updated INTEGER)", nil, nil, nil)
 
     var sessionStmt: OpaquePointer?
     if sqlite3_prepare_v2(db, "INSERT INTO session (id, directory) VALUES (?, ?)", -1, &sessionStmt, nil) == SQLITE_OK {
@@ -46,7 +50,7 @@ private func makeOpenCodeDB(at dir: URL,
     }
 
     var msgStmt: OpaquePointer?
-    if sqlite3_prepare_v2(db, "INSERT INTO message (id, session_id, data, updated_at) VALUES (?, ?, ?, ?)", -1, &msgStmt, nil) == SQLITE_OK {
+    if sqlite3_prepare_v2(db, "INSERT INTO message (id, session_id, data, time_updated) VALUES (?, ?, ?, ?)", -1, &msgStmt, nil) == SQLITE_OK {
         defer { sqlite3_finalize(msgStmt) }
         for m in messages {
             sqlite3_bind_text(msgStmt, 1, m.id, -1, sqliteTransient)
