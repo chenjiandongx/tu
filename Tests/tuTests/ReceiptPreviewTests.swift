@@ -9,11 +9,11 @@ import Foundation
         .appendingPathComponent("cache.db")
 
     let store = CacheStore(dbPath: cacheURL.path)
-    guard let receipt = store.receiptData(agent: nil, dateRange: nil) else {
+    guard let receipt = store.receiptData(agent: nil, dateRange: nil, models: nil) else {
         Issue.record("no receipt data — is the real cache present?")
         return
     }
-    print("receipt entries: \(receipt.entries.count), total cost: \(receipt.entries.reduce(0) { $0 + $1.totalCost })")
+    print("receipt models: \(receipt.models.count), total cost: \(receipt.totalCost)")
 
     guard let png = ReceiptExporter.renderPNG(receipt: receipt) else {
         Issue.record("render failed")

@@ -317,181 +317,28 @@ extension CacheStore {
         }
     }
 
-    // MARK: - Receipt (per agent, scoped by optional date range)
+    // MARK: - Receipt (flat model breakdown, scoped by optional model + date range)
 
-    func receiptData(agent: Agent?, dateRange: (start: String, end: String)?) -> UsageReceipt? {
+    func availableModels() -> [(normalized: String, friendly: String)] {
         queue.sync {
-            guard self.db != nil else { return nil }
-            let agentFilter = agent.map { _ in "AND agent = ?" } ?? ""
-            let dateFilter = dateRange.map { _ in "AND date >= ? AND date <= ?" } ?? ""
+            guard self.db != nil else { return [] }
             let sql = """
-                SELECT agent, normalized_model,
-                       SUM(input_tokens), SUM(output_tokens),
-                       SUM(cache_creation_tokens), SUM(cache_read_tokens),
-                       COUNT(*)
+                SELECT normalized_model,
+                       SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens)
                 FROM parsed_messages
-                WHERE normalized_model != '' \(agentFilter) \(dateFilter)
-                GROUP BY agent, normalized_model
-                ORDER BY agent, SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) DESC
+                WHERE normalized_model != ''
+                GROUP BY normalized_model
+                ORDER BY SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) DESC
                 """
-            guard let stmt = prepare(sql) else { return nil }
+            guard let stmt = prepare(sql) else { return [] }
             defer { sqlite3_finalize(stmt) }
-            var bindIdx: Int32 = 1
-            if let agent {
-                sqlite3_bind_text(stmt, bindIdx, agent.rawValue, -1, sqliteTransient)
-                bindIdx += 1
-            }
-            if let dateRange {
-                sqlite3_bind_text(stmt, bindIdx, dateRange.start, -1, sqliteTransient)
-                bindIdx += 1
-                sqlite3_bind_text(stmt, bindIdx, dateRange.end, -1, sqliteTransient)
-                bindIdx += 1
-            }
-
-            let prices = PricingEngine.shared.snapshot()
-            struct Accumulator {
-                var models: [(name: String, tokens: Int)] = []
-                var input = 0, output = 0, cache = 0, requests = 0
-                var inputCost: Double = 0, outputCost: Double = 0, cacheCost: Double = 0
-            }
-            var byAgent: [Agent: Accumulator] = [:]
-            var anyRows = false
+            var result: [(String, String)] = []
             while sqlite3_step(stmt) == SQLITE_ROW {
-                anyRows = true
-                let agentStr = String(cString: sqlite3_column_text(stmt, 0))
-                guard let agentValue = Agent(rawValue: agentStr) else { continue }
-                let model = String(cString: sqlite3_column_text(stmt, 1))
-                let input = Int(sqlite3_column_int64(stmt, 2))
-                let output = Int(sqlite3_column_int64(stmt, 3))
-                let cacheCreate = Int(sqlite3_column_int64(stmt, 4))
-                let cacheRead = Int(sqlite3_column_int64(stmt, 5))
-                let reqs = Int(sqlite3_column_int64(stmt, 6))
-
-                var acc = byAgent[agentValue] ?? Accumulator()
-                acc.models.append((name: ModelUsage.friendlyName(model), tokens: input + output + cacheCreate + cacheRead))
-                acc.input += input
-                acc.output += output
-                acc.cache += cacheCreate + cacheRead
-                acc.requests += reqs
-                if let p = prices[model] {
-                    acc.inputCost += Double(input) * p.input
-                    acc.outputCost += Double(output) * p.output
-                    acc.cacheCost += Double(cacheCreate) * p.cacheCreation + Double(cacheRead) * p.cacheRead
-                }
-                byAgent[agentValue] = acc
+                let n = String(cString: sqlite3_column_text(stmt, 0))
+                result.append((n, ModelUsage.friendlyName(n)))
             }
-            guard anyRows else { return nil }
-
-            var streakClauses: [String] = []
-            if agent != nil { streakClauses.append("agent = ?") }
-            if dateRange != nil { streakClauses.append("date >= ?") }
-            if dateRange != nil { streakClauses.append("date <= ?") }
-            let streakWhere = streakClauses.isEmpty ? "" : "WHERE \(streakClauses.joined(separator: " AND "))"
-            let streakSQL = "SELECT DISTINCT date FROM parsed_messages \(streakWhere)"
-            guard let streakStmt = prepare(streakSQL) else { return nil }
-            defer { sqlite3_finalize(streakStmt) }
-            var streakBindIdx: Int32 = 1
-            if let agent {
-                sqlite3_bind_text(streakStmt, streakBindIdx, agent.rawValue, -1, sqliteTransient)
-                streakBindIdx += 1
-            }
-            if let dateRange {
-                sqlite3_bind_text(streakStmt, streakBindIdx, dateRange.start, -1, sqliteTransient)
-                streakBindIdx += 1
-                sqlite3_bind_text(streakStmt, streakBindIdx, dateRange.end, -1, sqliteTransient)
-                streakBindIdx += 1
-            }
-            var activeDates = Set<String>()
-            while sqlite3_step(streakStmt) == SQLITE_ROW {
-                activeDates.insert(String(cString: sqlite3_column_text(streakStmt, 0)))
-            }
-
-            let longest = Self.receiptLongestStreak(activeDates)
-            let current = Self.receiptCurrentStreak(activeDates, today: Self.receiptToday())
-
-            let entries = byAgent.keys.sorted(by: { $0.rawValue < $1.rawValue }).map { agentKey -> UsageReceipt.AgentEntry in
-                let acc = byAgent[agentKey]!
-                return UsageReceipt.AgentEntry(
-                    agent: agentKey,
-                    models: acc.models.sorted(by: { $0.tokens > $1.tokens })
-                        .map { UsageReceipt.ModelLine(modelName: $0.name, totalTokens: $0.tokens) },
-                    inputTokens: acc.input,
-                    outputTokens: acc.output,
-                    cacheTokens: acc.cache,
-                    totalTokens: acc.input + acc.output + acc.cache,
-                    inputCost: acc.inputCost,
-                    outputCost: acc.outputCost,
-                    cacheCost: acc.cacheCost,
-                    requests: acc.requests
-                )
-            }
-
-            return UsageReceipt(
-                generatedAt: Date.now,
-                entries: entries,
-                activeDays: activeDates.count,
-                totalRequests: entries.reduce(0) { $0 + $1.requests },
-                longestStreak: longest,
-                currentStreak: current
-            )
+            return result
         }
-    }
-
-    // MARK: - Receipt streak helpers (prototype-only duplication; plan extracts to StreakCalculator)
-    private static let receiptFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd"
-        f.locale = Locale(identifier: "en_US_POSIX")
-        return f
-    }()
-    private static let receiptCalendar = Calendar(identifier: .gregorian)
-
-    private static func receiptToday() -> String {
-        receiptFormatter.string(from: Date.now)
-    }
-
-    private static func receiptLongestStreak(_ active: Set<String>) -> Int {
-        guard !active.isEmpty else { return 0 }
-        let sorted = active.sorted()
-        var longest = 0, current = 0
-        var previous: String?
-        for date in sorted {
-            if let prev = previous, receiptDaysBetween(prev, date) == 1 {
-                current += 1
-            } else {
-                current = 1
-            }
-            longest = max(longest, current)
-            previous = date
-        }
-        return longest
-    }
-
-    private static func receiptCurrentStreak(_ active: Set<String>, today: String) -> Int {
-        var streak = 0
-        var cursor = today
-        while active.contains(cursor) {
-            streak += 1
-            guard let next = receiptAddDays(cursor, -1) else { break }
-            cursor = next
-        }
-        return streak
-    }
-
-    private static func receiptAddDays(_ date: String, _ amount: Int) -> String? {
-        var comps = DateComponents()
-        comps.year = Int(date.prefix(4))
-        comps.month = Int(date.dropFirst(5).prefix(2))
-        comps.day = Int(date.suffix(2))
-        guard let d = receiptCalendar.date(from: comps),
-              let result = receiptCalendar.date(byAdding: .day, value: amount, to: d) else { return nil }
-        return receiptFormatter.string(from: result)
-    }
-
-    private static func receiptDaysBetween(_ start: String, _ end: String) -> Int {
-        guard let s = receiptFormatter.date(from: start),
-              let e = receiptFormatter.date(from: end) else { return 0 }
-        return receiptCalendar.dateComponents([.day], from: s, to: e).day ?? 0
     }
 
     // MARK: - Hourly usage read

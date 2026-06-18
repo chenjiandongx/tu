@@ -17,6 +17,9 @@ final class WallViewModel {
     var modelStats: [ModelUsage] = []
     var hourlyData: [HourlyUsage] = []
     var receipt: UsageReceipt?
+    // Receipt-tab filters. selectedModels = empty set means "all models".
+    var availableModels: [(normalized: String, friendly: String)] = []
+    var selectedModels: Set<String> = []
 
     // Quota state — separate from token/project/model which derive from cache.db.
     var quotaByAgent: [QuotaAgent: SubscriptionQuota] = [:]
@@ -141,6 +144,7 @@ final class WallViewModel {
         // are stale.
         cachedDailyRows = nil
         cachedDayCosts = nil
+        availableModels = cache.availableModels()
         rebuildWallData()
         rebuildTabData()
 
@@ -179,6 +183,11 @@ final class WallViewModel {
     func changeTimeRange(_ range: TimeRange) {
         guard range != selectedTimeRange else { return }
         selectedTimeRange = range
+        rebuildTabData()
+    }
+
+    func changeModels(_ models: Set<String>) {
+        selectedModels = models
         rebuildTabData()
     }
 
@@ -290,7 +299,10 @@ final class WallViewModel {
             modelStats = cache.modelUsage(agent: agent, dateRange: bounds)
         }
         if selectedTab == .receipt {
-            receipt = cache.receiptData(agent: agent, dateRange: bounds)
+            // Receipt tab scopes by Model picker (Receipt-tab-specific); agent filter
+            // is intentionally ignored here so the receipt always spans all CLIs.
+            let modelFilter = selectedModels.isEmpty ? nil : selectedModels
+            receipt = cache.receiptData(agent: nil, dateRange: bounds, models: modelFilter)
         }
     }
 }

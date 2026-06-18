@@ -14,8 +14,8 @@ struct MetricPicker: NSViewRepresentable {
         button.action = #selector(Coordinator.selectionChanged)
         context.coordinator.button = button
         rebuildMenu(button)
-        button.frame.size.width = max(button.frame.width, 110)
-        button.widthAnchor.constraint(greaterThanOrEqualToConstant: 110).isActive = true
+        button.frame.size.width = max(button.frame.width, 130)
+        button.widthAnchor.constraint(greaterThanOrEqualToConstant: 130).isActive = true
         return button
     }
 
