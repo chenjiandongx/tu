@@ -102,7 +102,7 @@ extension CacheStore {
         var unionActiveHours = [String: Int]()
         let unionSQL = """
             SELECT date, COUNT(DISTINCT hour) as active_hours
-            -- Skip empty-session rows: Claude Code synthetic bookkeeping, not real activity (see CacheStore+Aggregates.swift).
+            -- Empty session_id = Claude Code synthetic bookkeeping, not real activity (mirrors CacheStore+Aggregates.swift).
             FROM parsed_messages WHERE session_id != ''
             GROUP BY date
             """
