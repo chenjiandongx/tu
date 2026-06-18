@@ -144,7 +144,7 @@ private struct CodexFileParser {
         if let totalUsage = info["total_token_usage"] as? [String: Any] {
             let current = CumulativeTokens(
                 input: totalUsage["input_tokens"] as? Int ?? 0,
-                // cache_read_input_tokens is the renamed field in newer Codex schemas.
+                // cached_input_tokens is the current field; cache_read_input_tokens is the pre-rename shape still emitted by older Codex versions.
                 cachedInput: totalUsage["cached_input_tokens"] as? Int ?? totalUsage["cache_read_input_tokens"] as? Int ?? 0,
                 output: totalUsage["output_tokens"] as? Int ?? 0,
                 reasoningOutput: totalUsage["reasoning_output_tokens"] as? Int ?? 0
@@ -156,8 +156,10 @@ private struct CodexFileParser {
                 // enforces cached ⊆ input as an invariant.
                 let deltaInput = max(0, current.input - prev.input)
                 let deltaCached = max(0, min(current.cachedInput - prev.cachedInput, deltaInput))
+                // reasoning ⊆ output: Codex bills reasoning tokens as output, mirroring OpenCode (see OpenCodeProvider.swift).
                 let deltaOutput = max(0, current.output - prev.output) + max(0, current.reasoningOutput - prev.reasoningOutput)
 
+                // Skip zero-delta events: Codex emits token_count heartbeats even when counters didn't move, and emitting them would inflate request_count.
                 if deltaInput > 0 || deltaOutput > 0 {
                     emit(rawTimestampValue: rawTimestampValue, model: model,
                          inputTokens: max(0, deltaInput - deltaCached),
@@ -198,6 +200,7 @@ private struct CodexFileParser {
         }
     }
 
+    // Precedence: per-event info > per-event metadata > per-session payload > fallback. Each branch non-empty checked because Codex sometimes emits model only at one layer.
     private static func extractModel(from info: [String: Any], payload: [String: Any], fallback: String) -> String {
         if let m = info["model"] as? String, !m.isEmpty { return m }
         if let m = info["model_name"] as? String, !m.isEmpty { return m }

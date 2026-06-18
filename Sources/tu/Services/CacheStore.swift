@@ -16,6 +16,18 @@ final class CacheStore: @unchecked Sendable {
     // (see init). Semicolons separate statements for sqlite3_exec.
     // Each table includes agent in its PK so per-agent rows never collide
     // when multiple providers merge into the same aggregated table.
+    //
+    // Denormalization: daily_usage stores sessions/models/projects as JSON
+    // blobs (rebuildable from parsed_messages) to keep heatmap reads single-row
+    // instead of join queries. parsed_messages.normalized_model is the
+    // PricingEngine-normalized form written at insert time so computeCosts
+    // doesn't re-normalize per row.
+    //
+    // Indexes back specific read paths:
+    //  - idx_parsed_messages_file    → deleteMessages by file_path on full-replace
+    //  - idx_parsed_messages_hourly  → hourlyUsage + fetchUnionActiveHours
+    //  - idx_parsed_messages_model   → modelUsage + cost join
+    //  - idx_parsed_messages_project → projectUsage (date included for range scan)
     private static let schemaSQL = """
 CREATE TABLE IF NOT EXISTS daily_usage (
     date TEXT NOT NULL,
