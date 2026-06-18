@@ -66,7 +66,7 @@ struct MenuBarView: View {
 
         HStack {
             if vm.selectedTab == .receipt && vm.availableModels.count > 1 {
-                Text("Model:")
+                Text("Models:")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                 ModelPicker(
@@ -76,7 +76,6 @@ struct MenuBarView: View {
                         set: { vm.changeModels($0) }
                     )
                 )
-                .frame(width: 150)
             } else if vm.availableAgents.count > 1 {
                 Text("Agents:")
                     .font(.system(size: 12))

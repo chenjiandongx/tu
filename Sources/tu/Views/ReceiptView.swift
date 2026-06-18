@@ -5,9 +5,9 @@ struct ReceiptView: View {
 
     var body: some View {
         Text(ReceiptText.render(receipt))
-            .font(.system(size: 12, design: .monospaced))
+            .font(.system(size: 11, design: .monospaced))
             .textSelection(.enabled)
             .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.bottom, 8)
     }
 }
