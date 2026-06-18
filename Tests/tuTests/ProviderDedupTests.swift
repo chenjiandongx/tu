@@ -309,3 +309,85 @@ private func writeFile(_ dir: URL, name: String, content: String) throws -> URL 
     // deltaOutput = (200-100) + (50-0) = 150
     #expect(deltaMsg.outputTokens == 150)
 }
+
+// MARK: - Happy-path Token Totals
+
+@Test func testClaudeCodeSumsAllFourTokenTypesAcrossMixedMessages() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    // Three assistant messages exercising all four token fields (existing
+    // tests use only input/output — this pins cache_creation and cache_read
+    // totals, which are the fields that drive cost computation downstream).
+    let jsonl = """
+    {"type":"assistant","timestamp":"2026-06-05T12:00:00.000Z","sessionId":"s1","message":{"id":"msg_001","model":"claude-sonnet-4-20250514","stop_reason":"end_turn","usage":{"input_tokens":1000,"output_tokens":100,"cache_creation_input_tokens":500,"cache_read_input_tokens":0}}}
+    {"type":"assistant","timestamp":"2026-06-05T12:01:00.000Z","sessionId":"s1","message":{"id":"msg_002","model":"claude-sonnet-4-20250514","stop_reason":"end_turn","usage":{"input_tokens":1500,"output_tokens":200,"cache_creation_input_tokens":0,"cache_read_input_tokens":1200}}}
+    {"type":"assistant","timestamp":"2026-06-05T12:02:00.000Z","sessionId":"s1","message":{"id":"msg_003","model":"claude-sonnet-4-20250514","stop_reason":"end_turn","usage":{"input_tokens":800,"output_tokens":80,"cache_creation_input_tokens":300,"cache_read_input_tokens":600}}}
+    """
+
+    let fileURL = try writeFile(dir, name: "session.jsonl", content: jsonl)
+    let provider = ClaudeCodeProvider(projectsBaseURL: dir)
+    let messages = try await provider.parseFiles([(path: fileURL.path, mtime: 100)])
+
+    #expect(messages.count == 3)
+    #expect(messages.reduce(0) { $0 + $1.inputTokens } == 3300)            // 1000 + 1500 + 800
+    #expect(messages.reduce(0) { $0 + $1.outputTokens } == 380)            // 100 + 200 + 80
+    #expect(messages.reduce(0) { $0 + $1.cacheCreationTokens } == 800)     // 500 + 0 + 300
+    #expect(messages.reduce(0) { $0 + $1.cacheReadTokens } == 1800)        // 0 + 1200 + 600
+}
+
+@Test func testCodexDerivesDeltaTotalsAcrossThreeRounds() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    // Three cumulative token_count events; deltas must sum to a known total
+    // across the full chain. Existing tests pin individual deltas; this pins
+    // the running sum end-to-end (closer to how the UI aggregates per-day).
+    let session = """
+    {"type":"session_meta","payload":{"id":"session-abc","cwd":"/project"}}
+    {"type":"event_msg","timestamp":"2026-06-05T10:00:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000,"cached_input_tokens":0,"output_tokens":100,"reasoning_output_tokens":0}}}}
+    {"type":"event_msg","timestamp":"2026-06-05T10:01:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":2500,"cached_input_tokens":500,"output_tokens":300,"reasoning_output_tokens":50}}}}
+    {"type":"event_msg","timestamp":"2026-06-05T10:02:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":4500,"cached_input_tokens":800,"output_tokens":500,"reasoning_output_tokens":120}}}}
+    """
+
+    _ = try writeFile(dir, name: "session.jsonl", content: session)
+    let provider = CodexProvider(sessionsBaseURL: dir, archivedSessionsBaseURL: nonExistentSibling(of: dir))
+    let messages = try await provider.parseFiles(provider.enumerateFiles())
+
+    #expect(messages.count == 3)
+
+    // Round 1 (fresh branch, no prev): raw counters emitted as-is.
+    //   inputTokens = 1000 - 0 (cachedInput) = 1000; outputTokens = 100 + 0 = 100; cacheRead = 0.
+    // Round 2 delta: deltaInput=1500, deltaCached=min(500,1500)=500, deltaOutput=(300-100)+(50-0)=250.
+    //   inputTokens = 1500 - 500 = 1000; outputTokens = 250; cacheRead = 500.
+    // Round 3 delta: deltaInput=2000, deltaCached=min(300,2000)=300, deltaOutput=(500-300)+(120-50)=270.
+    //   inputTokens = 2000 - 300 = 1700; outputTokens = 270; cacheRead = 300.
+    let totalInput = messages.reduce(0) { $0 + $1.inputTokens }
+    let totalOutput = messages.reduce(0) { $0 + $1.outputTokens }
+    let totalCacheRead = messages.reduce(0) { $0 + $1.cacheReadTokens }
+    #expect(totalInput == 3700)         // 1000 + 1000 + 1700
+    #expect(totalOutput == 620)         // 100 + 250 + 270
+    #expect(totalCacheRead == 800)      // 0 + 500 + 300
+}
+
+@Test func testCodexHeartbeatZeroDeltaNotEmitted() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    // Codex sometimes emits token_count events with identical cumulative
+    // counters (heartbeat / no-progress tick). The parser must skip them so
+    // request_count isn't inflated. Pins the WHY-comment at CodexProvider:161.
+    let session = """
+    {"type":"session_meta","payload":{"id":"session-abc","cwd":"/project"}}
+    {"type":"event_msg","timestamp":"2026-06-05T10:00:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000,"cached_input_tokens":0,"output_tokens":100,"reasoning_output_tokens":0}}}}
+    {"type":"event_msg","timestamp":"2026-06-05T10:01:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000,"cached_input_tokens":0,"output_tokens":100,"reasoning_output_tokens":0}}}}
+    """
+
+    _ = try writeFile(dir, name: "session.jsonl", content: session)
+    let provider = CodexProvider(sessionsBaseURL: dir, archivedSessionsBaseURL: nonExistentSibling(of: dir))
+    let messages = try await provider.parseFiles(provider.enumerateFiles())
+
+    // Only the first event emits; the second has zero delta and is dropped.
+    #expect(messages.count == 1)
+    #expect(messages[0].inputTokens == 1000)
+}
