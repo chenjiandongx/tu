@@ -37,9 +37,7 @@ func tempFile(containing json: String, prefix: String = "fixture") throws -> URL
 }
 
 // Cross-suite serialization for tests that touch process-global mutable
-// state — `MockURLProtocol.handler` (shared by QuotaFetcherTests and
-// PricingSyncerTests) and `PricingEngine.shared` (PricingEngineTests,
-// PricingSyncerTests, and indirectly CacheStoreCostTests). Swift Testing's
+// state (MockURLProtocol.handler, PricingEngine.shared). Swift Testing's
 // @Suite(.serialized) only serializes within a suite, so tests that touch
 // this shared state route through AsyncTestGate. The gate is an actor but
 // tracks its own waiter queue so it does NOT rely on the actor's "one

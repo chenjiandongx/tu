@@ -174,7 +174,7 @@ struct MenuBarView: View {
             .scrollClipDisabled()
             if let selected = vm.selectedDate,
                let day = data.days.first(where: { $0.date == selected }) {
-                dayDetail(day)
+                DayDetailView(day: day, selectedAgent: vm.selectedAgent)
                 if !vm.hourlyData.isEmpty {
                     HourlyChartView(data: vm.hourlyData, metric: vm.selectedMetric)
                         .id(vm.selectedDate)
@@ -285,130 +285,5 @@ struct MenuBarView: View {
             lastEmittedCol = col
         }
         return result
-    }
-
-    // MARK: - Day Detail
-
-    private func dayDetail(_ day: WallDay) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            detailColumnHeaders()
-                .frame(maxWidth: .infinity, alignment: .trailing)
-
-            HStack(spacing: 4) {
-                Text(day.date)
-                    .font(.system(size: 11, weight: .medium))
-                if day.usage.activeHours > 0 {
-                    Text("(Active \(day.usage.activeHours)h)")
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .trailing) {
-                detailColumns(tokens: day.usage.totalTokens, requests: day.usage.requestCount, cost: day.usage.costUSD)
-            }
-
-            Divider()
-
-            if case .all = vm.selectedAgent, !day.usage.perAgentBreakdown.isEmpty {
-                ForEach(Array(day.usage.perAgentBreakdown.keys.sorted(by: { $0.rawValue < $1.rawValue })), id: \.rawValue) { agent in
-                    if let agentUsage = day.usage.perAgentBreakdown[agent] {
-                        HStack(spacing: 4) {
-                            AgentIconImage(image: AgentIcon.images[agent], sfFallback: agent.icon, size: 11)
-                            Text(agent.displayName)
-                                .font(.system(size: 11))
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .overlay(alignment: .trailing) {
-                            detailColumns(tokens: agentUsage.totalTokens, requests: agentUsage.requestCount, cost: agentUsage.costUSD)
-                        }
-                    }
-                }
-            } else {
-                tokenBreakdown(day.usage)
-            }
-        }
-        .padding(.horizontal, 10).padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 6).fill(.quaternary.opacity(0.5)))
-    }
-
-    private func detailColumnHeaders() -> some View {
-        HStack(spacing: 10) {
-            colSlot("Tokens") { Text("Tokens") }
-            colSlot("Reqs") { Text("Reqs") }
-            colSlot("Cost") { Text("Cost") }
-        }
-        .font(.system(size: 11, weight: .regular, design: .monospaced))
-        .foregroundStyle(.secondary)
-    }
-
-    private func detailColumns(tokens: Int, requests: Int, cost: Double) -> some View {
-        HStack(spacing: 10) {
-            colSlot("Tokens") {
-                HStack(spacing: 3) {
-                    Circle().fill(.teal).frame(width: 4, height: 4)
-                    Text(WallColors.formatCount(tokens))
-                }
-            }
-            colSlot("Reqs") {
-                HStack(spacing: 3) {
-                    Circle().fill(.indigo).frame(width: 4, height: 4)
-                    Text(WallColors.formatCount(requests))
-                }
-            }
-            colSlot("Cost") {
-                HStack(spacing: 3) {
-                    Circle().fill(.purple).frame(width: 4, height: 4)
-                    Text(WallColors.formatCost(cost))
-                }
-            }
-        }
-        .font(.system(size: 11, weight: .medium, design: .monospaced))
-    }
-
-    private func colSlot(_ header: String, content: () -> some View) -> some View {
-        Text(header)
-            .hidden()
-            .padding(.trailing, 24)
-            .overlay(alignment: .leading) { content() }
-    }
-
-    private func tokenBreakdown(_ usage: DailyUsage) -> some View {
-        let cacheTotal = usage.cacheCreationTokens + usage.cacheReadTokens
-        let items: [(String, Int, Color)] = [
-            ("Input", usage.inputTokens, .teal),
-            ("Output", usage.outputTokens, .blue),
-            ("Cache", cacheTotal, .orange)
-        ].filter { $0.1 > 0 }
-
-        let maxVal = items.map(\.1).max() ?? 1
-
-        return VStack(spacing: 3) {
-            ForEach(items, id: \.0) { label, value, color in
-                HStack(spacing: 6) {
-                    Text(label)
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 38, alignment: .leading)
-
-                    GeometryReader { geo in
-                        let fraction = CGFloat(value) / CGFloat(maxVal)
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(color.opacity(0.35))
-                            .frame(width: geo.size.width * fraction, height: 8)
-                            .overlay(alignment: .trailing) {
-                                RoundedRectangle(cornerRadius: 2)
-                                    .fill(color)
-                                    .frame(width: 2, height: 8)
-                            }
-                    }
-                    .frame(height: 8)
-
-                    Text(WallColors.formatCount(value))
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
-                        .frame(width: 42, alignment: .trailing)
-                }
-            }
-        }
     }
 }
