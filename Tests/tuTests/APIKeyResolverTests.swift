@@ -2,10 +2,10 @@ import Foundation
 import Testing
 @testable import tu
 
-// APIKeyResolver.resolve(openCode:providerID:envVars:) is a 10-LOC pure
-// function with documented precedence (OpenCode auth.json beats env vars)
-// that no existing test pins directly — GLM/Kimi tests exercise the env-var
-// path but never assert the OpenCode-wins-when-both-present case.
+// APIKeyResolver.resolve(openCode:providerID:envVars:) has documented
+// precedence (OpenCode auth.json beats env vars). These tests pin the
+// OpenCode-wins-when-both-present case plus the empty-key and all-empty
+// fallback paths.
 
 private func makeAuthFile(_ entries: [String: [String: String]]) throws -> URL {
     let url = FileManager.default.temporaryDirectory

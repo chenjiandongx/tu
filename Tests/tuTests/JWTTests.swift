@@ -2,10 +2,10 @@ import Foundation
 import Testing
 @testable import tu
 
-// JWT.payloadDictionary(_:) is a 22-LOC pure base64URL decoder only reached
-// indirectly via one Codex test. These tests pin the decoder's branches:
-// segment-count guard, base64URL → standard substitution, padding math,
-// JSON parsing, and dict-shape filter.
+// JWT.payloadDictionary(_:) is a pure base64URL decoder only reached
+// indirectly via one Codex test. These tests pin its branches: segment-count
+// guard, base64URL → standard substitution, padding math, JSON parsing,
+// and dict-shape filter.
 
 private func b64url(_ s: String) -> String {
     // Standard base64 then convert to base64URL (no padding), mirroring JWT wire format.

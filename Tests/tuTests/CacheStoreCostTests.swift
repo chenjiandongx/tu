@@ -5,10 +5,7 @@ import Testing
 // Pins the SQL→PricingEngine wiring inside computeCosts (CacheStore+Aggregates).
 // All existing CacheStore tests only assert costUSD > 0, so an off-by-one in
 // column binding (sqlite3_column_int64(stmt, N)) or a broken normalized_model
-// join would slip through. These tests drive the real :memory: CacheStore and
-// real PricingEngine singleton (loaded from Resources/Pricing.json via the tu
-// module's Bundle.module, which is reachable from tests — see
-// PricingEngineTests.testKnownModelPricing for prior art).
+// join would slip through.
 
 // claude-sonnet-4 rates in Pricing.json (USD per token):
 //   input=3e-6, output=1.5e-5, cacheCreation=3.75e-6, cacheRead=3e-7
