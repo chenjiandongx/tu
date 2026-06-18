@@ -5,36 +5,18 @@ struct ReceiptTabContent: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            exportHeader
             if let receipt = vm.receipt {
                 ScrollView {
                     ReceiptView(receipt: receipt)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
                 }
-                .frame(maxHeight: 420)
+                .frame(maxHeight: 680)
             } else {
                 emptyState
             }
             actionButtons
         }
-    }
-
-    private var exportHeader: some View {
-        HStack(spacing: 6) {
-            Text("Exporting:")
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-            Text(summaryText)
-                .font(.system(size: 11, weight: .medium))
-                .lineLimit(1)
-                .truncationMode(.middle)
-            Spacer()
-        }
-    }
-
-    private var summaryText: String {
-        "\(vm.selectedTimeRange.displayName) · \(vm.selectedAgent.displayName)"
     }
 
     private var emptyState: some View {

@@ -16,7 +16,7 @@ struct AgentPicker: NSViewRepresentable {
         context.coordinator.button = button
         rebuildMenu(button)
         button.frame.size.width = max(button.frame.width, 120)
-        button.widthAnchor.constraint(greaterThanOrEqualToConstant: 120).isActive = true
+        button.widthAnchor.constraint(greaterThanOrEqualToConstant: 130).isActive = true
         return button
     }
 

@@ -65,7 +65,19 @@ struct MenuBarView: View {
         .labelsHidden()
 
         HStack {
-            if vm.availableAgents.count > 1 {
+            if vm.selectedTab == .receipt && vm.availableModels.count > 1 {
+                Text("Model:")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                ModelPicker(
+                    models: vm.availableModels,
+                    selection: Binding(
+                        get: { vm.selectedModels },
+                        set: { vm.changeModels($0) }
+                    )
+                )
+                .frame(width: 150)
+            } else if vm.availableAgents.count > 1 {
                 Text("Agents:")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
