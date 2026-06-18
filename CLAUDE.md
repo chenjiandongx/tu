@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-tu is a macOS menu bar app that renders a GitHub-style contribution heatmap of token usage for AI coding agent CLIs (Claude Code, Codex, OpenCode). Menu bar only (`LSUIElement = true`, no Dock icon).
+tu is a macOS menu bar app that surfaces token usage analytics for AI coding agent CLIs (Claude Code, Codex, OpenCode). The popover offers a GitHub-style contribution heatmap, hourly histogram, and per-project / per-model breakdowns, slicable by tokens / requests / cost across arbitrary date ranges. Menu bar only (`LSUIElement = true`, no Dock icon).
 
 **Stack:** Swift 6.1 · SwiftUI · SQLite (C API) · zero external dependencies
 **Platform:** macOS 14 (Sonoma)+
@@ -102,9 +102,9 @@ Why this change is needed, the problem, motivation, or intended outcome.
 Rules:
 - Plans must have at least 3 phases. Add more when the task warrants finer granularity.
 - Break work into phases where each phase produces a self-contained, testable increment.
-- Every phase must list **concrete file paths** and a **validation method** (`make test`, `make build`, `make dev-reload`, or manual check).
+- Every phase must list **concrete file paths** and a **validation method** (`make check`, `make reload`, or manual check).
 - Scope phases to minimize rollback cost. Prefer small verified steps over large batch changes.
-- Each plan and phase has a `Status: [x]` / `Status: [√]` marker. Update to `[√]` when that phase's verification passes. Update the plan-level status after all phases are complete.
+- Each plan and phase has a `Status: [x]` / `Status: [√]` marker.
 
 ### 2. Execution
 
@@ -118,6 +118,7 @@ For each phase, execute all four steps **before moving to the next phase**:
    - UI changes: additionally run `make reload`, wait 5s for data to load, then `make screenshot` and inspect `/tmp/tu-screenshot.png` via the Read tool.
    - If any step fails, fix before proceeding to the next phase.
 3. **Commit** with a message following the Commit Conventions format. Do not batch multiple phases into one commit.
+4. **Mark the phase done** by flipping its `Status: [x]` → `[√]` in the plan file. Do not start the next phase until the marker is updated.
 
 ### 3. Post-Plan
 
