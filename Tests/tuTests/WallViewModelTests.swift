@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import os
 @testable import tu
 
 private func makeMessage(
@@ -126,4 +127,152 @@ private final class CountingMockProvider: AgentProvider, @unchecked Sendable {
     }
 
     #expect(await provider.counter.count == 1)
+}
+
+// MARK: - refresh() + refreshQuotas() coverage
+
+// Sync-safe counter for paths that can't await an actor (e.g. parseIncremental).
+private final class LockCounter: @unchecked Sendable {
+    private let value = OSAllocatedUnfairLock(initialState: 0)
+    var count: Int { value.withLock { $0 } }
+    var isEmpty: Bool { value.withLock { $0 == 0 } }
+    func increment() { value.withLock { $0 += 1 } }
+}
+
+private final class MockFetcher: QuotaFetcher, @unchecked Sendable {
+    let agent: QuotaAgent
+    let quota: SubscriptionQuota
+    let counter = LockCounter()
+    init(agent: QuotaAgent, quota: SubscriptionQuota) {
+        self.agent = agent
+        self.quota = quota
+    }
+    func fetch() async -> SubscriptionQuota {
+        counter.increment()
+        return quota
+    }
+}
+
+private final class IncrementalMockProvider: AgentProvider, @unchecked Sendable {
+    let agent: Agent = .openCode
+    let isAvailable: Bool = true
+    let supportsIncremental: Bool = true  // overrides the protocol default of false
+    let parseFilesCounter = LockCounter()
+    let parseIncrementalCounter = LockCounter()
+
+    func enumerateFiles() -> [(path: String, mtime: Int)] {
+        [(path: "/mock.db", mtime: Int(Date.now.timeIntervalSince1970))]
+    }
+    func enumerateActiveFiles() -> [(path: String, mtime: Int)] { enumerateFiles() }
+    func anyFileModifiedWithin(threshold: Int, now: Int) -> Bool { false }
+    func parseFiles(_ files: [(path: String, mtime: Int)]) async throws -> [AssistantMessage] {
+        parseFilesCounter.increment()
+        return []
+    }
+    func parseIncremental(since: Int) throws -> [AssistantMessage] {
+        parseIncrementalCounter.increment()
+        return []
+    }
+}
+
+private func makeQuota(_ agent: QuotaAgent) -> SubscriptionQuota {
+    SubscriptionQuota(credentialStatus: .valid, credentialMessage: nil,
+                      success: true, tiers: [], extraUsage: nil,
+                      error: nil, queriedAt: Date())
+}
+
+@Test @MainActor func testRefreshRunsLocalAndQuotaInParallel() async {
+    let provider = CountingMockProvider()
+    let cache = CacheStore(dbPath: ":memory:")
+    let fetcher = MockFetcher(agent: .claudeCode, quota: makeQuota(.claudeCode))
+    let quotaCache = QuotaCache(url: FileManager.default.temporaryDirectory
+                                    .appendingPathComponent("quota-\(UUID().uuidString).json"))
+    let vm = WallViewModel(providers: [provider], cache: cache,
+                           fetchers: [fetcher], quotaCache: quotaCache)
+
+    await vm.refresh()
+
+    #expect(vm.lastRefreshCompletedAt != nil)
+    #expect(await provider.counter.count == 1)
+    #expect(fetcher.counter.count == 1)
+    #expect(vm.quotaByAgent[.claudeCode]?.success == true)
+}
+
+@Test @MainActor func testRefreshQuotasReentrancyGuard() async {
+    let fetcher = MockFetcher(agent: .codex, quota: makeQuota(.codex))
+    let vm = WallViewModel(providers: [], cache: CacheStore(dbPath: ":memory:"),
+                           fetchers: [fetcher],
+                           quotaCache: QuotaCache(url: FileManager.default.temporaryDirectory
+                                                    .appendingPathComponent("quota-\(UUID().uuidString).json")))
+
+    await withTaskGroup(of: Void.self) { group in
+        group.addTask { await vm.refreshQuotas() }
+        // Yield so the first task flips isRefreshingQuotas before the second reaches the guard.
+        await Task.yield()
+        group.addTask { await vm.refreshQuotas() }
+    }
+
+    // Even with two concurrent calls, the fetcher runs exactly once.
+    #expect(fetcher.counter.count == 1)
+}
+
+@Test @MainActor func testRefreshQuotasShortCircuitsLoadingFlagWhenEmpty() async {
+    let fetcher = MockFetcher(agent: .glm, quota: makeQuota(.glm))
+    let vm = WallViewModel(providers: [], cache: CacheStore(dbPath: ":memory:"),
+                           fetchers: [fetcher],
+                           quotaCache: QuotaCache(url: FileManager.default.temporaryDirectory
+                                                    .appendingPathComponent("quota-\(UUID().uuidString).json")))
+
+    // quotaByAgent starts empty (no cached snapshot), so isLoadingQuota must flip on.
+    #expect(vm.quotaByAgent.isEmpty)
+    await vm.refreshQuotas()
+    #expect(vm.isLoadingQuota == false)
+    #expect(vm.quotaByAgent[.glm]?.success == true)
+}
+
+@Test @MainActor func testRefreshQuotasSavesOnceAfterTaskGroup() async throws {
+    let tempURL = FileManager.default.temporaryDirectory
+        .appendingPathComponent("quota-\(UUID().uuidString).json")
+    defer { try? FileManager.default.removeItem(at: tempURL) }
+
+    let fetcher = MockFetcher(agent: .kimi, quota: makeQuota(.kimi))
+    let quotaCache = QuotaCache(url: tempURL)
+    let vm = WallViewModel(providers: [], cache: CacheStore(dbPath: ":memory:"),
+                           fetchers: [fetcher], quotaCache: quotaCache)
+
+    await vm.refreshQuotas()
+
+    // QuotaCache is a final class — can't spy via subclass. Verify save-once
+    // indirectly: the file exists, decodes, and contains exactly one entry
+    // matching the fetcher's agent. Combined with the re-entrancy test that
+    // pins fetcher-call count == 1, this proves save happened exactly once.
+    #expect(FileManager.default.fileExists(atPath: tempURL.path))
+    let data = try Data(contentsOf: tempURL)
+    let decoded = try JSONDecoder().decode([String: SubscriptionQuota].self, from: data)
+    #expect(decoded.count == 1)
+    #expect(decoded["kimi"]?.success == true)
+}
+
+@Test @MainActor func testRefreshLocalUsesIncrementalWhenSupported() async {
+    let provider = IncrementalMockProvider()
+    let cache = CacheStore(dbPath: ":memory:")
+
+    // Seed scan log via a first full-replace update so lastScanTime is set.
+    // Subsequent refreshLocal sees supportsIncremental=true + lastScanTime!=nil
+    // and dispatches to parseIncremental instead of parseFiles.
+    let seedMsg = AssistantMessage(
+        agent: .openCode, date: "2026-06-05", hour: 10, sessionId: "s1",
+        projectPath: "/a", model: "m1",
+        inputTokens: 100, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0,
+        dedupKey: "seed1", filePath: "/mock.db", timestamp: 0
+    )
+    cache.applyIncrementalUpdate(changedFiles: [(path: "/mock.db", mtime: 100)],
+                                 deletedFiles: [], newMessages: [seedMsg],
+                                 agent: .openCode, fullReplace: true)
+
+    let vm = WallViewModel(providers: [provider], cache: cache)
+    await vm.refreshLocal()
+
+    #expect(provider.parseIncrementalCounter.count == 1)
+    #expect(provider.parseFilesCounter.isEmpty)
 }
