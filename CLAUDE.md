@@ -113,7 +113,7 @@ For each phase, execute all four steps **before moving to the next phase**:
 
 1. **Implement** the changes described in the phase.
 2. **Verify** the phase goal is met:
-   - All changes: run `make lint` first (applies auto-fixes in place), then `make check` (the actual gate). **Both must pass.** `make lint` alone will silently skip non-fixable violations like `line_length` / `function_parameter_count`; only `make check` catches them.
+   - All changes: run `make lint` first (applies auto-fixes in place), then `make check` (the actual gate). Both must pass.
    - UI changes: additionally run `make reload`, wait 5s for data to load, then `make screenshot` and inspect `/tmp/tu-screenshot.png` via the Read tool.
    - If any step fails, fix before proceeding to the next phase.
 3. **Commit** with a message following the Commit Conventions format. Do not batch multiple phases into one commit.
