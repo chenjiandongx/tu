@@ -16,7 +16,7 @@ make install        # Build + copy to /Applications
 make dev            # Debug build + run
 make reload         # Kill → rebuild → install → relaunch
 make test           # Run tests
-make check          # Pre-push gate: swiftlint --strict + test + build (use this, not lint, for verification)
+make check          # Pre-push gate (use this, not lint, for verification)
 make lint           # Auto-fix style violations only — does NOT fail on non-fixable rules (line_length, function_parameter_count); always pair with `make check` before committing
 make clean          # Remove build artifacts
 make screenshot     # Open popover + capture screenshot to /tmp
@@ -88,7 +88,7 @@ Why this change is needed, the problem, motivation, or intended outcome.
 
 **Files:** `path/to/FileA.swift`, `path/to/FileB.swift`
 **Goal:** one sentence describing the verifiable outcome
-**Validation:** `make check` (swiftlint --strict + test + build) / manual check
+**Validation:** `make check` / manual check
 
 ### Changes
 - Add `TypeName` with properties X, Y, Z
@@ -113,7 +113,7 @@ For each phase, execute all four steps **before moving to the next phase**:
 
 1. **Implement** the changes described in the phase.
 2. **Verify** the phase goal is met:
-   - All changes: run `make lint` first (applies auto-fixes in place), then `make check` (the actual gate — runs `swiftlint --strict` + tests + build). **Both must pass.** `make lint` alone will silently skip non-fixable violations like `line_length` / `function_parameter_count`; only `make check` catches them.
+   - All changes: run `make lint` first (applies auto-fixes in place), then `make check` (the actual gate). **Both must pass.** `make lint` alone will silently skip non-fixable violations like `line_length` / `function_parameter_count`; only `make check` catches them.
    - UI changes: additionally run `make reload`, wait 5s for data to load, then `make screenshot` and inspect `/tmp/tu-screenshot.png` via the Read tool.
    - If any step fails, fix before proceeding to the next phase.
 3. **Commit** with a message following the Commit Conventions format. Do not batch multiple phases into one commit.
