@@ -1,8 +1,8 @@
-# CLAUDE.md — tu
+# CLAUDE.md - tu
 
 ## Project Overview
 
-tu is a macOS menu bar app that surfaces token usage analytics for AI coding agent CLIs (Claude Code, Codex, OpenCode). The popover offers a GitHub-style contribution heatmap, hourly histogram, and per-project / per-model breakdowns, slicable by tokens / requests / cost across arbitrary date ranges. Menu bar only (`LSUIElement = true`, no Dock icon).
+tu is a macOS menu bar app that surfaces token usage analytics for AI coding agent CLIs (Claude Code, Codex, OpenCode). The popover offers a GitHub-style contribution heatmap, hourly histogram, and per-project / per-model breakdowns, sliceable by tokens / requests / cost across arbitrary date ranges. Menu bar only (`LSUIElement = true`, no Dock icon).
 
 **Stack:** Swift 6.1 · SwiftUI · SQLite (C API) · zero external dependencies
 **Platform:** macOS 14 (Sonoma)+
@@ -11,14 +11,19 @@ tu is a macOS menu bar app that surfaces token usage analytics for AI coding age
 ## Build & Run
 
 ```bash
+# Build
 make build          # Release build → .build/release/tu.app
 make install        # Build + copy to /Applications
 make dev            # Debug build + run
 make reload         # Kill → rebuild → install → relaunch
-make test           # Run tests
-make check          # Pre-push gate (use this, not lint, for verification)
-make lint           # Auto-fix style violations only — does NOT fail on non-fixable rules (line_length, function_parameter_count); always pair with `make check` before committing
 make clean          # Remove build artifacts
+
+# Test & Lint
+make test           # Run tests
+make check          # Pre-push gate: swiftlint --strict + tests + build
+make lint           # Auto-fix style violations in place (run before check)
+
+# Operations
 make screenshot     # Open popover + capture screenshot to /tmp
 make status         # Check if app is running
 make kill           # Kill running app
@@ -32,7 +37,7 @@ make restart        # Restart the app
 - Instructions in this file take precedence over any skill or agent workflow. When a skill's instructions conflict, follow this file
 - Cache DB is fully rebuildable from source files; schema changes go directly in `createSchema()` without migration
 - Comments explain **why**, not **what**: drop inline WHAT-comments that restate the line below (e.g. `// Clamp x to stay within width`), keep rationale for non-obvious decisions (magic-number anchors, by-design defaults, domain filters, invariant guards, dedup precedence). `// MARK: -` is allowed as a structured Xcode jump-bar anchor, not a prose banner.
-- **Comments state invariants, not rot-prone pointers**: avoid LOC counts, `File:line` refs, and cross-file/cross-test pointers — they decay on unrelated edits. External upstream refs (vendored paths, RFCs) are fine.
+- **Comments state invariants, not rot-prone pointers**: avoid LOC counts, `File:line` refs, and cross-file/cross-test pointers. These decay on unrelated edits. External upstream refs (vendored paths, RFCs) are fine.
 - **Tests exercise real types, not stubs**: drive `AgentProvider` / `CacheStore` with JSONL fixtures and raw SQL rows on `:memory:`. Stubs short-circuit the parser and silently hide regressions.
 
 ## Commit Conventions
@@ -62,18 +67,13 @@ Format:
 [optional footer(s)]
 ```
 
-- `<description>` is a short imperative summary, e.g. `feat: add config filter to agent details`
-- `[optional scope]` narrows the change area, e.g. `fix(provider): handle missing timestamp`
-- `[optional body]` provides additional context (wrap at 72 chars)
-- `[optional footer(s)]` for breaking changes (`BREAKING CHANGE:`) or issue references (`Closes #12`)
-
-PR titles must follow the same `<type>: <summary>` format.
+Wrap body at 72 chars. PR titles follow the same `<type>: <summary>` format.
 
 ## Plan Execution Rules
 
 ### 1. Planning
 
-Write plans to `.claude/plans/` as markdown files **before writing any code**. Do not begin implementation until the plan file exists. File name format: `$date-$name.md` (e.g. `2026-06-08-makefile-overhaul.md`).
+Write plans to `.claude/plans/` as markdown files **before writing any code**. Do not begin implementation until the plan file exists. File name format: `$date-$name.md` (e.g. `2026-06-08-makefile-overhaul.md`). Plans are local-only and never committed.
 
 ```markdown
 # Plan: <short title>
@@ -124,8 +124,8 @@ For each phase, execute all four steps **before moving to the next phase**:
 
 After all phases are complete:
 
-1. **Verify** with a final `make lint && make check` to confirm everything works together.
+1. **Verify** with a final `make check` (the gate from Execution step 2).
 2. **Review** all changes with at least two passes. First pass: run `/code-review` for bugs, logic errors, and correctness. Second pass: run `/simplify` for project conventions, code style, and simplicity.
-3. **Summarize** by reviewing all commits end-to-end (`git log` + `git diff`) and output what was built, key decisions, files modified, and suggested next steps.
+3. **Summarize** by reviewing all commits end-to-end (`git log` + `git diff --stat`) and output what was built, key decisions, files modified with lines added/deleted, and suggested next steps.
 4. **Close** by updating the plan-level status to `[√]`.
-5. **Merge** — ask the user whether to merge the branch back to main. If yes, rebase onto main, then fast-forward merge.
+5. **Merge**: ask the user whether to merge the branch back to main. If yes, rebase onto main, then fast-forward merge.
