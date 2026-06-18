@@ -1,7 +1,7 @@
 import Foundation
 
 enum DisplayTab: String, CaseIterable, Identifiable {
-    case token
+    case activity
     case project
     case model
 
@@ -9,7 +9,7 @@ enum DisplayTab: String, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .token: "Token"
+        case .activity: "Activity"
         case .project: "Project"
         case .model: "Model"
         }

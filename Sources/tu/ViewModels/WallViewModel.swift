@@ -12,7 +12,7 @@ final class WallViewModel {
     var selectedAgent: AgentFilter = .all
     var selectedTimeRange: TimeRange = .lastThirtyDays
     var availableAgents: [Agent] = []
-    var selectedTab: DisplayTab = .token
+    var selectedTab: DisplayTab = .activity
     var projectStats: [ProjectUsage] = []
     var modelStats: [ModelUsage] = []
     var hourlyData: [HourlyUsage] = []
@@ -46,13 +46,11 @@ final class WallViewModel {
     private let builder = WallDataBuilder()
     private let cache: CacheStore
     private let fetchers: [any QuotaFetcher]
-    private let quotaCache: QuotaCache
 
     init(
         providers: [any AgentProvider]? = nil,
         cache: CacheStore? = nil,
-        fetchers: [any QuotaFetcher]? = nil,
-        quotaCache: QuotaCache? = nil
+        fetchers: [any QuotaFetcher]? = nil
     ) {
         self.providers = providers ?? [
             ClaudeCodeProvider(),
@@ -67,11 +65,7 @@ final class WallViewModel {
             KimiQuotaFetcher(),
             MiniMaxQuotaFetcher()
         ]
-        self.quotaCache = quotaCache ?? QuotaCache()
         self.availableAgents = self.providers.filter { $0.isAvailable }.map(\.agent).sorted { $0.rawValue < $1.rawValue }
-        // Load cached snapshots synchronously for instant cold-start display,
-        // then refresh in the background.
-        self.quotaByAgent = self.quotaCache.load()
         Task { await refreshQuotas() }
     }
 
@@ -201,8 +195,7 @@ final class WallViewModel {
 
     // Parallel fetch across all providers. Guards against re-entry (timer fires
     // while manual refresh is in flight, or user spams the refresh button) via
-    // isRefreshingQuotas. Saves to QuotaCache exactly once after the TaskGroup
-    // completes — never from per-fetcher completions.
+    // isRefreshingQuotas.
     func refreshQuotas() async {
         guard !isRefreshingQuotas else { return }
         isRefreshingQuotas = true
@@ -231,7 +224,6 @@ final class WallViewModel {
             snapshot[agent] = quota
         }
         quotaByAgent = snapshot
-        await quotaCache.save(snapshot)
         isLoadingQuota = false
     }
 

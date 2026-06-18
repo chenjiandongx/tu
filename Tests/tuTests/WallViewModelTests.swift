@@ -185,23 +185,12 @@ private func makeQuota(_ agent: QuotaAgent) -> SubscriptionQuota {
                       error: nil, queriedAt: Date())
 }
 
-// Returns (QuotaCache, tempURL) with cleanup wired so each test cleans up its
-// snapshot file. QuotaCache is final so we can't subclass to spy; the URL is
-// returned for direct file inspection in tests that need it.
-private func makeTempQuotaCache() -> (QuotaCache, URL) {
-    let url = FileManager.default.temporaryDirectory
-        .appendingPathComponent("quota-\(UUID().uuidString).json")
-    return (QuotaCache(url: url), url)
-}
-
 @Test @MainActor func testRefreshRunsLocalAndQuotaInParallel() async {
     let provider = CountingMockProvider()
     let cache = CacheStore(dbPath: ":memory:")
     let fetcher = MockFetcher(agent: .claudeCode, quota: makeQuota(.claudeCode))
-    let (quotaCache, quotaURL) = makeTempQuotaCache()
-    defer { try? FileManager.default.removeItem(at: quotaURL) }
     let vm = WallViewModel(providers: [provider], cache: cache,
-                           fetchers: [fetcher], quotaCache: quotaCache)
+                           fetchers: [fetcher])
 
     await vm.refresh()
 
@@ -213,10 +202,8 @@ private func makeTempQuotaCache() -> (QuotaCache, URL) {
 
 @Test @MainActor func testRefreshQuotasReentrancyGuard() async {
     let fetcher = MockFetcher(agent: .codex, quota: makeQuota(.codex))
-    let (quotaCache, quotaURL) = makeTempQuotaCache()
-    defer { try? FileManager.default.removeItem(at: quotaURL) }
     let vm = WallViewModel(providers: [], cache: CacheStore(dbPath: ":memory:"),
-                           fetchers: [fetcher], quotaCache: quotaCache)
+                           fetchers: [fetcher])
 
     await withTaskGroup(of: Void.self) { group in
         group.addTask { await vm.refreshQuotas() }
@@ -231,37 +218,14 @@ private func makeTempQuotaCache() -> (QuotaCache, URL) {
 
 @Test @MainActor func testRefreshQuotasShortCircuitsLoadingFlagWhenEmpty() async {
     let fetcher = MockFetcher(agent: .glm, quota: makeQuota(.glm))
-    let (quotaCache, quotaURL) = makeTempQuotaCache()
-    defer { try? FileManager.default.removeItem(at: quotaURL) }
     let vm = WallViewModel(providers: [], cache: CacheStore(dbPath: ":memory:"),
-                           fetchers: [fetcher], quotaCache: quotaCache)
+                           fetchers: [fetcher])
 
     // quotaByAgent starts empty (no cached snapshot), so isLoadingQuota must flip on.
     #expect(vm.quotaByAgent.isEmpty)
     await vm.refreshQuotas()
     #expect(vm.isLoadingQuota == false)
     #expect(vm.quotaByAgent[.glm]?.success == true)
-}
-
-@Test @MainActor func testRefreshQuotasSavesOnceAfterTaskGroup() async throws {
-    let (quotaCache, tempURL) = makeTempQuotaCache()
-    defer { try? FileManager.default.removeItem(at: tempURL) }
-
-    let fetcher = MockFetcher(agent: .kimi, quota: makeQuota(.kimi))
-    let vm = WallViewModel(providers: [], cache: CacheStore(dbPath: ":memory:"),
-                           fetchers: [fetcher], quotaCache: quotaCache)
-
-    await vm.refreshQuotas()
-
-    // QuotaCache is a final class — can't spy via subclass. Verify save-once
-    // indirectly: the file exists, decodes, and contains exactly one entry
-    // matching the fetcher's agent. Combined with the re-entrancy test that
-    // pins fetcher-call count == 1, this proves save happened exactly once.
-    #expect(FileManager.default.fileExists(atPath: tempURL.path))
-    let data = try Data(contentsOf: tempURL)
-    let decoded = try JSONDecoder().decode([String: SubscriptionQuota].self, from: data)
-    #expect(decoded.count == 1)
-    #expect(decoded["kimi"]?.success == true)
 }
 
 @Test @MainActor func testRefreshLocalUsesIncrementalWhenSupported() async {
