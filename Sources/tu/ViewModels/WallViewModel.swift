@@ -25,9 +25,22 @@ final class WallViewModel {
     // finish. Footer reads this for "Updated HH:mm:ss" display.
     var lastRefreshCompletedAt: Date?
 
+    // Pricing-refresh state. `pricingUpdatedAt` mirrors the App Support file's
+    // mtime at init so cold-start shows the persisted last-refresh even before
+    // the user clicks Refresh Now.
+    var pricingUpdatedAt: Date? = PricingStore.shared.lastModified
+    var pricingErrorMessage: String?
+    var isRefreshingPricing = false
+
     private var isRefreshingQuotas = false
     private var overallDateRange: (first: String, last: String)?
-    private var cachedDailyUsage: (agent: AgentFilter, data: [String: DailyUsage])?
+    // Two caches so refreshPricing can invalidate just cost. Token rows stay
+    // valid across price changes (only the multiplier changes); cost map stays
+    // valid across file scans that don't change tokens (rare, but possible
+    // during dedup-only rewrites). Both keyed by agent filter — switching
+    // agents naturally misses both.
+    private var cachedDailyRows: (agent: AgentFilter, data: [String: DailyUsage])?
+    private var cachedDayCosts: (agent: AgentFilter, data: [String: [Agent: Double]])?
 
     private let providers: [any AgentProvider]
     private let builder = WallDataBuilder()
@@ -60,6 +73,31 @@ final class WallViewModel {
         // then refresh in the background.
         self.quotaByAgent = self.quotaCache.load()
         Task { await refreshQuotas() }
+    }
+
+    // Manual pricing refresh. One full pass: fetch → save → reload → invalidate
+    // cost cache only → re-render. Token rows stay cached; cost map is recomputed
+    // on next rebuildWallData. Short-circuits the cache invalidation + rebuild
+    // when OpenRouter returned byte-identical pricing.
+    func refreshPricing() async {
+        guard !isRefreshingPricing else { return }
+        isRefreshingPricing = true
+        defer { isRefreshingPricing = false }
+        pricingErrorMessage = nil
+        do {
+            guard let captured = try await PricingSyncer.shared.refresh() else {
+                // Pricing unchanged — skip cache invalidation, rebuild, and
+                // timestamp churn. UI keeps the prior "Last updated" value.
+                return
+            }
+            cachedDayCosts = nil
+            rebuildWallData()
+            rebuildTabData()
+            // Set timestamp last so it and the cost numbers render together.
+            pricingUpdatedAt = captured
+        } catch {
+            pricingErrorMessage = error.localizedDescription
+        }
     }
 
     // Internal (not private) so tests can drive it directly with mock providers.
@@ -106,7 +144,10 @@ final class WallViewModel {
             }
         }
 
-        cachedDailyUsage = nil
+        // Tokens changed → both row cache and cost cache (cost = tokens × price)
+        // are stale.
+        cachedDailyRows = nil
+        cachedDayCosts = nil
         rebuildWallData()
         rebuildTabData()
 
@@ -195,18 +236,35 @@ final class WallViewModel {
     }
 
     private func rebuildWallData() {
-        let dailyUsage: [String: DailyUsage]
-        if let cached = cachedDailyUsage, cached.agent == selectedAgent {
-            dailyUsage = cached.data
+        // Token rows are price-independent — cache hit when agent filter
+        // matches AND no file scan has invalidated.
+        let rows: [String: DailyUsage]
+        if let cached = cachedDailyRows, cached.agent == selectedAgent {
+            rows = cached.data
         } else {
             switch selectedAgent {
             case .all:
-                dailyUsage = cache.dailyUsageWithBreakdown()
+                rows = cache.dailyUsageRowsWithBreakdown()
             case .agent(let agent):
-                dailyUsage = cache.dailyUsage(agent: agent)
+                rows = cache.dailyUsageRows(agent: agent)
             }
-            cachedDailyUsage = (selectedAgent, dailyUsage)
+            cachedDailyRows = (selectedAgent, rows)
         }
+
+        // Per-(date, agent) cost is price-dependent — cache hit when agent
+        // filter matches AND no price refresh / file scan has invalidated.
+        let agentParam: Agent? = if case .agent(let a) = selectedAgent { a } else { nil }
+        let costs: [String: [Agent: Double]]
+        if let cached = cachedDayCosts, cached.agent == selectedAgent {
+            costs = cached.data
+        } else {
+            costs = cache.perAgentDayCost(agent: agentParam)
+            cachedDayCosts = (selectedAgent, costs)
+        }
+
+        // Stamp into a copy so the rows cache stays pristine across re-renders.
+        var dailyUsage = rows
+        cache.stampCosts(into: &dailyUsage, costs: costs, singleAgent: agentParam)
 
         // overallDateRange is intentionally only updated for `.all`. When switching to
         // a specific agent, the previous `.all` window stays in use so the heatmap
