@@ -52,7 +52,7 @@ import Foundation
         ))
         let modelLine = text.split(separator: "\n").first { $0.contains("gpt-5") }
         #expect(modelLine != nil)
-        // Frame wraps the 36-char inner row with "| " and " |" → 40 total.
+        // Frame wraps the inner row with "| " and " |" — total length is width + 4.
         #expect(modelLine?.count == ReceiptText.width + 4)
         #expect(modelLine?.contains("...") == true)
         #expect(modelLine?.hasSuffix("1.2K |") == true)
@@ -65,7 +65,7 @@ import Foundation
         ))
         let modelLine = text.split(separator: "\n").first { $0.contains(longName) }
         #expect(modelLine != nil)
-        // Overflow breaks frame alignment on this row only — line wider than 40.
+        // Overflow breaks frame alignment on this row only — line wider than width + 4.
         #expect((modelLine?.count ?? 0) > ReceiptText.width + 4)
         // No dots inserted when overflow — label and value butt directly.
         #expect(modelLine?.contains(".") == false)

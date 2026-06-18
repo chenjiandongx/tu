@@ -4,10 +4,9 @@ import SQLite3
 extension CacheStore {
     // MARK: - Receipt read
 
-    func receiptData(agent: Agent?, dateRange: (start: String, end: String)?, models: Set<String>?) -> UsageReceipt? {
+    func receiptData(dateRange: (start: String, end: String)?, models: Set<String>?) -> UsageReceipt? {
         queue.sync {
             guard self.db != nil else { return nil }
-            let agentFilter = agent.map { _ in "AND agent = ?" } ?? ""
             let dateFilter = dateRange.map { _ in "AND date >= ? AND date <= ?" } ?? ""
             let modelFilter: String = {
                 guard let models, !models.isEmpty else { return "" }
@@ -20,17 +19,13 @@ extension CacheStore {
                        SUM(cache_creation_tokens), SUM(cache_read_tokens),
                        COUNT(*)
                 FROM parsed_messages
-                WHERE normalized_model != '' \(agentFilter) \(dateFilter) \(modelFilter)
+                WHERE normalized_model != '' \(dateFilter) \(modelFilter)
                 GROUP BY normalized_model
                 ORDER BY SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) DESC
                 """
             guard let stmt = prepare(sql) else { return nil }
             defer { sqlite3_finalize(stmt) }
             var bindIdx: Int32 = 1
-            if let agent {
-                sqlite3_bind_text(stmt, bindIdx, agent.rawValue, -1, sqliteTransient)
-                bindIdx += 1
-            }
             if let dateRange {
                 sqlite3_bind_text(stmt, bindIdx, dateRange.start, -1, sqliteTransient)
                 bindIdx += 1

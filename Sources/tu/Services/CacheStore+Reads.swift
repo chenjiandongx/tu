@@ -317,7 +317,7 @@ extension CacheStore {
         }
     }
 
-    // MARK: - Receipt (flat model breakdown, scoped by optional model + date range)
+    // MARK: - Available models
 
     func availableModels() -> [(normalized: String, friendly: String)] {
         queue.sync {

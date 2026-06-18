@@ -299,10 +299,10 @@ final class WallViewModel {
             modelStats = cache.modelUsage(agent: agent, dateRange: bounds)
         }
         if selectedTab == .receipt {
-            // Receipt tab scopes by Model picker (Receipt-tab-specific); agent filter
-            // is intentionally ignored here so the receipt always spans all CLIs.
+            // Receipt tab scopes by Model picker only — agent filter intentionally
+            // absent so the receipt always spans all CLIs.
             let modelFilter = selectedModels.isEmpty ? nil : selectedModels
-            receipt = cache.receiptData(agent: nil, dateRange: bounds, models: modelFilter)
+            receipt = cache.receiptData(dateRange: bounds, models: modelFilter)
         }
     }
 }
