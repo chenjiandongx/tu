@@ -26,7 +26,8 @@ final class PricingEngine: @unchecked Sendable {
         lookup = table
     }
 
-    // Strips provider namespace prefix (after last /), date suffix (-YYYYMMDD), and -latest tag so variant strings collapse to a single pricing key. Idempotent — CacheStore+Writes also pre-normalizes at write time, which is safe.
+    // Collapses variant strings (prefix/-YYYYMMDD/-latest) to one pricing key.
+    // Idempotent — CacheStore+Writes pre-normalizes too, which is safe.
     static func normalize(_ model: String) -> String {
         var name = model.lowercased()
         if let slash = name.lastIndex(of: "/") {

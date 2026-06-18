@@ -200,7 +200,8 @@ private struct CodexFileParser {
         }
     }
 
-    // Precedence: per-event info > per-event metadata > per-session payload > fallback. Each branch non-empty checked because Codex sometimes emits model only at one layer.
+    // Precedence: info > metadata > payload > fallback. Each layer non-empty
+    // checked because Codex sometimes emits model at only one layer.
     private static func extractModel(from info: [String: Any], payload: [String: Any], fallback: String) -> String {
         if let m = info["model"] as? String, !m.isEmpty { return m }
         if let m = info["model_name"] as? String, !m.isEmpty { return m }
