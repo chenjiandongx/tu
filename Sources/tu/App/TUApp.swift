@@ -19,10 +19,12 @@ struct TUApp: App {
         .menuBarExtraStyle(.window)
 
         // Independent window (not a popover sheet, which closes on focus loss).
-        // LSUIElement apps have no main-menu bar, so WindowGroup is the entry
+        // `Window` (not `WindowGroup`) is single-instance — repeated clicks on
+        // "Settings..." focus the existing window instead of spawning new ones.
+        // LSUIElement apps have no main-menu bar, so this scene is the entry
         // point. Shares the viewModel with MenuBarExtra so both surfaces render
         // against one source of truth.
-        WindowGroup(id: SettingsWindow.id) {
+        Window("tu", id: SettingsWindow.id) {
             SettingsView()
                 .environment(viewModel)
         }
