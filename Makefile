@@ -6,8 +6,17 @@ INSTALL_DIR := /Applications
 RESOURCES   := Resources
 SCREENSHOT  := /tmp/$(APP_NAME)-screenshot.png
 
+VERSION_RAW := $(shell git describe --tags --always --dirty 2>/dev/null || echo 0.0.0)
+VERSION_TAG := $(patsubset v%,%,$(VERSION_RAW))
+# CFBundleShortVersionString requires numeric dotted form; fall back to 0.0.0
+# when no git tag exists (bare SHA output is non-numeric).
+VERSION     := $(shell echo "$(VERSION_TAG)" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$$' \
+    && echo "$(VERSION_TAG)" || echo 0.0.0)
+BUILD       := $(shell git rev-list --count HEAD 2>/dev/null || echo 0)
+GIT_SHA     := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
+
 .PHONY: help build install dev reload test check clean \
-        lint kill restart status screenshot sync-pricing
+        lint kill restart status screenshot sync-pricing generate-info-plist
 
 help: ## Show available targets
 	@echo ""
@@ -22,7 +31,7 @@ help: ## Show available targets
 build: ## Release build → .app bundle
 build: bundle
 
-bundle:
+bundle: generate-info-plist
 	swift build -c release
 	@mkdir -p $(BUILD_DIR)/$(BUNDLE)/Contents/MacOS
 	@mkdir -p $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/Icons
@@ -97,3 +106,8 @@ PRICING_FILE := Sources/tu/Resources/Pricing.json
 
 sync-pricing: ## Refresh Pricing.json from OpenRouter API (merge mode)
 	@python3 scripts/sync_pricing.py $(PRICING_FILE)
+
+generate-info-plist:
+	sed -e 's/__VERSION__/$(VERSION)/g' -e 's/__BUILD__/$(BUILD)/g' \
+		-e 's/__GIT_SHA__/$(GIT_SHA)/g' \
+		$(RESOURCES)/Info.plist.template > $(RESOURCES)/Info.plist
