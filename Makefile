@@ -38,9 +38,11 @@ bundle: generate-info-plist
 	cp $(BUILD_DIR)/$(APP_NAME) $(BUILD_DIR)/$(BUNDLE)/Contents/MacOS/$(APP_NAME)
 	cp $(RESOURCES)/Info.plist $(BUILD_DIR)/$(BUNDLE)/Contents/Info.plist
 	@printf 'APPL????' > $(BUILD_DIR)/$(BUNDLE)/Contents/PkgInfo
+	cp $(RESOURCES)/AppIcon/tu.icns $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/tu.icns
 	cp Sources/tu/Resources/Icons/*.svg $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/Icons/
 	cp Sources/tu/Resources/ModelNameRules.json $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/
 	cp Sources/tu/Resources/Pricing.json $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/
+	codesign --force --sign - $(BUILD_DIR)/$(BUNDLE)
 
 install: ## Build and copy to /Applications
 install: build
