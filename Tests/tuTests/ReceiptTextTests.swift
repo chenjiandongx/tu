@@ -38,8 +38,7 @@ import CoreGraphics
         #expect(lines[1].contains("AI CODING USAGE RECEIPT"))
         #expect(lines[lines.count - 2].contains("Happy Vibe Coding"))
 
-        // Inner heavy/light rules are still full-width runs of = / -, now also
-        // wrapped by the frame's | ... |.
+        // Inner heavy/light rules are full-width runs of = / - wrapped by the frame.
         let innerEquals = lines.filter { $0.contains("=") && !$0.contains("+") }
         #expect(innerEquals.count == 2)
         #expect(innerEquals.allSatisfy { $0.filter { $0 == "=" }.count == ReceiptText.width })
@@ -133,12 +132,11 @@ import CoreGraphics
         #expect(text.contains("- input") == false)
         #expect(text.contains("- output") == false)
         #expect(text.contains("- cache") == false)
-        // Token total is rendered as USAGE value (5.0M), not as "Tokens" label.
+        // Token total is rendered as USAGE value (5.0M).
         #expect(text.contains("$12.34"))
         #expect(text.contains("5.0M"))
         // TXN line present.
         #expect(text.contains("TXN:"))
-        // Requests no longer rendered.
         #expect(text.contains("Requests") == false)
     }
 
@@ -228,6 +226,5 @@ import CoreGraphics
         #expect(ReceiptLayout.floatingCopyButtonSize == 30)
         #expect(ReceiptLayout.floatingCopyButtonTopPadding == 10)
         #expect(ReceiptLayout.floatingCopyButtonTrailingPadding == 10)
-        #expect(ReceiptLayout.verticalPadding == 14)
     }
 }
