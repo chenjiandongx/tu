@@ -31,7 +31,7 @@ enum ReceiptText {
         inner.append(dotted(" - OUTPUT", WallColors.formatCost(receipt.outputCost)))
         inner.append(dotted(" - CACHE", WallColors.formatCost(receipt.cacheCost)))
         inner.append(rule("="))
-        inner.append(center("Happy Vibe Coding"))
+        inner.append(center("HAPPY VIBE CODING"))
 
         let border = "+" + String(repeating: "-", count: width + 2) + "+"
         var framed: [String] = [border]
