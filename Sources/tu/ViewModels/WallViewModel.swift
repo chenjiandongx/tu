@@ -301,15 +301,22 @@ final class WallViewModel {
         if selectedTab == .receipt {
             // Receipt tab scopes by Model picker only — agent filter intentionally
             // absent so the receipt always spans all CLIs.
-            // Prune stale picks so a narrowed time range can't yield an empty
-            // receipt when every selected model has no rows in the new bounds.
-            let scopedModelNames = Set(cache.availableModels(dateRange: bounds).map { $0.normalized })
-            let pruned = selectedModels.intersection(scopedModelNames)
-            if pruned != selectedModels {
-                selectedModels = pruned
-            }
-            let modelFilter = pruned.isEmpty ? nil : pruned
+            let modelFilter = selectedModels.isEmpty ? nil : selectedModels
             receipt = cache.receiptData(dateRange: bounds, models: modelFilter)
+
+            // Drop selected models that have no rows in the current bounds. If
+            // every pick is stale, fall back to "all models" so the receipt
+            // isn't blank.
+            if let filter = modelFilter {
+                let scoped = Set(receipt?.models.map(\.normalizedModel) ?? [])
+                let pruned = filter.intersection(scoped)
+                if pruned != filter {
+                    selectedModels = pruned
+                    if pruned.isEmpty {
+                        receipt = cache.receiptData(dateRange: bounds, models: nil)
+                    }
+                }
+            }
         }
     }
 }
