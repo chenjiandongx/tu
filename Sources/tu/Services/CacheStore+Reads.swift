@@ -319,24 +319,19 @@ extension CacheStore {
 
     // MARK: - Available models
 
-    func availableModels(dateRange: (start: String, end: String)? = nil) -> [(normalized: String, friendly: String)] {
+    func availableModels() -> [(normalized: String, friendly: String)] {
         queue.sync {
             guard self.db != nil else { return [] }
-            let dateFilter = dateRange.map { _ in "AND date >= ? AND date <= ?" } ?? ""
             let sql = """
                 SELECT normalized_model,
                        SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens)
                 FROM parsed_messages
-                WHERE normalized_model != '' \(dateFilter)
+                WHERE normalized_model != ''
                 GROUP BY normalized_model
                 ORDER BY SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) DESC
                 """
             guard let stmt = prepare(sql) else { return [] }
             defer { sqlite3_finalize(stmt) }
-            if let dateRange {
-                sqlite3_bind_text(stmt, 1, dateRange.start, -1, sqliteTransient)
-                sqlite3_bind_text(stmt, 2, dateRange.end, -1, sqliteTransient)
-            }
             var result: [(String, String)] = []
             while sqlite3_step(stmt) == SQLITE_ROW {
                 let n = String(cString: sqlite3_column_text(stmt, 0))

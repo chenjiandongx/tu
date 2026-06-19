@@ -8,10 +8,13 @@ struct ModelPricing: Codable, Sendable, Equatable {
     let cacheRead: Double
 
     func cost(input: Int, output: Int, cacheCreation: Int, cacheRead: Int) -> Double {
-        Double(input) * self.input
-            + Double(output) * self.output
-            + Double(cacheCreation) * self.cacheCreation
-            + Double(cacheRead) * self.cacheRead
+        inputCost(input) + outputCost(output) + cacheCost(creation: cacheCreation, read: cacheRead)
+    }
+
+    func inputCost(_ tokens: Int) -> Double { Double(tokens) * input }
+    func outputCost(_ tokens: Int) -> Double { Double(tokens) * output }
+    func cacheCost(creation: Int, read: Int) -> Double {
+        Double(creation) * cacheCreation + Double(read) * cacheRead
     }
 }
 

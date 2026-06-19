@@ -8,7 +8,14 @@ struct UsageReceipt: Sendable {
 
     struct ModelLine: Sendable {
         let modelName: String
+        let normalizedModel: String
         let totalTokens: Int
+
+        init(modelName: String, normalizedModel: String? = nil, totalTokens: Int) {
+            self.modelName = modelName
+            self.normalizedModel = normalizedModel ?? modelName
+            self.totalTokens = totalTokens
+        }
     }
     let generatedAt: Date
     let dateRange: DateRange?
