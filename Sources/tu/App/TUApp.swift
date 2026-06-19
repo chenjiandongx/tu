@@ -41,28 +41,31 @@ private struct MenuBarLabel: View {
 
     var body: some View {
         Image(nsImage: MenuBarIconImage.image(isActive: monitor.isActive))
-            .renderingMode(monitor.isActive ? .original : .template)
+            .renderingMode(.original)
             .resizable()
             .scaledToFit()
             .frame(width: 18, height: 18)
+            // Intentional: draw the status item as original-color NSImages.
+            // MenuBarExtra has repeatedly failed to retint custom template
+            // NSImages here, leaving the idle icon black on the dark menu bar.
+            // Keep idle explicitly white and active explicitly green.
             .animation(.easeInOut(duration: 0.2), value: monitor.isActive)
     }
 }
 
 private enum MenuBarIconImage {
-    private static let idle = makeImage(isActive: false)
-    private static let active = makeImage(isActive: true)
+    private static let idle = makeImage(color: .white)
+    private static let active = makeImage(color: .systemGreen)
 
     static func image(isActive: Bool) -> NSImage {
         isActive ? active : idle
     }
 
-    private static func makeImage(isActive: Bool) -> NSImage {
+    private static func makeImage(color baseColor: NSColor) -> NSImage {
         let size = NSSize(width: 18, height: 18)
         return NSImage(size: size, flipped: false) { _ in
             NSGraphicsContext.current?.imageInterpolation = .high
 
-            let baseColor = isActive ? NSColor.systemGreen : NSColor.black
             let center = NSPoint(x: 9, y: 9)
             let radius: CGFloat = 8.25
             let rect = NSRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
