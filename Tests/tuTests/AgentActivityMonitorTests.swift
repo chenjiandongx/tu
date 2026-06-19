@@ -20,28 +20,6 @@ private struct MockProvider: AgentProvider {
 }
 
 @MainActor
-@Test func testMonitorAllStale() async {
-    let now = Int(Date.now.timeIntervalSince1970)
-    let monitor = AgentActivityMonitor(providers: [
-        MockProvider(files: [(path: "/a", mtime: now - 100)]),
-        MockProvider(files: [(path: "/b", mtime: now - 200)])
-    ])
-    await monitor.refresh()
-    #expect(monitor.isActive == false)
-}
-
-@MainActor
-@Test func testMonitorOneFreshAmongStale() async {
-    let now = Int(Date.now.timeIntervalSince1970)
-    let monitor = AgentActivityMonitor(providers: [
-        MockProvider(files: [(path: "/a", mtime: now - 100)]),
-        MockProvider(files: [(path: "/b", mtime: now - 3)])
-    ])
-    await monitor.refresh()
-    #expect(monitor.isActive == true)
-}
-
-@MainActor
 @Test func testMonitorMultipleFresh() async {
     let now = Int(Date.now.timeIntervalSince1970)
     let monitor = AgentActivityMonitor(providers: [

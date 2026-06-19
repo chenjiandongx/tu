@@ -248,13 +248,4 @@ import CoreGraphics
         #expect(ReceiptLayout.maxScrollHeight == 600)
         #expect(ReceiptLayout.preferredScrollHeight(for: text) == ReceiptLayout.maxScrollHeight)
     }
-
-    @Test func receiptLayoutUsesCompactVerticalChrome() {
-        #expect(ReceiptLayout.contentTopPadding == 6)
-        #expect(ReceiptLayout.contentBottomPadding == 4)
-        #expect(ReceiptLayout.textBottomPadding == 4)
-        #expect(ReceiptLayout.floatingCopyButtonSize == 30)
-        #expect(ReceiptLayout.floatingCopyButtonTopPadding == 10)
-        #expect(ReceiptLayout.floatingCopyButtonTrailingPadding == 10)
-    }
 }

@@ -14,14 +14,14 @@ private func makeFormatters() -> (full: ISO8601DateFormatter, basic: ISO8601Date
     let fmt = makeFormatters()
     let result = parseTimestamp("2026-06-05T12:00:00.000Z", formatterFull: fmt.full, formatterBasic: fmt.basic)
     #expect(result != nil)
-    #expect(result?.timestamp ?? 0 > 0)
+    #expect(result?.timestamp == 1_780_660_800.0)
 }
 
 @Test func testParseTimestampBasicISO8601() {
     let fmt = makeFormatters()
     let result = parseTimestamp("2026-06-05T12:00:00Z", formatterFull: fmt.full, formatterBasic: fmt.basic)
     #expect(result != nil)
-    #expect(result?.timestamp ?? 0 > 0)
+    #expect(result?.timestamp == 1_780_660_800.0)
 }
 
 @Test func testParseTimestampDoubleSeconds() {
