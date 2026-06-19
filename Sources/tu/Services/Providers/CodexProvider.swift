@@ -7,13 +7,21 @@ struct CodexProvider: AgentProvider {
     // Hardcoded independently of sessionsBaseURL to mirror upstream's independent
     // SESSIONS_SUBDIR / ARCHIVED_SESSIONS_SUBDIR constants in codex-rs/core/src/rollout/mod.rs.
     private let archivedSessionsBaseURL: URL
+    // Newer Codex (>= 0.127) maintains ~/.codex/session_index.jsonl as the
+    // authoritative title index; rollout-internal thread_name_updated events
+    // were dropped from new versions. sessionsBaseURL/../session_index.jsonl
+    // by convention; injectable for tests.
+    private let sessionIndexURL: URL
 
     init(
         sessionsBaseURL: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/sessions"),
-        archivedSessionsBaseURL: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/archived_sessions")
+        archivedSessionsBaseURL: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/archived_sessions"),
+        sessionIndexURL: URL? = nil
     ) {
         self.sessionsBaseURL = sessionsBaseURL
         self.archivedSessionsBaseURL = archivedSessionsBaseURL
+        self.sessionIndexURL = sessionIndexURL
+            ?? sessionsBaseURL.deletingLastPathComponent().appendingPathComponent("session_index.jsonl")
     }
 
     var isAvailable: Bool {
@@ -22,6 +30,11 @@ struct CodexProvider: AgentProvider {
 
     func enumerateFiles() -> [(path: String, mtime: Int)] {
         JSONLEnumeration.collect(in: sessionsBaseURL) + JSONLEnumeration.collect(in: archivedSessionsBaseURL)
+    }
+
+    func enumerateSessionMetaFiles() -> [(path: String, mtime: Int)] {
+        guard FileManager.default.fileExists(atPath: sessionIndexURL.path) else { return [] }
+        return [(path: sessionIndexURL.path, mtime: sessionIndexURL.fileMtime)]
     }
 
     // Archived rollouts are excluded from the active set: Codex's rename(2)-based
@@ -44,6 +57,110 @@ struct CodexProvider: AgentProvider {
             }
         }
         return allMessages
+    }
+
+    func parseSessionMeta(_ files: [(path: String, mtime: Int)]) async throws -> [SessionMeta] {
+        var latest: [String: SessionMeta] = [:]
+
+        // Legacy source: rollout-internal thread_name_updated event_msg rows.
+        // Covers older Codex versions and any archived sessions that predate the
+        // session_index.jsonl migration.
+        await withTaskGroup(of: [SessionMeta].self) { group in
+            for file in files {
+                group.addTask { CodexSessionTitleScanner.scan(URL(fileURLWithPath: file.path)) }
+            }
+            for await partial in group {
+                for meta in partial {
+                    if let existing = latest[meta.sessionId], existing.capturedAt >= meta.capturedAt {
+                        continue
+                    }
+                    latest[meta.sessionId] = meta
+                }
+            }
+        }
+
+        // Authoritative source for newer Codex: ~/.codex/session_index.jsonl.
+        // Always overwrite legacy-derived titles for the same session_id —
+        // the index is maintained by the current Codex version and reflects
+        // user-visible thread names.
+        for meta in CodexSessionIndexScanner.scan(sessionIndexURL) {
+            latest[meta.sessionId] = meta
+        }
+
+        return Array(latest.values)
+    }
+}
+
+private enum CodexSessionTitleScanner {
+    static func scan(_ fileURL: URL) -> [SessionMeta] {
+        // Fallback id when the file lacks a session_meta row: rollout files are
+        // named <sessionId>.jsonl, so the stem uniquely identifies the session.
+        var sessionId = fileURL.deletingPathExtension().lastPathComponent
+        var results: [SessionMeta] = []
+        JSONLEnumeration.forEachLine(in: fileURL) { lineData in
+            guard let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] else { return }
+            if let meta = processLine(json, sessionId: &sessionId) {
+                results.append(meta)
+            }
+        }
+        return results
+    }
+
+    private static func processLine(_ json: [String: Any], sessionId: inout String) -> SessionMeta? {
+        let type = json["type"] as? String ?? ""
+
+        if type == "session_meta",
+           let payload = json["payload"] as? [String: Any],
+           let id = payload["id"] as? String {
+            sessionId = id
+        }
+
+        guard type == "event_msg",
+              let payload = json["payload"] as? [String: Any],
+              payload["type"] as? String == "thread_name_updated",
+              let threadName = payload["thread_name"] as? String,
+              !threadName.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+
+        guard let parsed = parseTimestamp(
+            json["timestamp"],
+            formatterFull: TimestampFormatters.full,
+            formatterBasic: TimestampFormatters.basic
+        ) else { return nil }
+
+        return SessionMeta(sessionId: sessionId, agent: .codex, title: threadName, capturedAt: parsed.timestamp)
+    }
+}
+
+// Reads ~/.codex/session_index.jsonl — the title index newer Codex versions
+// (>= 0.127) maintain alongside the rollout files. One JSON object per line:
+//   {"id": "<uuid>", "thread_name": "<title>", "updated_at": "<iso8601>"}
+// Authoritative for current Codex; overrides legacy thread_name_updated titles.
+private enum CodexSessionIndexScanner {
+    static func scan(_ indexURL: URL) -> [SessionMeta] {
+        var results: [SessionMeta] = []
+        JSONLEnumeration.forEachLine(in: indexURL) { lineData in
+            if let meta = parseLine(lineData) {
+                results.append(meta)
+            }
+        }
+        return results
+    }
+
+    private static func parseLine(_ lineData: Data) -> SessionMeta? {
+        guard lineData.count > 10,
+              let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] else { return nil }
+
+        guard let id = json["id"] as? String, !id.isEmpty else { return nil }
+        guard let threadName = json["thread_name"] as? String,
+              !threadName.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+
+        guard let parsed = parseTimestamp(
+            json["updated_at"],
+            formatterFull: TimestampFormatters.full,
+            formatterBasic: TimestampFormatters.basic
+        ) else { return nil }
+
+        return SessionMeta(sessionId: id, agent: .codex, title: threadName, capturedAt: parsed.timestamp)
     }
 }
 

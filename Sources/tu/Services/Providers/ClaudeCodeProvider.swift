@@ -36,6 +36,57 @@ struct ClaudeCodeProvider: AgentProvider {
         }
         return results
     }
+
+    func parseSessionMeta(_ files: [(path: String, mtime: Int)]) async throws -> [SessionMeta] {
+        // Claude emits multiple ai-title rows per session as the title is rewritten;
+        // each session lives in its own JSONL so cross-file dedup is unnecessary,
+        // but we keep the accumulator to tolerate any stray cross-file collisions.
+        var latest: [String: SessionMeta] = [:]
+        await withTaskGroup(of: [SessionMeta].self) { group in
+            for file in files {
+                let path = file.path
+                let mtime = TimeInterval(file.mtime)
+                group.addTask { SessionTitleScanner.scan(URL(fileURLWithPath: path), fileMtime: mtime) }
+            }
+            for await partial in group {
+                for meta in partial {
+                    if let existing = latest[meta.sessionId], existing.capturedAt >= meta.capturedAt {
+                        continue
+                    }
+                    latest[meta.sessionId] = meta
+                }
+            }
+        }
+        return Array(latest.values)
+    }
+}
+
+private enum SessionTitleScanner {
+    // ai-title rows carry no timestamp; the file mtime is the closest proxy for
+    // "when this title was captured". Within a file, last-line-wins (Claude
+    // rewrites titles over time so the final row is the most recent).
+    static func scan(_ fileURL: URL, fileMtime: TimeInterval) -> [SessionMeta] {
+        var lastPerSession = [String: SessionMeta]()
+        JSONLEnumeration.forEachLine(in: fileURL) { lineData in
+            if let parsed = parseTitleLine(lineData, fileMtime: fileMtime) {
+                lastPerSession[parsed.sessionId] = parsed
+            }
+        }
+        return Array(lastPerSession.values)
+    }
+
+    private static func parseTitleLine(_ lineData: Data, fileMtime: TimeInterval) -> SessionMeta? {
+        guard lineData.count > 30,
+              let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
+              json["type"] as? String == "ai-title" else { return nil }
+
+        guard let title = json["aiTitle"] as? String,
+              !title.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+
+        guard let sessionId = json["sessionId"] as? String, !sessionId.isEmpty else { return nil }
+
+        return SessionMeta(sessionId: sessionId, agent: .claudeCode, title: title, capturedAt: fileMtime)
+    }
 }
 
 private enum FileParser {
