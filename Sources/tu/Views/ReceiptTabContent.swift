@@ -2,10 +2,11 @@ import SwiftUI
 
 struct ReceiptTabContent: View {
     @Environment(WallViewModel.self) private var vm
+    @Environment(SettingsStore.self) private var settings
 
     var body: some View {
         if let receipt = vm.receipt {
-            let text = ReceiptText.render(receipt)
+            let text = ReceiptText.render(receipt, username: settings.username)
             ZStack(alignment: .topTrailing) {
                 ScrollView {
                     ReceiptView(text: text)
@@ -16,7 +17,7 @@ struct ReceiptTabContent: View {
                 .frame(height: ReceiptLayout.preferredScrollHeight(for: text))
 
                 Button {
-                    ReceiptExporter.copy(receipt: receipt)
+                    ReceiptExporter.copy(receipt: receipt, username: settings.username)
                 } label: {
                     Label("Copy", systemImage: "doc.on.doc")
                         .labelStyle(.iconOnly)
