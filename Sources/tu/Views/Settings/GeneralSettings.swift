@@ -2,11 +2,23 @@ import ServiceManagement
 import SwiftUI
 
 struct GeneralSettings: View {
+    @Environment(SettingsStore.self) private var settings
     @State private var launchAtLogin = false
     @State private var status: SMAppService.Status = .notRegistered
+    @State private var draftUsername = ""
 
     var body: some View {
         Form {
+            Section("Profile") {
+                TextField("Username", text: $draftUsername)
+                    .onSubmit {
+                        settings.updateUsername(draftUsername)
+                        draftUsername = settings.username
+                    }
+                Text("Letters, digits, _ and - only (max \(SettingsStore.maxUsernameLength)). Shown as @\(settings.username) on receipts.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Section("Startup") {
                 Toggle("Open at Login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, newValue in
@@ -20,7 +32,10 @@ struct GeneralSettings: View {
             }
         }
         .formStyle(.grouped)
-        .onAppear { refreshStatus() }
+        .onAppear {
+            refreshStatus()
+            draftUsername = settings.username
+        }
     }
 
     private func refreshStatus() {
