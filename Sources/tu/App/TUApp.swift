@@ -8,12 +8,14 @@ enum SettingsWindow {
 @main
 struct TUApp: App {
     @State private var viewModel = WallViewModel()
+    @State private var settings = SettingsStore()
     @State private var monitor = AgentActivityMonitor()
 
     var body: some Scene {
         MenuBarExtra {
             MenuBarView()
                 .environment(viewModel)
+                .environment(settings)
         } label: {
             MenuBarLabel(monitor: monitor)
         }
@@ -28,6 +30,7 @@ struct TUApp: App {
         Window("tu", id: SettingsWindow.id) {
             SettingsView()
                 .environment(viewModel)
+                .environment(settings)
         }
         .windowResizability(.contentSize)
     }

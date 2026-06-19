@@ -25,8 +25,15 @@ import CoreGraphics
         )
     }
 
+    // Defaulted username wrapper so existing render() callsites stay terse
+    // without bumping the parameter through every test that doesn't care
+    // about the User row.
+    private func renderText(_ receipt: UsageReceipt) -> String {
+        ReceiptText.render(receipt, username: SettingsStore.defaultUsername)
+    }
+
     @Test func renderHasHeaderFooterAndRules() {
-        let text = ReceiptText.render(makeReceipt())
+        let text = renderText(makeReceipt())
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
 
         // Outer frame: top and bottom borders are +---...---+.
@@ -48,7 +55,7 @@ import CoreGraphics
     }
 
     @Test func renderedReceiptRowsMatchFrameWidth() {
-        let text = ReceiptText.render(makeReceipt(
+        let text = renderText(makeReceipt(
             models: [UsageReceipt.ModelLine(modelName: "gpt-5", totalTokens: 1_234)],
             totalTokens: 1_234
         ))
@@ -59,7 +66,7 @@ import CoreGraphics
     }
 
     @Test func dottedRowFitsWidthWhenLabelAndValueAreShort() {
-        let text = ReceiptText.render(makeReceipt(
+        let text = renderText(makeReceipt(
             models: [UsageReceipt.ModelLine(modelName: "gpt-5", totalTokens: 1_234)]
         ))
         // Model rows are indented as " - gpt-5".
@@ -76,7 +83,7 @@ import CoreGraphics
     @Test func dottedRowOverflowsWhenLabelAndValueExceedWidth() {
         // Label is " - " (3 chars) + name; needs to overflow the inner width.
         let longName = String(repeating: "x", count: 50)
-        let text = ReceiptText.render(makeReceipt(
+        let text = renderText(makeReceipt(
             models: [UsageReceipt.ModelLine(modelName: longName, totalTokens: 50)]
         ))
         let modelLine = text.split(separator: "\n").first { $0.contains(longName) }
@@ -93,7 +100,7 @@ import CoreGraphics
             UsageReceipt.ModelLine(modelName: "beta", totalTokens: 200),
             UsageReceipt.ModelLine(modelName: "gamma", totalTokens: 300)
         ]
-        let text = ReceiptText.render(makeReceipt(models: models))
+        let text = renderText(makeReceipt(models: models))
         let alphaRange = text.range(of: "alpha")
         let betaRange = text.range(of: "beta")
         let gammaRange = text.range(of: "gamma")
@@ -105,7 +112,7 @@ import CoreGraphics
     }
 
     @Test func summaryBlockContainsAllKeyRows() {
-        let text = ReceiptText.render(makeReceipt(
+        let text = renderText(makeReceipt(
             totalTokens: 5_000_000,
             totalRequests: 423,
             totalCost: 12.34,
@@ -142,7 +149,7 @@ import CoreGraphics
 
     @Test func dateRowUsesReceiptDateWithoutTime() {
         let receipt = makeReceipt()
-        let text = ReceiptText.render(receipt)
+        let text = renderText(receipt)
         // generatedAt = 1700000000 = 2023-11-14 22:13:20 UTC. Local TZ shifts
         // the day ±1, but year-month is stable across all TZs.
         #expect(text.contains("2023/11"))
@@ -150,7 +157,7 @@ import CoreGraphics
     }
 
     @Test func userRowAppearsBetweenTxnAndDate() {
-        let lines = ReceiptText.render(makeReceipt())
+        let lines = renderText(makeReceipt())
             .split(separator: "\n", omittingEmptySubsequences: false)
             .map(String.init)
 
@@ -163,14 +170,36 @@ import CoreGraphics
             return
         }
 
-        #expect(lines[userIndex].contains("@mandochen"))
+        #expect(lines[userIndex].contains("@vibe-coder"))
         #expect(txnIndex < userIndex)
         #expect(userIndex < dateIndex)
     }
 
+    @Test func renderUsesCustomUsername() {
+        let text = ReceiptText.render(makeReceipt(), username: "alice")
+        let userLine = text.split(separator: "\n").first { $0.contains("User:") }
+        #expect(userLine?.contains("@alice") == true)
+    }
+
+    @Test func renderAutoPrependsAtSign() {
+        let text = ReceiptText.render(makeReceipt(), username: "bob")
+        let userLine = text.split(separator: "\n").first { $0.contains("User:") }
+        #expect(userLine?.contains("@bob") == true)
+        #expect(userLine?.contains("@@") == false)
+    }
+
+    @Test func sanitizeStripsIllegalChars() {
+        #expect(SettingsStore.sanitize("Al ice!@#") == "Alice")
+        #expect(SettingsStore.sanitize("a_b-c") == "a_b-c")
+    }
+
+    @Test func sanitizeTruncatesToMaxLength() {
+        #expect(SettingsStore.sanitize(String(repeating: "a", count: 50)).count == SettingsStore.maxUsernameLength)
+    }
+
     @Test func dateRowUsesSingleSelectedDate() {
         let receipt = makeReceipt(dateRange: UsageReceipt.DateRange(start: "2026-06-19", end: "2026-06-19"))
-        let text = ReceiptText.render(receipt)
+        let text = renderText(receipt)
 
         #expect(text.contains("Date:"))
         #expect(text.contains("2026/06/19"))
@@ -180,14 +209,14 @@ import CoreGraphics
 
     @Test func dateRowUsesSelectedDateRange() {
         let receipt = makeReceipt(dateRange: UsageReceipt.DateRange(start: "2026-06-19", end: "2026-06-20"))
-        let text = ReceiptText.render(receipt)
+        let text = renderText(receipt)
 
         #expect(text.contains("2026/06/19 - 2026/06/20"))
         #expect(text.contains("2026-06-19") == false)
     }
 
     @Test func txnIdIsHexWithDash() {
-        let text = ReceiptText.render(makeReceipt())
+        let text = renderText(makeReceipt())
         // TXN line: "TXN: XXXX-XXXX" where X is uppercase hex.
         let txnLine = text.split(separator: "\n").first { $0.contains("TXN:") }
         #expect(txnLine != nil)
@@ -196,7 +225,7 @@ import CoreGraphics
     }
 
     @Test func receiptScrollHeightFitsSingleModelTextWithoutClipping() {
-        let text = ReceiptText.render(makeReceipt(
+        let text = renderText(makeReceipt(
             models: [UsageReceipt.ModelLine(modelName: "gpt-5", totalTokens: 1_234)],
             totalTokens: 1_234,
             totalCost: 0.01,
@@ -214,7 +243,7 @@ import CoreGraphics
         let models = (1...80).map {
             UsageReceipt.ModelLine(modelName: "model-\($0)", totalTokens: $0 * 100)
         }
-        let text = ReceiptText.render(makeReceipt(models: models, totalTokens: 324_000))
+        let text = renderText(makeReceipt(models: models, totalTokens: 324_000))
 
         #expect(ReceiptLayout.preferredScrollHeight(for: text) == ReceiptLayout.maxScrollHeight)
     }

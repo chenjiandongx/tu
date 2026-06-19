@@ -2,7 +2,6 @@ import Foundation
 
 enum ReceiptText {
     static let width = 48
-    private static let username = "@mandochen"
 
     private static let generatedDateFormatter: DateFormatter = {
         let f = DateFormatter()
@@ -11,12 +10,12 @@ enum ReceiptText {
         return f
     }()
 
-    static func render(_ receipt: UsageReceipt) -> String {
+    static func render(_ receipt: UsageReceipt, username: String) -> String {
         var inner: [String] = []
         inner.append(center("AI CODING USAGE RECEIPT"))
         inner.append(rule("="))
         inner.append("TXN: \(txnID(from: receipt.generatedAt))")
-        inner.append(dotted("User:", username))
+        inner.append(dotted("User:", "@\(username)"))
         inner.append(dotted("Date:", displayDate(for: receipt)))
         inner.append(rule("-"))
         inner.append(rightHeader("TOKENS"))

@@ -19,7 +19,7 @@ import AppKit
         totalRequests: 1
     )
 
-    ReceiptExporter.copy(receipt: receipt)
+    ReceiptExporter.copy(receipt: receipt, username: SettingsStore.defaultUsername)
 
-    #expect(NSPasteboard.general.string(forType: .string) == ReceiptText.render(receipt))
+    #expect(NSPasteboard.general.string(forType: .string) == ReceiptText.render(receipt, username: SettingsStore.defaultUsername))
 }
