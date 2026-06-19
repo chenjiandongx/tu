@@ -14,9 +14,8 @@ final class SettingsStore {
     // context (incl. tests) without crossing the main actor.
     private nonisolated static let allowed = CharacterSet(
         charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")
-    // Receipt inner width is 48; "User:" (5) + "@" (1) + dots leave ~42.
-    // 20 matches common handle limits and leaves ~22 dots of fill, visually
-    // consistent with sibling rows like Date:.
+    // Keep handle short enough that the dotted User row stays visually
+    // consistent with sibling rows (Date:, etc.) on the 48-char receipt.
     nonisolated static let maxUsernameLength = 20
     nonisolated static let defaultUsername = "vibe-coder"
 
