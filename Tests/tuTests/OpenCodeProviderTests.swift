@@ -185,9 +185,13 @@ private func assistantRow(id: String, sessionId: String, modelID: String,
     let dir = makeTempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
 
+    // Production units: message.time_updated is milliseconds (matches the real
+    // opencode.db schema), and `since` arrives in seconds (file_scan_log.scanned_at
+    // is set via Date.now.timeIntervalSince1970). The provider must convert before
+    // binding or the WHERE silently matches every row.
     let rows = [
-        assistantRow(id: "old", sessionId: "s1", modelID: "m", input: 100, output: 10, updatedAt: 100),
-        assistantRow(id: "new", sessionId: "s1", modelID: "m", input: 200, output: 20, updatedAt: 200)
+        assistantRow(id: "old", sessionId: "s1", modelID: "m", input: 100, output: 10, updatedAt: 1_000_000),
+        assistantRow(id: "new", sessionId: "s1", modelID: "m", input: 200, output: 20, updatedAt: 2_000_000)
     ]
     _ = try makeOpenCodeDB(at: dir, messages: rows)
 
@@ -196,7 +200,8 @@ private func assistantRow(id: String, sessionId: String, modelID: String,
     let allMessages = try await provider.parseFiles(provider.enumerateFiles())
     #expect(allMessages.count == 2)
 
-    let sinceMessages = try provider.parseIncremental(since: 150)
+    // since=1500 seconds → 1_500_000 ms after conversion → only the 2_000_000 row matches.
+    let sinceMessages = try provider.parseIncremental(since: 1500)
     #expect(sinceMessages.count == 1)
     #expect(sinceMessages[0].dedupKey == "new")
     #expect(sinceMessages[0].inputTokens == 200)
