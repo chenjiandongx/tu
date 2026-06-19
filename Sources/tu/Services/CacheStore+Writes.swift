@@ -131,11 +131,17 @@ extension CacheStore {
             }
 
             rebuildAggregates(agent: agent)
-            markFilesScanned(changedFiles, agent: agent)
+            markFilesScannedUnlocked(changedFiles, agent: agent)
         }
     }
 
     func markFilesScanned(_ files: [(path: String, mtime: Int)], agent: Agent) {
+        queue.sync {
+            markFilesScannedUnlocked(files, agent: agent)
+        }
+    }
+
+    private func markFilesScannedUnlocked(_ files: [(path: String, mtime: Int)], agent: Agent) {
         let sql = "INSERT OR REPLACE INTO file_scan_log (path, agent, mtime, scanned_at) VALUES (?, ?, ?, ?)"
         guard let stmt = prepare(sql) else { return }
         defer { sqlite3_finalize(stmt) }
@@ -148,6 +154,30 @@ extension CacheStore {
             sqlite3_bind_int64(stmt, 4, Int64(now))
             sqlite3_step(stmt)
             sqlite3_reset(stmt)
+        }
+    }
+
+    func insertSessionMeta(_ meta: [SessionMeta]) {
+        guard !meta.isEmpty else { return }
+        queue.sync {
+            let sql = """
+                INSERT INTO session_meta (session_id, agent, title, captured_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(session_id, agent) DO UPDATE SET
+                    title = excluded.title,
+                    captured_at = excluded.captured_at
+                WHERE excluded.captured_at >= session_meta.captured_at
+                """
+            guard let stmt = prepare(sql) else { return }
+            defer { sqlite3_finalize(stmt) }
+            for row in meta {
+                sqlite3_bind_text(stmt, 1, row.sessionId, -1, sqliteTransient)
+                sqlite3_bind_text(stmt, 2, row.agent.rawValue, -1, sqliteTransient)
+                sqlite3_bind_text(stmt, 3, row.title, -1, sqliteTransient)
+                sqlite3_bind_double(stmt, 4, row.capturedAt)
+                sqlite3_step(stmt)
+                sqlite3_reset(stmt)
+            }
         }
     }
 }

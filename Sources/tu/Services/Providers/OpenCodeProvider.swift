@@ -29,8 +29,8 @@ struct OpenCodeProvider: AgentProvider {
         let walURL = dataBaseURL.appendingPathComponent("opencode.db-wal")
 
         guard fm.fileExists(atPath: dbURL.path) else { return [] }
-        let dbMtime = fileMtime(dbURL)
-        let walMtime = fm.fileExists(atPath: walURL.path) ? fileMtime(walURL) : 0
+        let dbMtime = dbURL.fileMtime
+        let walMtime = fm.fileExists(atPath: walURL.path) ? walURL.fileMtime : 0
         return [(path: dbURL.path, mtime: max(dbMtime, walMtime))]
     }
 
@@ -52,6 +52,35 @@ struct OpenCodeProvider: AgentProvider {
     func parseIncremental(since: Int) throws -> [AssistantMessage] {
         let dbURL = dataBaseURL.appendingPathComponent("opencode.db")
         return parseSQLite(dbURL, since: since).map(\.msg)
+    }
+
+    func parseSessionMeta(_ files: [(path: String, mtime: Int)]) async throws -> [SessionMeta] {
+        let dbURL = dataBaseURL.appendingPathComponent("opencode.db")
+        guard FileManager.default.fileExists(atPath: dbURL.path) else { return [] }
+        return readSessionTitles(dbURL)
+    }
+
+    private func readSessionTitles(_ dbURL: URL) -> [SessionMeta] {
+        var db: OpaquePointer?
+        let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX
+        guard sqlite3_open_v2(dbURL.path, &db, flags, nil) == SQLITE_OK, let db else { return [] }
+        defer { sqlite3_close(db) }
+
+        let sql = "SELECT id, title, time_updated FROM session WHERE title != ''"
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
+        defer { sqlite3_finalize(stmt) }
+
+        var results: [SessionMeta] = []
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            guard let idPtr = sqlite3_column_text(stmt, 0),
+                  let titlePtr = sqlite3_column_text(stmt, 1) else { continue }
+            let id = String(cString: idPtr)
+            let title = String(cString: titlePtr)
+            let capturedAt = TimeInterval(sqlite3_column_int64(stmt, 2))
+            results.append(SessionMeta(sessionId: id, agent: .openCode, title: title, capturedAt: capturedAt))
+        }
+        return results
     }
 
     // MARK: - SQLite Parsing
@@ -147,11 +176,5 @@ struct OpenCodeProvider: AgentProvider {
         }
 
         return messages
-    }
-
-    // MARK: - Helpers
-
-    private func fileMtime(_ url: URL) -> Int {
-        Int((try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate?.timeIntervalSince1970 ?? 0)
     }
 }

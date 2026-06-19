@@ -537,9 +537,13 @@ import SQLite3
     #expect(result["2026-06-05"]?.perAgentBreakdown[.codex]?.activeHours == 2)
 }
 
-// Pinned to detect accidental schemaSQL whitespace changes that would wipe user caches.
+// Pinned to detect accidental schemaSQL whitespace changes that would wipe
+// user caches. When schemaSQL changes, recompute the FNV-1a hash and update:
+//   $ swift -e 'let s = "..."; var h: UInt32 = 2166136261; for b in s.utf8 { h ^= UInt32(b); h &*= 16777619 }; print(Int32(bitPattern: h))'
+// (paste the new schemaSQL as `s`). See CacheStore.schemaVersion for the
+// actual algorithm.
 @Test func testSchemaVersionIsPinned() {
-    #expect(CacheStore.schemaVersion == 779512341)
+    #expect(CacheStore.schemaVersion == -1007684904)
 }
 
 // Simulates an upgrade from a previous schema version: seed a real file DB,
