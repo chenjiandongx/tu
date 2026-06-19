@@ -1,5 +1,19 @@
 import SwiftUI
 
+enum ModelPaneLayout {
+    static let rowHeight: CGFloat = 28
+    static let headerHeight: CGFloat = 24
+    static let maxVisibleRows = ProjectPaneLayout.maxVisibleRows
+
+    static func listScrollHeight(rowCount: Int) -> CGFloat {
+        rowHeight * CGFloat(min(max(rowCount, 1), maxVisibleRows))
+    }
+
+    static func listContentHeight(rowCount: Int) -> CGFloat {
+        headerHeight + listScrollHeight(rowCount: rowCount)
+    }
+}
+
 struct ModelListView: View {
     let stats: [ModelUsage]
 
@@ -21,9 +35,9 @@ struct ModelListView: View {
                         }
                     }
                 }
-                .frame(maxHeight: 288)
+                .frame(height: ModelPaneLayout.listScrollHeight(rowCount: stats.count))
             }
-            .frame(maxHeight: 300)
+            .frame(height: ModelPaneLayout.listContentHeight(rowCount: stats.count))
         }
     }
 

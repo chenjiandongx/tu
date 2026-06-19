@@ -1,7 +1,40 @@
 import SwiftUI
 
+enum ProjectPaneLayout {
+    static let maxContentHeight: CGFloat = 444
+    static let rowHeight: CGFloat = 28
+    static let projectHeaderHeight: CGFloat = 24
+    static let sessionHeaderHeight: CGFloat = 22
+    static let maxVisibleRows = 15
+
+    static var maxScrollHeight: CGFloat {
+        rowHeight * CGFloat(maxVisibleRows)
+    }
+
+    static func scrollHeight(rowCount: Int) -> CGFloat {
+        rowHeight * CGFloat(min(max(rowCount, 1), maxVisibleRows))
+    }
+
+    static func contentHeight(rowCount: Int, chromeHeight: CGFloat) -> CGFloat {
+        min(maxContentHeight, chromeHeight + scrollHeight(rowCount: rowCount))
+    }
+
+    static func listScrollHeight(rowCount: Int) -> CGFloat {
+        scrollHeight(rowCount: rowCount)
+    }
+
+    static func listContentHeight(rowCount: Int) -> CGFloat {
+        contentHeight(rowCount: rowCount, chromeHeight: projectHeaderHeight)
+    }
+
+    static func drillDownRowCount(projectRowCount: Int, sessionRowCount: Int) -> Int {
+        max(projectRowCount, sessionRowCount)
+    }
+}
+
 struct ProjectListView: View {
     let stats: [ProjectUsage]
+    let onTap: (ProjectUsage) -> Void
 
     var body: some View {
         if stats.isEmpty {
@@ -20,9 +53,9 @@ struct ProjectListView: View {
                         }
                     }
                 }
-                .frame(maxHeight: 288)
+                .frame(height: ProjectPaneLayout.listScrollHeight(rowCount: stats.count))
             }
-            .frame(maxHeight: 300)
+            .frame(height: ProjectPaneLayout.listContentHeight(rowCount: stats.count))
         }
     }
 
@@ -51,8 +84,14 @@ struct ProjectListView: View {
                     .foregroundStyle(.secondary)
                     .frame(width: 68, alignment: .trailing)
             }
+
+            Image(systemName: "chevron.right")
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .onTapGesture { onTap(project) }
     }
 }
