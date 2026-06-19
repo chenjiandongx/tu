@@ -1,9 +1,13 @@
 import Foundation
 import Observation
+import os
 
 @MainActor
 @Observable
 final class WallViewModel {
+    static let logger = Logger(subsystem: "com.tu.app", category: "WallViewModel")
+    private static let maxSessionsPerProject = 20
+
     var wallData: WallData?
     var isLoading = false
     var errorMessage: String?
@@ -15,6 +19,8 @@ final class WallViewModel {
     var selectedTab: DisplayTab = .activity
     var projectStats: [ProjectUsage] = []
     var modelStats: [ModelUsage] = []
+    var drilledProjectPath: String?
+    private(set) var sessionsForProject: [SessionSummary] = []
     var hourlyData: [HourlyUsage] = []
     var receipt: UsageReceipt?
     // Receipt-tab filters. selectedModels = empty set means "all models".
@@ -109,34 +115,57 @@ final class WallViewModel {
         // provider's message wins; multi-provider failure is rare and the
         // message names the agent so the source is unambiguous.
         for provider in providers where availableAgents.contains(provider.agent) {
-            let allFiles = provider.enumerateFiles()
-            let changedFiles = cache.changedFiles(allFiles: allFiles, agent: provider.agent)
-            let deletedFiles = cache.deletedFiles(allFiles: allFiles, agent: provider.agent)
+            let messageFiles = provider.enumerateFiles()
+            let metadataFiles = provider.enumerateSessionMetaFiles()
+            let changedFiles = cache.changedFiles(allFiles: messageFiles, agent: provider.agent)
+            let changedMetadataFiles = cache.changedFiles(allFiles: metadataFiles, agent: provider.agent)
+            let deletedFiles = cache.deletedFiles(
+                allFiles: messageFiles + metadataFiles,
+                agent: provider.agent
+            )
 
-            if changedFiles.isEmpty && deletedFiles.isEmpty { continue }
+            if changedFiles.isEmpty && changedMetadataFiles.isEmpty && deletedFiles.isEmpty { continue }
 
-            do {
-                let messages: [AssistantMessage]
-                let fullReplace: Bool
+            // Deletions route through applyIncrementalUpdate so file_scan_log
+            // stays in sync. A metadata-only delete (rare; Codex rotates rather
+            // than removes) pays one redundant rebuildAggregates — cheaper than
+            // tracking file-kind through the apply path.
+            if !changedFiles.isEmpty || !deletedFiles.isEmpty {
+                do {
+                    let messages: [AssistantMessage]
+                    let fullReplace: Bool
 
-                if provider.supportsIncremental,
-                   let lastTime = cache.lastScanTime(agent: provider.agent) {
-                    messages = try provider.parseIncremental(since: lastTime)
-                    fullReplace = false
-                } else {
-                    messages = try await provider.parseFiles(changedFiles)
-                    fullReplace = true
+                    if provider.supportsIncremental,
+                       let lastTime = cache.lastScanTime(agent: provider.agent) {
+                        messages = try provider.parseIncremental(since: lastTime)
+                        fullReplace = false
+                    } else {
+                        messages = try await provider.parseFiles(changedFiles)
+                        fullReplace = true
+                    }
+
+                    cache.applyIncrementalUpdate(
+                        changedFiles: changedFiles,
+                        deletedFiles: deletedFiles,
+                        newMessages: messages,
+                        agent: provider.agent,
+                        fullReplace: fullReplace
+                    )
+                } catch {
+                    errorMessage = friendlyMessage(for: error, agent: provider.agent)
                 }
+            }
 
-                cache.applyIncrementalUpdate(
-                    changedFiles: changedFiles,
-                    deletedFiles: deletedFiles,
-                    newMessages: messages,
-                    agent: provider.agent,
-                    fullReplace: fullReplace
-                )
+            // Best-effort title extraction: failure must not fail the refresh or
+            // override the outer do/catch's friendly message for message parsing.
+            do {
+                let meta = try await provider.parseSessionMeta(changedFiles + changedMetadataFiles)
+                if !meta.isEmpty {
+                    cache.insertSessionMeta(meta)
+                }
+                cache.markFilesScanned(changedMetadataFiles, agent: provider.agent)
             } catch {
-                errorMessage = friendlyMessage(for: error, agent: provider.agent)
+                Self.logger.warning("session_meta extraction failed for \(provider.agent.rawValue): \(error.localizedDescription)")
             }
         }
 
@@ -199,6 +228,16 @@ final class WallViewModel {
     func changeTab(_ tab: DisplayTab) {
         selectedTab = tab
         rebuildTabData()
+    }
+
+    func openProjectSessions(_ path: String) {
+        drilledProjectPath = path
+        rebuildTabData()
+    }
+
+    func backToProjects() {
+        drilledProjectPath = nil
+        sessionsForProject = []
     }
 
     // Parallel fetch across all providers. Guards against re-entry (timer fires
@@ -294,6 +333,14 @@ final class WallViewModel {
         let bounds = selectedTimeRange.dateBounds()
         if selectedTab == .project {
             projectStats = cache.projectUsage(agent: agent, dateRange: bounds)
+            if let path = drilledProjectPath {
+                // sessionUsage returns sorted-by-startedAt-desc; cap at the 20
+                // most recent to bound the drill-down view height.
+                let all = cache.sessionUsage(agent: agent, dateRange: bounds, projectPath: path)
+                sessionsForProject = Array(all.prefix(Self.maxSessionsPerProject))
+            } else {
+                sessionsForProject = []
+            }
         }
         if selectedTab == .model {
             modelStats = cache.modelUsage(agent: agent, dateRange: bounds)

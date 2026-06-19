@@ -179,6 +179,31 @@ private final class IncrementalMockProvider: AgentProvider, @unchecked Sendable 
     }
 }
 
+private final class MetadataOnlyMockProvider: AgentProvider, @unchecked Sendable {
+    let agent: Agent = .codex
+    let isAvailable: Bool = true
+    let metaCounter = LockCounter()
+
+    func enumerateFiles() -> [(path: String, mtime: Int)] {
+        [(path: "/mock-session.jsonl", mtime: 100)]
+    }
+
+    func enumerateSessionMetaFiles() -> [(path: String, mtime: Int)] {
+        [(path: "/mock-session-index.jsonl", mtime: 200)]
+    }
+
+    func parseFiles(_ files: [(path: String, mtime: Int)]) async throws -> [AssistantMessage] {
+        []
+    }
+
+    func parseSessionMeta(_ files: [(path: String, mtime: Int)]) async throws -> [SessionMeta] {
+        metaCounter.increment()
+        return [
+            SessionMeta(sessionId: "s1", agent: .codex, title: "fresh title", capturedAt: 200)
+        ]
+    }
+}
+
 private func makeQuota(_ agent: QuotaAgent) -> SubscriptionQuota {
     SubscriptionQuota(credentialStatus: .valid, credentialMessage: nil,
                       success: true, tiers: [], extraUsage: nil,
@@ -254,4 +279,33 @@ private func makeQuota(_ agent: QuotaAgent) -> SubscriptionQuota {
     // lastScanTime for the agent — greater than the seed mtime of 100 and
     // non-zero. Pins that the dispatch is real, not a default-arg fallback.
     #expect(provider.lastSinceValue > 100)
+}
+
+@Test @MainActor func testRefreshLocalUpdatesSessionMetaWhenOnlyMetadataFileChanges() async {
+    let provider = MetadataOnlyMockProvider()
+    let cache = CacheStore(dbPath: ":memory:")
+    let seedMsg = AssistantMessage(
+        agent: .codex, date: "2026-06-05", hour: 10, sessionId: "s1",
+        projectPath: "/alpha", model: "gpt-5",
+        inputTokens: 100, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0,
+        dedupKey: "seed1", filePath: "/mock-session.jsonl", timestamp: 1000
+    )
+    cache.applyIncrementalUpdate(
+        changedFiles: [(path: "/mock-session.jsonl", mtime: 100)],
+        deletedFiles: [],
+        newMessages: [seedMsg],
+        agent: .codex,
+        fullReplace: true
+    )
+
+    let vm = WallViewModel(providers: [provider], cache: cache)
+    await vm.refreshLocal()
+
+    let sessions = cache.sessionUsage(agent: nil, dateRange: nil, projectPath: "/alpha")
+    #expect(provider.metaCounter.count == 1)
+    #expect(sessions.count == 1)
+    #expect(sessions[0].title == "fresh title")
+
+    await vm.refreshLocal()
+    #expect(provider.metaCounter.count == 1)
 }
