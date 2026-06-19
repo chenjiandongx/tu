@@ -1,5 +1,24 @@
 import SwiftUI
 
+enum DayDetailLayout {
+    enum Column {
+        case tokens
+        case requests
+        case cost
+
+        var title: String {
+            switch self {
+            case .tokens: "Tokens"
+            case .requests: "Reqs"
+            case .cost: "Cost"
+            }
+        }
+    }
+
+    static let columnExtraTrailingPadding: CGFloat = 32
+    static let columnSpacing: CGFloat = 10
+}
+
 // Detail panel for the selected heatmap day. Shows totals + per-agent
 // breakdown when filter is .all, otherwise a token-type breakdown.
 struct DayDetailView: View {
@@ -50,30 +69,30 @@ struct DayDetailView: View {
     }
 
     private func detailColumnHeaders() -> some View {
-        HStack(spacing: 10) {
-            colSlot("Tokens") { Text("Tokens") }
-            colSlot("Reqs") { Text("Reqs") }
-            colSlot("Cost") { Text("Cost") }
+        HStack(spacing: DayDetailLayout.columnSpacing) {
+            colSlot(.tokens) { Text(DayDetailLayout.Column.tokens.title) }
+            colSlot(.requests) { Text(DayDetailLayout.Column.requests.title) }
+            colSlot(.cost) { Text(DayDetailLayout.Column.cost.title) }
         }
         .font(.system(size: 11, weight: .regular, design: .monospaced))
         .foregroundStyle(.secondary)
     }
 
     private func detailColumns(tokens: Int, requests: Int, cost: Double) -> some View {
-        HStack(spacing: 10) {
-            colSlot("Tokens") {
+        HStack(spacing: DayDetailLayout.columnSpacing) {
+            colSlot(.tokens) {
                 HStack(spacing: 3) {
                     Circle().fill(.teal).frame(width: 4, height: 4)
                     Text(WallColors.formatCount(tokens))
                 }
             }
-            colSlot("Reqs") {
+            colSlot(.requests) {
                 HStack(spacing: 3) {
                     Circle().fill(.indigo).frame(width: 4, height: 4)
                     Text(WallColors.formatCount(requests))
                 }
             }
-            colSlot("Cost") {
+            colSlot(.cost) {
                 HStack(spacing: 3) {
                     Circle().fill(.purple).frame(width: 4, height: 4)
                     Text(WallColors.formatCost(cost))
@@ -85,10 +104,11 @@ struct DayDetailView: View {
 
     // Hidden header-sized slot keeps columns aligned with detailColumnHeaders
     // without a shared Grid — content overlays the padded invisible header.
-    private func colSlot(_ header: String, content: () -> some View) -> some View {
-        Text(header)
+    // Extra trailing padding leaves room for currency values up to "$999.99".
+    private func colSlot(_ column: DayDetailLayout.Column, @ViewBuilder content: () -> some View) -> some View {
+        Text(column.title)
             .hidden()
-            .padding(.trailing, 24)
+            .padding(.trailing, DayDetailLayout.columnExtraTrailingPadding)
             .overlay(alignment: .leading) { content() }
     }
 

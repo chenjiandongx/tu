@@ -245,6 +245,7 @@ import CoreGraphics
         }
         let text = renderText(makeReceipt(models: models, totalTokens: 324_000))
 
+        #expect(ReceiptLayout.maxScrollHeight == 600)
         #expect(ReceiptLayout.preferredScrollHeight(for: text) == ReceiptLayout.maxScrollHeight)
     }
 

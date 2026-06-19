@@ -28,7 +28,18 @@ struct MenuBarView: View {
             case .activity:
                 tokenTabContent
             case .project:
-                ProjectListView(stats: vm.projectStats)
+                if let path = vm.drilledProjectPath {
+                    SessionsForProjectView(
+                        projectPath: path,
+                        stats: vm.sessionsForProject,
+                        projectRowCount: vm.projectStats.count,
+                        onBack: { vm.backToProjects() }
+                    )
+                } else {
+                    ProjectListView(stats: vm.projectStats) { project in
+                        vm.openProjectSessions(project.projectPath)
+                    }
+                }
             case .model:
                 ModelListView(stats: vm.modelStats)
             case .receipt:
