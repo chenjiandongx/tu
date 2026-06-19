@@ -42,9 +42,10 @@ extension CacheStore {
     func bindAgentOptionalDateRange(
         _ stmt: OpaquePointer?,
         agent: Agent?,
-        dateRange: (start: String, end: String)?
+        dateRange: (start: String, end: String)?,
+        startingAt start: Int32 = 1
     ) {
-        var bindIndex: Int32 = 1
+        var bindIndex: Int32 = start
         if let agent {
             sqlite3_bind_text(stmt, bindIndex, agent.rawValue, -1, sqliteTransient)
             bindIndex += 1
@@ -58,14 +59,17 @@ extension CacheStore {
     }
 
     // Caller appends to a SQL string that already has a WHERE clause.
+    // `alias` prefixes column names (e.g. "pm.") when the query joins tables
+    // that share `agent` / `date` column names.
     func agentDateRangeFilter(
         agent: Agent?,
-        dateRange: (start: String, end: String)?
+        dateRange: (start: String, end: String)?,
+        alias: String = ""
     ) -> String? {
         guard agent != nil || dateRange != nil else { return nil }
         var parts: [String] = []
-        if agent != nil { parts.append("agent = ?") }
-        if dateRange != nil { parts.append("date >= ? AND date <= ?") }
+        if agent != nil { parts.append("\(alias)agent = ?") }
+        if dateRange != nil { parts.append("\(alias)date >= ? AND \(alias)date <= ?") }
         return " AND " + parts.joined(separator: " AND ")
     }
 }
