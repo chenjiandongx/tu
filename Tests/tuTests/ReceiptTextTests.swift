@@ -36,7 +36,7 @@ import CoreGraphics
 
         // Header/footer rows live inside the frame, wrapped in "| ... |".
         #expect(lines[1].contains("AI CODING USAGE RECEIPT"))
-        #expect(lines[lines.count - 2].contains("Happy Vibe Coding"))
+        #expect(lines[lines.count - 2].contains("HAPPY VIBE CODING"))
 
         // Inner heavy/light rules are full-width runs of = / - wrapped by the frame.
         let innerEquals = lines.filter { $0.contains("=") && !$0.contains("+") }
