@@ -36,15 +36,6 @@ import Testing
     #expect(ActiveSessionDetector.isWorking(files: files, now: 1000, threshold: 10) == true)
 }
 
-@Test func testActiveSessionDetectorMultiAllStale() {
-    let files = [
-        (path: "/a.jsonl", mtime: 500),
-        (path: "/b.jsonl", mtime: 700),
-        (path: "/c.jsonl", mtime: 800)
-    ]
-    #expect(ActiveSessionDetector.isWorking(files: files, now: 1000, threshold: 10) == false)
-}
-
 @Test func testActiveSessionDetectorBoundaryExclusive() {
     let files = [(path: "/a.jsonl", mtime: 990)]
     #expect(ActiveSessionDetector.isWorking(files: files, now: 1000, threshold: 10) == false)

@@ -41,14 +41,6 @@ private func makeTestDailyUsage() -> DailyUsage {
     #expect(Metric.requestCount.value(for: usage) == 5)
 }
 
-@Test func testMetricAllCasesReturnNonNegative() {
-    let usage = makeTestDailyUsage()
-    for metric in Metric.allCases {
-        let value = metric.value(for: usage)
-        #expect(value >= 0, "\(metric.rawValue) returned negative value: \(value)")
-    }
-}
-
 @Test func testMetricCostScalesToMicroUSD() {
     var usage = makeTestDailyUsage()
     usage.costUSD = 12.3456

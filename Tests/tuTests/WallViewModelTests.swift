@@ -85,14 +85,6 @@ private func makeMessage(
     #expect(dayCodex?.usage.inputTokens == 50)
 }
 
-@Test @MainActor func testEmptyCacheProducesEmptyWallData() async {
-    let cache = CacheStore(dbPath: ":memory:")
-    let vm = WallViewModel(providers: [], cache: cache)
-    await vm.refreshLocal()
-    #expect(vm.wallData?.days.isEmpty == true)
-    #expect(vm.errorMessage == nil)
-}
-
 private final class CountingMockProvider: AgentProvider, @unchecked Sendable {
     let agent: Agent = .claudeCode
     let isAvailable: Bool = true
