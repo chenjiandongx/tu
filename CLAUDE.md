@@ -38,7 +38,7 @@ make restart        # Restart the app
 - Cache DB is fully rebuildable from source files; schema changes go directly in `createSchema()` without migration
 - Comments explain **why**, not **what**: drop inline WHAT-comments that restate the line below (e.g. `// Clamp x to stay within width`), keep rationale for non-obvious decisions (magic-number anchors, by-design defaults, domain filters, invariant guards, dedup precedence). `// MARK: -` is allowed as a structured Xcode jump-bar anchor, not a prose banner.
 - **Comments state invariants, not rot-prone pointers**: avoid LOC counts, `File:line` refs, and cross-file/cross-test pointers. These decay on unrelated edits. External upstream refs (vendored paths, RFCs) are fine.
-- **Tests exercise real types, not stubs**: drive `AgentProvider` / `CacheStore` with JSONL fixtures and raw SQL rows on `:memory:`. Stubs short-circuit the parser and silently hide regressions.
+- **Tests exercise real types, not stubs**: drive `AgentProvider` / `CacheStore` with JSONL fixtures and raw SQL rows on `:memory:`. Stubs short-circuit the parser and silently hide regressions. Mocks are acceptable for orchestration concerns (reentrancy guards, parallel dispatch, error mapping, incremental-vs-full routing) where the parsing logic itself is covered by real-fixture tests; HTTP-level stubbing via `MockURLProtocol` for network clients is also fine.
 
 ## Commit Conventions
 
