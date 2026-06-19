@@ -44,6 +44,19 @@ private final class StubProvider: AgentProvider, @unchecked Sendable {
     }
 }
 
+// Files-on-disk view returns empty, simulating a user-deleted session file.
+private final class EmptyFileProvider: AgentProvider, @unchecked Sendable {
+    let agent: Agent
+    let isAvailable: Bool = true
+
+    init(agent: Agent) {
+        self.agent = agent
+    }
+
+    func enumerateFiles() -> [(path: String, mtime: Int)] { [] }
+    func parseFiles(_ files: [(path: String, mtime: Int)]) async throws -> [AssistantMessage] { [] }
+}
+
 @Test @MainActor func testRefreshLocalMapsDecodingErrorToFriendlyMessage() async {
     let error = DecodingError.typeMismatch(
         String.self,
@@ -91,4 +104,39 @@ private final class StubProvider: AgentProvider, @unchecked Sendable {
     let codexDay = vm.wallData?.days.first { $0.date == today }
     #expect(codexDay != nil)
     #expect(codexDay?.usage.inputTokens == 100)
+}
+
+// Pins the invariant: a previously-scanned file that no longer exists on disk
+// must have its parsed_messages and file_scan_log rows removed on refresh.
+@Test @MainActor func testRefreshLocalRemovesRowsForDeletedFiles() async {
+    let cache = CacheStore(dbPath: ":memory:")
+    let today = daysAgo(0)
+    let msg = AssistantMessage(
+        agent: .claudeCode,
+        date: today,
+        hour: 9,
+        sessionId: "s1",
+        projectPath: "/p",
+        model: "m1",
+        inputTokens: 100,
+        outputTokens: 0,
+        cacheCreationTokens: 0,
+        cacheReadTokens: 0,
+        dedupKey: "del-1",
+        filePath: "/deleted.jsonl",
+        timestamp: 0
+    )
+    cache.applyIncrementalUpdate(
+        changedFiles: [(path: "/deleted.jsonl", mtime: 1000)],
+        deletedFiles: [],
+        newMessages: [msg],
+        agent: .claudeCode,
+        fullReplace: true
+    )
+
+    let vm = WallViewModel(providers: [EmptyFileProvider(agent: .claudeCode)], cache: cache)
+    await vm.refreshLocal()
+
+    let day = vm.wallData?.days.first { $0.date == today }
+    #expect(day?.value == nil || day?.value == 0)
 }
