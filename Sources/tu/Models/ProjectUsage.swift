@@ -16,8 +16,10 @@ struct ProjectUsage: Sendable {
         URL(fileURLWithPath: projectPath).lastPathComponent
     }
 
-    var disambiguatedName: String {
-        let url = URL(fileURLWithPath: projectPath)
+    var disambiguatedName: String { Self.disambiguatedName(projectPath) }
+
+    static func disambiguatedName(_ path: String) -> String {
+        let url = URL(fileURLWithPath: path)
         let parent = url.deletingLastPathComponent().lastPathComponent
         return "\(parent)/\(url.lastPathComponent)"
     }
