@@ -93,7 +93,11 @@ struct OpenCodeProvider: AgentProvider {
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return messages }
         defer { sqlite3_finalize(stmt) }
         if let since {
-            sqlite3_bind_int64(stmt, 1, Int64(since))
+            // `since` is seconds (from file_scan_log.scanned_at, set via Date.now.timeIntervalSince1970);
+            // message.time_updated is milliseconds. Convert before binding or the WHERE
+            // matches every row (ms numerically > seconds), making the incremental path
+            // a silent full scan on every refresh.
+            sqlite3_bind_int64(stmt, 1, Int64(since) * 1000)
         }
 
         while sqlite3_step(stmt) == SQLITE_ROW {
