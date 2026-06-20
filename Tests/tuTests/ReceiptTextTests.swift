@@ -193,8 +193,29 @@ import CoreGraphics
         #expect(SettingsStore.sanitize("a_b-c") == "a_b-c")
     }
 
-    @Test func sanitizeTruncatesToMaxLength() {
-        #expect(SettingsStore.sanitize(String(repeating: "a", count: 50)).count == SettingsStore.maxUsernameLength)
+    @Test func sanitizeKeepsLongUsernamesUpToStorageLimit() {
+        let username = String(repeating: "a", count: 50)
+        #expect(SettingsStore.maxUsernameLength == 64)
+        #expect(SettingsStore.sanitize(username) == username)
+    }
+
+    @Test func sanitizeTruncatesOnlyBeyondStorageLimit() {
+        let username = String(repeating: "a", count: 80)
+        #expect(SettingsStore.sanitize(username).count == SettingsStore.maxUsernameLength)
+    }
+
+    @Test func longUsernameIsEllipsizedOnlyInReceiptUserRow() {
+        let username = "avery_long_username_that_should_be_saved_but_shortened_inside_receipts"
+        let text = ReceiptText.render(makeReceipt(), username: username)
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        let userLine = lines.first { $0.contains("User:") }
+
+        #expect(userLine != nil)
+        #expect(lines.allSatisfy { $0.count == ReceiptText.width + 4 })
+        #expect(userLine?.contains("@avery_long") == true)
+        #expect(userLine?.contains("...") == true)
+        #expect(userLine?.contains("receipts") == true)
+        #expect(userLine?.contains(username) == false)
     }
 
     @Test func dateRowUsesSingleSelectedDate() {

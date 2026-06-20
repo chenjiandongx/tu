@@ -15,7 +15,7 @@ enum ReceiptText {
         inner.append(center("AI CODING USAGE RECEIPT"))
         inner.append(rule("="))
         inner.append("TXN: \(txnID(from: receipt.generatedAt))")
-        inner.append(dotted("User:", "@\(username)"))
+        inner.append(dotted("User:", receiptUsername(username)))
         inner.append(dotted("Date:", displayDate(for: receipt)))
         inner.append(rule("-"))
         inner.append(rightHeader("TOKENS"))
@@ -52,6 +52,19 @@ enum ReceiptText {
     private static func dotted(_ label: String, _ value: String) -> String {
         let dots = max(0, width - label.count - value.count)
         return label + String(repeating: ".", count: dots) + value
+    }
+
+    private static func receiptUsername(_ username: String) -> String {
+        let value = "@\(username)"
+        let maxValueWidth = width - "User:".count
+        return middleEllipsize(value, to: maxValueWidth)
+    }
+
+    private static func middleEllipsize(_ value: String, to limit: Int) -> String {
+        guard value.count > limit, limit > 3 else { return value }
+        let prefixCount = (limit - 3) / 2
+        let suffixCount = limit - 3 - prefixCount
+        return String(value.prefix(prefixCount)) + "..." + String(value.suffix(suffixCount))
     }
 
     private static func rule(_ ch: String) -> String {
