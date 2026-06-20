@@ -23,6 +23,7 @@ struct SettingsView: View {
     private var detail: some View {
         switch SettingsCategory(rawValue: selectedCategory) ?? .general {
         case .about: AboutSettings()
+        case .agents: AgentsSettings()
         case .general: GeneralSettings()
         case .pricing: PricingSettings()
         }

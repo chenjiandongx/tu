@@ -1,0 +1,364 @@
+import Dispatch
+import Foundation
+
+struct AgentDiagnosticRow: Identifiable, Equatable {
+    let agent: Agent
+    let name: String
+    let versionText: String
+    let sessionsLocation: String
+    let sessionsExist: Bool
+
+    var id: Agent { agent }
+}
+
+enum AgentVersionParser {
+    static func displayVersion(from output: String) -> String {
+        let pattern = #"(?i)\bv?\d+(?:\.\d+){1,3}(?:-[0-9A-Za-z][0-9A-Za-z._-]*)?(?:\+[0-9A-Za-z][0-9A-Za-z._-]*)?\b"#
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: output, range: NSRange(output.startIndex..., in: output)),
+              let range = Range(match.range, in: output) else {
+            return rawDisplayText(from: output)
+        }
+
+        let token = String(output[range])
+        let normalized = token.lowercased().hasPrefix("v") ? String(token.dropFirst()) : token
+        return "Version \(normalized)"
+    }
+
+    private static func rawDisplayText(from output: String) -> String {
+        let line = output
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { !$0.isEmpty }
+
+        return line ?? "Version unavailable"
+    }
+}
+
+enum AgentVersionProbe: Equatable, Sendable {
+    case found(String)
+    case installedButBroken
+    case notFound
+}
+
+protocol AgentCommandRunning: Sendable {
+    func probeVersion(toolName: String) async -> AgentVersionProbe
+}
+
+struct AgentVersionCommandRunner: AgentCommandRunning {
+    private let timeout: TimeInterval
+
+    init(timeout: TimeInterval = 2) {
+        self.timeout = timeout
+    }
+
+    func probeVersion(toolName: String) async -> AgentVersionProbe {
+        let directories = searchDirectories(toolName: toolName)
+        let pathPrefix = directories.map(\.path).joined(separator: ":")
+
+        let shellProbe = runThroughUserShell(toolName: toolName, pathPrefix: pathPrefix)
+        switch shellProbe {
+        case .found:
+            return shellProbe
+        case .installedButBroken:
+            let directProbe = scanKnownLocations(toolName: toolName, directories: directories)
+            if case .found = directProbe {
+                return directProbe
+            }
+            return shellProbe
+        case .notFound:
+            return scanKnownLocations(toolName: toolName, directories: directories)
+        }
+    }
+
+    private func runThroughUserShell(toolName: String, pathPrefix: String) -> AgentVersionProbe {
+        let shell = validShell(ProcessInfo.processInfo.environment["SHELL"]) ?? "/bin/sh"
+        let output = run(
+            executableURL: URL(fileURLWithPath: shell),
+            arguments: [defaultFlag(for: shell), "\(toolName) --version"],
+            extraPathPrefix: pathPrefix
+        )
+        return probe(from: output)
+    }
+
+    private func scanKnownLocations(toolName: String, directories: [URL]) -> AgentVersionProbe {
+        var sawBroken = false
+        for directory in directories {
+            let executableURL = directory.appendingPathComponent(toolName)
+            guard FileManager.default.isExecutableFile(atPath: executableURL.path) else { continue }
+            let output = run(
+                executableURL: executableURL,
+                arguments: ["--version"],
+                extraPathPrefix: directory.path
+            )
+            switch probe(from: output) {
+            case .found(let version):
+                return .found(version)
+            case .installedButBroken:
+                sawBroken = true
+            case .notFound:
+                continue
+            }
+        }
+        return sawBroken ? .installedButBroken : .notFound
+    }
+
+    private func searchDirectories(toolName: String) -> [URL] {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        var directories: [URL] = []
+
+        appendUnique(&directories, home.appendingPathComponent(".local/bin"))
+        appendUnique(&directories, home.appendingPathComponent(".npm-global/bin"))
+        appendUnique(&directories, home.appendingPathComponent("n/bin"))
+        appendUnique(&directories, home.appendingPathComponent(".volta/bin"))
+        appendUnique(&directories, home.appendingPathComponent(".local/share/mise/shims"))
+        appendExistingChildBins(
+            from: home.appendingPathComponent(".local/share/mise/installs/node"),
+            to: &directories
+        )
+
+        appendUnique(&directories, URL(fileURLWithPath: "/opt/homebrew/bin"))
+        appendUnique(&directories, URL(fileURLWithPath: "/usr/local/bin"))
+        appendUnique(&directories, URL(fileURLWithPath: "/usr/bin"))
+        appendUnique(&directories, URL(fileURLWithPath: "/bin"))
+
+        appendExistingChildBins(
+            from: home.appendingPathComponent(".local/state/fnm_multishells"),
+            to: &directories
+        )
+        appendExistingChildBins(
+            from: home.appendingPathComponent(".nvm/versions/node"),
+            to: &directories
+        )
+
+        if toolName == "opencode" {
+            appendOpenCodeSearchDirectories(to: &directories, home: home)
+        }
+
+        let pathEntries = (ProcessInfo.processInfo.environment["PATH"] ?? "")
+            .split(separator: ":")
+            .map(String.init)
+        for path in pathEntries where !path.isEmpty {
+            appendUnique(&directories, URL(fileURLWithPath: path))
+        }
+
+        return directories
+    }
+
+    private func appendOpenCodeSearchDirectories(to directories: inout [URL], home: URL) {
+        let environment = ProcessInfo.processInfo.environment
+        if let installDir = environment["OPENCODE_INSTALL_DIR"], !installDir.isEmpty {
+            appendUnique(&directories, URL(fileURLWithPath: installDir))
+        }
+        if let xdgBin = environment["XDG_BIN_DIR"], !xdgBin.isEmpty {
+            appendUnique(&directories, URL(fileURLWithPath: xdgBin))
+        }
+        if let goPath = environment["GOPATH"], !goPath.isEmpty {
+            for path in goPath.split(separator: ":").map(String.init) where !path.isEmpty {
+                appendUnique(&directories, URL(fileURLWithPath: path).appendingPathComponent("bin"))
+            }
+        }
+        appendUnique(&directories, home.appendingPathComponent("bin"))
+        appendUnique(&directories, home.appendingPathComponent(".opencode/bin"))
+        appendUnique(&directories, home.appendingPathComponent(".bun/bin"))
+        appendUnique(&directories, home.appendingPathComponent("go/bin"))
+    }
+
+    private func appendExistingChildBins(from parent: URL, to directories: inout [URL]) {
+        guard let entries = try? FileManager.default.contentsOfDirectory(
+            at: parent,
+            includingPropertiesForKeys: nil
+        ) else {
+            return
+        }
+
+        for entry in entries {
+            appendUnique(&directories, entry.appendingPathComponent("bin"))
+        }
+    }
+
+    private func appendUnique(_ directories: inout [URL], _ directory: URL) {
+        let standardized = directory.standardizedFileURL
+        if !directories.contains(standardized) {
+            directories.append(standardized)
+        }
+    }
+
+    private func run(executableURL: URL, arguments: [String], extraPathPrefix: String?) -> ProcessOutput? {
+        let process = Process()
+        let stdout = Pipe()
+        let stderr = Pipe()
+        let semaphore = DispatchSemaphore(value: 0)
+
+        process.executableURL = executableURL
+        process.arguments = arguments
+        process.standardOutput = stdout
+        process.standardError = stderr
+        process.terminationHandler = { _ in semaphore.signal() }
+
+        if let extraPathPrefix {
+            var environment = ProcessInfo.processInfo.environment
+            environment["PATH"] = "\(extraPathPrefix):\(environment["PATH"] ?? "")"
+            process.environment = environment
+        }
+
+        do {
+            try process.run()
+        } catch {
+            return nil
+        }
+
+        guard semaphore.wait(timeout: .now() + timeout) == .success else {
+            if process.isRunning {
+                process.terminate()
+            }
+            return ProcessOutput(statusCode: 124, stdout: "", stderr: "timed out")
+        }
+
+        return ProcessOutput(
+            statusCode: process.terminationStatus,
+            stdout: String(data: stdout.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? "",
+            stderr: String(data: stderr.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        )
+    }
+
+    private func probe(from output: ProcessOutput?) -> AgentVersionProbe {
+        guard let output else { return .notFound }
+
+        let stdout = output.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+        let stderr = output.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
+        if output.statusCode == 0 {
+            let raw = stdout.isEmpty ? stderr : stdout
+            guard !raw.isEmpty else { return .notFound }
+            return .found(AgentVersionParser.displayVersion(from: raw))
+        }
+
+        let detail = stderr.isEmpty ? stdout : stderr
+        if output.statusCode == 127 || detail.isEmpty {
+            return .notFound
+        }
+        return .installedButBroken
+    }
+
+    private func validShell(_ shell: String?) -> String? {
+        guard let shell else { return nil }
+        let allowed = ["sh", "bash", "zsh", "fish", "dash"]
+        return allowed.contains(URL(fileURLWithPath: shell).lastPathComponent) ? shell : nil
+    }
+
+    private func defaultFlag(for shell: String) -> String {
+        switch URL(fileURLWithPath: shell).lastPathComponent {
+        case "dash", "sh": "-c"
+        case "fish": "-lc"
+        default: "-lic"
+        }
+    }
+}
+
+private struct ProcessOutput {
+    let statusCode: Int32
+    let stdout: String
+    let stderr: String
+}
+
+struct AgentDiagnosticsService: Sendable {
+    private struct Definition: Sendable {
+        let agent: Agent
+        let executableName: String
+        let sessionsLocation: URL
+    }
+
+    private let environment: [String: String]
+    private let homeDirectory: URL
+    private let fileExists: @Sendable (String) -> Bool
+    private let commandRunner: any AgentCommandRunning
+
+    init(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
+        fileExists: @escaping @Sendable (String) -> Bool = { FileManager.default.fileExists(atPath: $0) },
+        commandRunner: any AgentCommandRunning = AgentVersionCommandRunner()
+    ) {
+        self.environment = environment
+        self.homeDirectory = homeDirectory
+        self.fileExists = fileExists
+        self.commandRunner = commandRunner
+    }
+
+    func initialRows() -> [AgentDiagnosticRow] {
+        definitions().map { row(for: $0, versionText: "Checking...") }
+    }
+
+    func loadRows() async -> [AgentDiagnosticRow] {
+        await withTaskGroup(of: AgentDiagnosticRow.self) { group in
+            for definition in definitions() {
+                group.addTask {
+                    let versionText = await versionText(for: definition.executableName)
+                    return row(for: definition, versionText: versionText)
+                }
+            }
+
+            var rows: [AgentDiagnosticRow] = []
+            for await row in group {
+                rows.append(row)
+            }
+            return rows.sorted { $0.agent.rawValue < $1.agent.rawValue }
+        }
+    }
+
+    private func row(for definition: Definition, versionText: String) -> AgentDiagnosticRow {
+        AgentDiagnosticRow(
+            agent: definition.agent,
+            name: definition.agent.displayName,
+            versionText: versionText,
+            sessionsLocation: displayPath(definition.sessionsLocation),
+            sessionsExist: fileExists(definition.sessionsLocation.path)
+        )
+    }
+
+    private func versionText(for executableName: String) async -> String {
+        switch await commandRunner.probeVersion(toolName: executableName) {
+        case .found(let version):
+            return version
+        case .installedButBroken:
+            return "Version unavailable"
+        case .notFound:
+            return "CLI not found"
+        }
+    }
+
+    private func definitions() -> [Definition] {
+        let home = homeDirectory
+        let env = environment
+        return [
+            Definition(
+                agent: .claudeCode,
+                executableName: "claude",
+                sessionsLocation: home.appendingPathComponent(".claude/projects")
+            ),
+            Definition(
+                agent: .codex,
+                executableName: "codex",
+                sessionsLocation: home.appendingPathComponent(".codex/sessions")
+            ),
+            Definition(
+                agent: .openCode,
+                executableName: "opencode",
+                sessionsLocation: OpenCodeProvider.dataBaseURL(environment: env, homeDirectory: home)
+                    .appendingPathComponent("opencode.db")
+            )
+        ]
+    }
+
+    private func displayPath(_ url: URL) -> String {
+        let home = homeDirectory.standardizedFileURL.path
+        let path = url.standardizedFileURL.path
+        if path == home {
+            return "~"
+        }
+        if path.hasPrefix(home + "/") {
+            return "~" + path.dropFirst(home.count)
+        }
+        return path
+    }
+}
