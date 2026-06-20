@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum SettingsCategory: String, CaseIterable, Identifiable {
-    case about, general, pricing
+    case general, pricing, about
 
     var id: String { rawValue }
 
