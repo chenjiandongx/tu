@@ -37,6 +37,7 @@ bundle: generate-info-plist
 	@mkdir -p $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/Icons
 	cp $(BUILD_DIR)/$(APP_NAME) $(BUILD_DIR)/$(BUNDLE)/Contents/MacOS/$(APP_NAME)
 	cp $(RESOURCES)/Info.plist $(BUILD_DIR)/$(BUNDLE)/Contents/Info.plist
+	cp LICENSE $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/LICENSE.txt
 	@printf 'APPL????' > $(BUILD_DIR)/$(BUNDLE)/Contents/PkgInfo
 	cp $(RESOURCES)/AppIcon/tu.icns $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/tu.icns
 	cp Sources/tu/Resources/Icons/*.svg $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/Icons/
