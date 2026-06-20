@@ -23,7 +23,7 @@ struct GeneralSettings: View {
                             placeholder: SettingsStore.defaultUsername,
                             onChange: persistDraft
                         )
-                            .frame(width: 210, height: 24)
+                        .frame(width: 210, height: 24)
                     }
                 }
             }

@@ -8,15 +8,20 @@ struct OpenCodeProvider: AgentProvider {
     private let dataBaseURL: URL
 
     init(dataBaseURL: URL? = nil) {
-        if let dataBaseURL {
-            self.dataBaseURL = dataBaseURL
-        } else if let xdg = ProcessInfo.processInfo.environment["XDG_DATA_HOME"], !xdg.isEmpty {
-            self.dataBaseURL = URL(fileURLWithPath: xdg).appendingPathComponent("opencode")
-        } else if let env = ProcessInfo.processInfo.environment["OPENCODE_DATA_DIR"], !env.isEmpty {
-            self.dataBaseURL = URL(fileURLWithPath: env)
-        } else {
-            self.dataBaseURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/share/opencode")
+        self.dataBaseURL = dataBaseURL ?? Self.dataBaseURL(
+            environment: ProcessInfo.processInfo.environment,
+            homeDirectory: FileManager.default.homeDirectoryForCurrentUser
+        )
+    }
+
+    static func dataBaseURL(environment: [String: String], homeDirectory: URL) -> URL {
+        if let xdg = environment["XDG_DATA_HOME"], !xdg.isEmpty {
+            return URL(fileURLWithPath: xdg).appendingPathComponent("opencode")
         }
+        if let env = environment["OPENCODE_DATA_DIR"], !env.isEmpty {
+            return URL(fileURLWithPath: env)
+        }
+        return homeDirectory.appendingPathComponent(".local/share/opencode")
     }
 
     var isAvailable: Bool {
