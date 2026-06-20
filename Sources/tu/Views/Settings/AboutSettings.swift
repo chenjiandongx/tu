@@ -3,24 +3,32 @@ import SwiftUI
 
 struct AboutSettings: View {
     var body: some View {
-        Form {
-            Section {
+        SettingsPage(
+            title: "About",
+            subtitle: "Version and project information."
+        ) {
+            SettingsGroup(title: "Application") {
                 HStack(spacing: 16) {
                     AboutAppIcon()
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("tu").font(.title2).fontWeight(.bold)
+                        Text("tu")
+                            .font(.system(size: 21, weight: .semibold))
                         Text("Version \(AppInfo.version) (\(AppInfo.gitSHA))")
+                            .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
                 }
-                .padding(.vertical, 6)
+                .padding(14)
             }
-            Section("Credits") {
-                LabeledContent("Author", value: "chenjiandongx")
+
+            SettingsGroup(title: "Credits") {
+                SettingsRow("Author") {
+                    Text("chenjiandongx")
+                        .foregroundStyle(.secondary)
+                }
             }
         }
-        .formStyle(.grouped)
     }
 }
 

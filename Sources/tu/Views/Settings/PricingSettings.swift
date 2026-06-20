@@ -14,39 +14,66 @@ struct PricingSettings: View {
 
     private static let relativeFormatter: RelativeDateTimeFormatter = {
         let f = RelativeDateTimeFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
         f.unitsStyle = .abbreviated
         return f
     }()
 
     var body: some View {
-        Form {
-            Section("Source") {
-                LabeledContent("Provider", value: "OpenRouter")
-                LabeledContent("Endpoint", value: "openrouter.ai/api/v1/models")
-            }
-            Section("Refresh") {
-                LabeledContent("Last updated", value: lastUpdatedText)
-                Button {
-                    Task { await vm.refreshPricing() }
-                } label: {
-                    if vm.isRefreshingPricing {
-                        HStack(spacing: 6) {
-                            ProgressView().controlSize(.small)
-                            Text("Refreshing…")
-                        }
-                    } else {
-                        Text("Refresh Now")
-                    }
+        SettingsPage(
+            title: "Pricing",
+            subtitle: "Model prices used for cost calculations."
+        ) {
+            SettingsGroup(title: "Source") {
+                SettingsRow("Provider", detail: "Remote catalog used when prices are refreshed.") {
+                    Text("OpenRouter")
+                        .foregroundStyle(.secondary)
                 }
-                .disabled(vm.isRefreshingPricing)
-                if let err = vm.pricingErrorMessage {
-                    Text(err)
-                        .font(.caption)
-                        .foregroundStyle(.red)
+                SettingsDivider()
+                SettingsRow("Endpoint", detail: "Bundled prices are used until a refresh succeeds.") {
+                    Text("openrouter.ai/api/v1/models")
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+
+            SettingsGroup(title: "Refresh") {
+                SettingsRow("Last updated", detail: "Manual refreshes update the App Support pricing file.") {
+                    Text(lastUpdatedText)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .multilineTextAlignment(.trailing)
+                }
+                SettingsDivider()
+                SettingsRow("Update prices", detail: "Fetch the latest available prices from OpenRouter.") {
+                    VStack(alignment: .trailing, spacing: 8) {
+                        Button {
+                            Task { await vm.refreshPricing() }
+                        } label: {
+                            if vm.isRefreshingPricing {
+                                HStack(spacing: 6) {
+                                    ProgressView().controlSize(.small)
+                                    Text("Refreshing")
+                                }
+                            } else {
+                                Label("Refresh Now", systemImage: "arrow.clockwise")
+                            }
+                        }
+                        .disabled(vm.isRefreshingPricing)
+
+                        if let err = vm.pricingErrorMessage {
+                            Text(err)
+                                .font(.system(size: 12))
+                                .foregroundStyle(.red)
+                                .multilineTextAlignment(.trailing)
+                                .frame(width: 260, alignment: .trailing)
+                        }
+                    }
                 }
             }
         }
-        .formStyle(.grouped)
     }
 
     private var lastUpdatedText: String {
