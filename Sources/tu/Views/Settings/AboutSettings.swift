@@ -27,6 +27,11 @@ struct AboutSettings: View {
                     Text("chenjiandongx")
                         .foregroundStyle(.secondary)
                 }
+                SettingsDivider()
+                SettingsRow("License") {
+                    Text("MIT License")
+                        .foregroundStyle(.secondary)
+                }
             }
         }
     }
