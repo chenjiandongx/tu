@@ -2,10 +2,14 @@ import Foundation
 import Observation
 import os
 
+private struct ProviderError: Sendable {
+    let message: String
+}
+
 @MainActor
 @Observable
 final class WallViewModel {
-    static let logger = Logger(subsystem: "com.tu.app", category: "WallViewModel")
+    nonisolated static let logger = Logger(subsystem: "com.tu.app", category: "WallViewModel")
     private static let maxSessionsPerProject = 20
 
     var wallData: WallData?
@@ -107,87 +111,24 @@ final class WallViewModel {
     // Internal (not private) so tests can drive it directly with mock providers.
     func refreshLocal() async {
         guard !isLoading else { return }
+
         isLoading = true
         errorMessage = nil
 
         availableAgents = providers.filter { $0.isAvailable }.map(\.agent).sorted { $0.rawValue < $1.rawValue }
 
-        // Per-provider do/catch so one provider throwing does not abort the
-        // remaining providers or skip the final rebuilds. The last failing
-        // provider's message wins; multi-provider failure is rare and the
-        // message names the agent so the source is unambiguous.
-        for provider in providers where availableAgents.contains(provider.agent) {
-            let messageFiles = provider.enumerateFiles()
-            let metadataFiles = provider.enumerateSessionMetaFiles()
-            let changedFiles = cache.changedFiles(allFiles: messageFiles, agent: provider.agent)
-            let changedMetadataFiles = cache.changedFiles(allFiles: metadataFiles, agent: provider.agent)
-            let deletedFiles = cache.deletedFiles(
-                allFiles: messageFiles + metadataFiles,
-                agent: provider.agent
-            )
-
-            if changedFiles.isEmpty && changedMetadataFiles.isEmpty && deletedFiles.isEmpty { continue }
-
-            // Deletions route through applyIncrementalUpdate so file_scan_log
-            // stays in sync. A metadata-only delete (rare; Codex rotates rather
-            // than removes) pays one redundant rebuildAggregates — cheaper than
-            // tracking file-kind through the apply path.
-            // extractedMeta is non-nil only when the merged parseFilesAndMeta
-            // path ran, in which case the separate title scan below is skipped.
-            var extractedMeta: [SessionMeta]?
-
-            if !changedFiles.isEmpty || !deletedFiles.isEmpty {
-                do {
-                    let messages: [AssistantMessage]
-                    let fullReplace: Bool
-
-                    if provider.supportsIncremental,
-                       let lastTime = cache.lastScanTime(agent: provider.agent) {
-                        messages = try provider.parseIncremental(since: lastTime)
-                        fullReplace = false
-                    } else {
-                        let result = try await provider.parseFilesAndMeta(
-                            messageFiles: changedFiles,
-                            metadataFiles: changedMetadataFiles
-                        )
-                        messages = result.messages
-                        extractedMeta = result.meta
-                        fullReplace = true
-                    }
-
-                    cache.applyIncrementalUpdate(
-                        changedFiles: changedFiles,
-                        deletedFiles: deletedFiles,
-                        newMessages: messages,
-                        agent: provider.agent,
-                        fullReplace: fullReplace
-                    )
-                } catch {
-                    errorMessage = friendlyMessage(for: error, agent: provider.agent)
+        let activeProviders = providers.filter { availableAgents.contains($0.agent) }
+        await withTaskGroup(of: ProviderError?.self) { group in
+            for provider in activeProviders {
+                group.addTask { [cache] in
+                    await Self.processProvider(provider, cache: cache)
                 }
             }
-
-            // Best-effort title extraction: skip the second file read when
-            // parseFilesAndMeta already produced meta. Failure must not fail
-            // the refresh or override the message parsing error.
-            do {
-                let meta: [SessionMeta]
-                if let extractedMeta {
-                    meta = extractedMeta
-                } else {
-                    meta = try await provider.parseSessionMeta(changedFiles + changedMetadataFiles)
-                }
-                if !meta.isEmpty {
-                    cache.insertSessionMeta(meta)
-                }
-                cache.markFilesScanned(changedMetadataFiles, agent: provider.agent)
-            } catch {
-                Self.logger.warning("session_meta extraction failed for \(provider.agent.rawValue): \(error.localizedDescription)")
+            for await err in group {
+                if let err { errorMessage = err.message }
             }
         }
 
-        // Tokens changed → both row cache and cost cache (cost = tokens × price)
-        // are stale.
         cachedDailyRows = nil
         cachedDayCosts = nil
         availableModels = cache.availableModels()
@@ -197,7 +138,79 @@ final class WallViewModel {
         isLoading = false
     }
 
-    private func friendlyMessage(for error: Error, agent: Agent) -> String {
+    nonisolated private static func processProvider(
+        _ provider: any AgentProvider,
+        cache: CacheStore
+    ) async -> ProviderError? {
+        let messageFiles = provider.enumerateFiles()
+        let metadataFiles = provider.enumerateSessionMetaFiles()
+        let changedFiles = cache.changedFiles(allFiles: messageFiles, agent: provider.agent)
+        let changedMetadataFiles = cache.changedFiles(allFiles: metadataFiles, agent: provider.agent)
+        let deletedFiles = cache.deletedFiles(
+            allFiles: messageFiles + metadataFiles,
+            agent: provider.agent
+        )
+
+        if changedFiles.isEmpty && changedMetadataFiles.isEmpty && deletedFiles.isEmpty {
+            return nil
+        }
+
+        var extractedMeta: [SessionMeta]?
+        var parseError: Error?
+
+        if !changedFiles.isEmpty || !deletedFiles.isEmpty {
+            do {
+                let messages: [AssistantMessage]
+                let fullReplace: Bool
+
+                if provider.supportsIncremental,
+                   let lastTime = cache.lastScanTime(agent: provider.agent) {
+                    messages = try provider.parseIncremental(since: lastTime)
+                    fullReplace = false
+                } else {
+                    let result = try await provider.parseFilesAndMeta(
+                        messageFiles: changedFiles,
+                        metadataFiles: changedMetadataFiles
+                    )
+                    messages = result.messages
+                    extractedMeta = result.meta
+                    fullReplace = true
+                }
+
+                cache.applyIncrementalUpdate(
+                    changedFiles: changedFiles,
+                    deletedFiles: deletedFiles,
+                    newMessages: messages,
+                    agent: provider.agent,
+                    fullReplace: fullReplace
+                )
+            } catch {
+                parseError = error
+            }
+        }
+
+        do {
+            let meta: [SessionMeta]
+            if let extractedMeta {
+                meta = extractedMeta
+            } else {
+                meta = try await provider.parseSessionMeta(changedFiles + changedMetadataFiles)
+            }
+            if !meta.isEmpty {
+                cache.insertSessionMeta(meta)
+            }
+            cache.markFilesScanned(changedMetadataFiles, agent: provider.agent)
+        } catch {
+            logger.warning("session_meta extraction failed for \(provider.agent.rawValue): \(error.localizedDescription)")
+        }
+
+        if let parseError {
+            return ProviderError(message: friendlyMessage(for: parseError, agent: provider.agent))
+        }
+        return nil
+    }
+
+    nonisolated private static func friendlyMessage(for error: Error, agent: Agent) -> String {
         switch error {
         case is DecodingError:
             return "Failed to parse \(agent.displayName) logs"
