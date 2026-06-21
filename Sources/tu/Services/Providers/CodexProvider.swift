@@ -98,10 +98,11 @@ private enum CodexSessionTitleScanner {
         var sessionId = fileURL.deletingPathExtension().lastPathComponent
         var results: [SessionMeta] = []
         JSONLEnumeration.forEachLine(in: fileURL) { lineData in
-            guard let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] else { return }
+            guard let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] else { return true }
             if let meta = processLine(json, sessionId: &sessionId) {
                 results.append(meta)
             }
+            return true
         }
         return results
     }
@@ -142,6 +143,7 @@ private enum CodexSessionIndexScanner {
             if let meta = parseLine(lineData) {
                 results.append(meta)
             }
+            return true
         }
         return results
     }

@@ -71,6 +71,7 @@ private enum SessionTitleScanner {
             if let parsed = parseTitleLine(lineData, fileMtime: fileMtime) {
                 lastPerSession[parsed.sessionId] = parsed
             }
+            return true
         }
         return Array(lastPerSession.values)
     }
