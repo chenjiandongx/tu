@@ -14,9 +14,10 @@ enum JSONLEnumeration {
 
     // Streams non-empty JSONL lines from `url` into `parse`. Chunk-reads at
     // FileParserConstants.readChunkSize, splits on newline, handles a possible
-    // trailing line without a newline. Returns silently when the file can't be
-    // opened — callers treat missing files as empty results.
-    static func forEachLine(in url: URL, _ parse: (Data) -> Void) {
+    // trailing line without a newline. `parse` returns false to stop enumeration
+    // early (e.g. once enough metadata has been collected). Returns silently
+    // when the file can't be opened — callers treat missing files as empty results.
+    static func forEachLine(in url: URL, _ parse: (Data) -> Bool) {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return }
         defer { try? handle.close() }
 
@@ -31,12 +32,12 @@ enum JSONLEnumeration {
             while let newlineIndex = buffer.firstIndex(of: newline) {
                 let lineData = buffer[..<newlineIndex]
                 buffer = buffer[(newlineIndex + 1)...]
-                if !lineData.isEmpty { parse(lineData) }
+                if !lineData.isEmpty, !parse(lineData) { return }
             }
 
             if chunk.isEmpty { break }
         }
 
-        if !buffer.isEmpty { parse(buffer) }
+        if !buffer.isEmpty { _ = parse(buffer) }
     }
 }
