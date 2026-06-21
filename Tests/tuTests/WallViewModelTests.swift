@@ -108,8 +108,13 @@ private final class CountingMockProvider: AgentProvider, @unchecked Sendable {
 
     await withTaskGroup(of: Void.self) { group in
         group.addTask { await vm.refreshLocal() }
-        // Yield so the first task flips isLoading before the second reaches the guard.
-        await Task.yield()
+        // refreshLocal flips isLoading synchronously at the top, before any await.
+        // Poll until that has happened so the second task deterministically hits
+        // the guard. Task.yield alone isn't enough — it doesn't guarantee the
+        // first task has run far enough to set the flag.
+        while !vm.isLoading {
+            await Task.yield()
+        }
         group.addTask { await vm.refreshLocal() }
     }
 
@@ -224,8 +229,13 @@ private func makeQuota(_ agent: QuotaAgent) -> SubscriptionQuota {
 
     await withTaskGroup(of: Void.self) { group in
         group.addTask { await vm.refreshQuotas() }
-        // Yield so the first task flips isRefreshingQuotas before the second reaches the guard.
-        await Task.yield()
+        // refreshQuotas flips isRefreshingQuotas synchronously at the top, before
+        // any await. Poll until that has happened so the second task deterministically
+        // hits the guard. Task.yield alone isn't enough — it doesn't guarantee the
+        // first task has run far enough to set the flag.
+        while !vm.isRefreshingQuotas {
+            await Task.yield()
+        }
         group.addTask { await vm.refreshQuotas() }
     }
 

@@ -42,7 +42,9 @@ final class WallViewModel {
     var pricingErrorMessage: String?
     var isRefreshingPricing = false
 
-    private var isRefreshingQuotas = false
+    // Internal (not private) so reentrancy-guard tests can poll the flag
+    // deterministically — same access level as isLoading for the same reason.
+    var isRefreshingQuotas = false
     private var overallDateRange: (first: String, last: String)?
     // Two caches so refreshPricing can invalidate just cost. Token rows stay
     // valid across price changes (only the multiplier changes). Both keyed by
