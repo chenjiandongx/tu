@@ -12,9 +12,9 @@ struct CodexProvider: AgentProvider {
     // were dropped from new versions. sessionsBaseURL/../session_index.jsonl
     // by convention; injectable for tests.
     private let sessionIndexURL: URL
-    // Hoisted to instance scope so the scanned-info / resolved-answer caches
-    // survive across refreshLocal polling cycles (~15s). Per-call allocation
-    // discarded caches every tick and re-scanned every parent file each cycle.
+    // Hoisted to instance scope so the scanned-info cache survives across
+    // refreshLocal polling cycles (~15s) — per-call allocation would force
+    // every parent file to be re-scanned each cycle.
     private let reviewModelResolver: CodexReviewModelResolver
 
     init(
@@ -26,12 +26,7 @@ struct CodexProvider: AgentProvider {
         self.archivedSessionsBaseURL = archivedSessionsBaseURL
         self.sessionIndexURL = sessionIndexURL
             ?? sessionsBaseURL.deletingLastPathComponent().appendingPathComponent("session_index.jsonl")
-        // Capture URLs directly so the closure doesn't reference `self` during init.
-        self.reviewModelResolver = CodexReviewModelResolver(
-            allFilesProvider: { [sessionsBaseURL, archivedSessionsBaseURL] in
-                JSONLEnumeration.collect(in: sessionsBaseURL) + JSONLEnumeration.collect(in: archivedSessionsBaseURL)
-            }
-        )
+        self.reviewModelResolver = CodexReviewModelResolver()
     }
 
     var isAvailable: Bool {
@@ -55,6 +50,8 @@ struct CodexProvider: AgentProvider {
     }
 
     func parseFiles(_ files: [(path: String, mtime: Int)]) async throws -> [AssistantMessage] {
+        reviewModelResolver.setAvailableFiles(files.map(\.path))
+
         var allMessages: [AssistantMessage] = []
 
         await withTaskGroup(of: [AssistantMessage].self) { group in
@@ -213,7 +210,7 @@ private struct CodexFileParser {
         self.reviewModelResolver = reviewModelResolver
     }
 
-    static func parseFile(_ fileURL: URL, reviewModelResolver: CodexReviewModelResolver? = nil) throws -> [AssistantMessage] {
+    static func parseFile(_ fileURL: URL, reviewModelResolver: CodexReviewModelResolver?) throws -> [AssistantMessage] {
         var parser = CodexFileParser(fileURL: fileURL, reviewModelResolver: reviewModelResolver)
         return try parser.run()
     }
@@ -253,7 +250,8 @@ private struct CodexFileParser {
 
         if type == "session_meta",
            let payload = json["payload"] as? [String: Any] {
-            applySessionMeta(payload)
+            if let id = payload["id"] as? String { sessionId = id }
+            if let cwd = payload["cwd"] as? String { projectPath = cwd }
             return
         }
 
@@ -323,11 +321,6 @@ private struct CodexFileParser {
                      outputTokens: output, cacheRead: cachedRead)
             }
         }
-    }
-
-    private mutating func applySessionMeta(_ payload: [String: Any]) {
-        if let id = payload["id"] as? String { sessionId = id }
-        if let cwd = payload["cwd"] as? String { projectPath = cwd }
     }
 
     private mutating func emit(

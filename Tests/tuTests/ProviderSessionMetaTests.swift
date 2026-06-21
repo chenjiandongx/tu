@@ -8,12 +8,6 @@ import SQLite3
 
 private let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-private func writeFile(_ dir: URL, name: String, content: String) throws -> URL {
-    let url = dir.appendingPathComponent(name)
-    try content.write(to: url, atomically: true, encoding: .utf8)
-    return url
-}
-
 // MARK: - Claude Code
 
 @Test func testClaudeCodeParsesAiTitle() async throws {

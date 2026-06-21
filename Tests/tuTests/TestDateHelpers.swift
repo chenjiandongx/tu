@@ -23,3 +23,10 @@ func makeTempDir() -> URL {
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     return dir
 }
+
+// Shared by ProviderSessionMetaTests, ProviderDedupTests, CodexReviewModelResolverTests.
+func writeFile(_ dir: URL, name: String, content: String) throws -> URL {
+    let url = dir.appendingPathComponent(name)
+    try content.write(to: url, atomically: true, encoding: .utf8)
+    return url
+}
