@@ -105,6 +105,9 @@ final class WallViewModel {
     // Internal (not private) so tests can drive it directly with mock providers.
     func refreshLocal() async {
         guard !isLoading else { return }
+        let totalState = Signposts.begin("refreshLocal.total")
+        defer { Signposts.end("refreshLocal.total", totalState) }
+
         isLoading = true
         errorMessage = nil
 
@@ -115,6 +118,7 @@ final class WallViewModel {
         // provider's message wins; multi-provider failure is rare and the
         // message names the agent so the source is unambiguous.
         for provider in providers where availableAgents.contains(provider.agent) {
+            let enumState = Signposts.begin("refreshLocal.enumerate")
             let messageFiles = provider.enumerateFiles()
             let metadataFiles = provider.enumerateSessionMetaFiles()
             let changedFiles = cache.changedFiles(allFiles: messageFiles, agent: provider.agent)
@@ -123,6 +127,7 @@ final class WallViewModel {
                 allFiles: messageFiles + metadataFiles,
                 agent: provider.agent
             )
+            Signposts.end("refreshLocal.enumerate", enumState)
 
             if changedFiles.isEmpty && changedMetadataFiles.isEmpty && deletedFiles.isEmpty { continue }
 
@@ -135,6 +140,7 @@ final class WallViewModel {
                     let messages: [AssistantMessage]
                     let fullReplace: Bool
 
+                    let parseState = Signposts.begin("refreshLocal.parse")
                     if provider.supportsIncremental,
                        let lastTime = cache.lastScanTime(agent: provider.agent) {
                         messages = try provider.parseIncremental(since: lastTime)
@@ -143,7 +149,9 @@ final class WallViewModel {
                         messages = try await provider.parseFiles(changedFiles)
                         fullReplace = true
                     }
+                    Signposts.end("refreshLocal.parse", parseState)
 
+                    let writeState = Signposts.begin("refreshLocal.write")
                     cache.applyIncrementalUpdate(
                         changedFiles: changedFiles,
                         deletedFiles: deletedFiles,
@@ -151,6 +159,7 @@ final class WallViewModel {
                         agent: provider.agent,
                         fullReplace: fullReplace
                     )
+                    Signposts.end("refreshLocal.write", writeState)
                 } catch {
                     errorMessage = friendlyMessage(for: error, agent: provider.agent)
                 }
@@ -159,7 +168,9 @@ final class WallViewModel {
             // Best-effort title extraction: failure must not fail the refresh or
             // override the outer do/catch's friendly message for message parsing.
             do {
+                let metaState = Signposts.begin("refreshLocal.meta")
                 let meta = try await provider.parseSessionMeta(changedFiles + changedMetadataFiles)
+                Signposts.end("refreshLocal.meta", metaState)
                 if !meta.isEmpty {
                     cache.insertSessionMeta(meta)
                 }
@@ -173,7 +184,9 @@ final class WallViewModel {
         // are stale.
         cachedDailyRows = nil
         cachedDayCosts = nil
+        let modelsState = Signposts.begin("refreshLocal.availableModels")
         availableModels = cache.availableModels()
+        Signposts.end("refreshLocal.availableModels", modelsState)
         rebuildWallData()
         rebuildTabData()
 
@@ -281,12 +294,14 @@ final class WallViewModel {
         if let cached = cachedDailyRows, cached.agent == selectedAgent {
             rows = cached.data
         } else {
+            let s = Signposts.begin("rebuildWallData.dailyRows")
             switch selectedAgent {
             case .all:
                 rows = cache.dailyUsageRowsWithBreakdown()
             case .agent(let agent):
                 rows = cache.dailyUsageRows(agent: agent)
             }
+            Signposts.end("rebuildWallData.dailyRows", s)
             cachedDailyRows = (selectedAgent, rows)
         }
 
@@ -297,13 +312,17 @@ final class WallViewModel {
         if let cached = cachedDayCosts, cached.agent == selectedAgent {
             costs = cached.data
         } else {
+            let s = Signposts.begin("rebuildWallData.perAgentDayCost")
             costs = cache.perAgentDayCost(agent: agentParam)
+            Signposts.end("rebuildWallData.perAgentDayCost", s)
             cachedDayCosts = (selectedAgent, costs)
         }
 
         // Stamp into a copy so the rows cache stays pristine across re-renders.
         var dailyUsage = rows
+        let s = Signposts.begin("rebuildWallData.stampCosts")
         cache.stampCosts(into: &dailyUsage, costs: costs, singleAgent: agentParam)
+        Signposts.end("rebuildWallData.stampCosts", s)
 
         // overallDateRange is intentionally only updated for `.all`. When switching to
         // a specific agent, the previous `.all` window stays in use so the heatmap
