@@ -3,12 +3,7 @@ import os
 
 // Resolves the `codex-auto-review` placeholder model that Codex writes into
 // review/subagent token_count events to the parent session's real model.
-// Lives on CodexProvider so caches survive across refreshLocal polling cycles
-// (~15s) — per-call allocation discarded caches every tick and forced every
-// parent file to be re-scanned each cycle.
 final class CodexReviewModelResolver: Sendable {
-    typealias FileEntry = (path: String, mtime: Int)
-
     // Codex emits this string in token_count events for review/subagent
     // sessions; the actual model lives in the parent session. The parser
     // dispatches on this constant to decide whether to invoke resolution.
@@ -22,42 +17,76 @@ final class CodexReviewModelResolver: Sendable {
     }
 
     private struct State: Sendable {
-        var allFiles: [FileEntry]?
-        var pathBySessionId: [String: FileEntry]?
+        // Pushed by CodexProvider at the start of each refresh cycle. Drives
+        // pathBySessionId; cleared on change so new sessions are picked up.
+        var availableFiles: [String] = []
+        var pathBySessionId: [String: String]?
+        // Survives across cycles — parent_thread_id and model are emitted in
+        // the first few rows of a rollout and don't change, so a stale entry
+        // is always benign.
         var infoByPath: [String: SessionModelInfo] = [:]
-        // Memoized ANSWER per review file. Without this, every token_count
-        // event in a review session re-runs the parent lookup.
-        var resolvedModelByPath: [String: String?] = [:]
     }
 
-    private let allFilesProvider: @Sendable () -> [FileEntry]
     private let state = OSAllocatedUnfairLock(initialState: State())
 
-    init(allFilesProvider: @escaping @Sendable () -> [FileEntry]) {
-        self.allFilesProvider = allFilesProvider
+    init() {}
+
+    func setAvailableFiles(_ files: [String]) {
+        state.withLock {
+            if $0.availableFiles != files {
+                $0.availableFiles = files
+                $0.pathBySessionId = nil
+            }
+        }
     }
 
-    // Scans the review file (cached) for parent_thread_id, looks up the parent
-    // file's model. Returns nil if the review has no parent link or the parent
-    // file can't be found — caller falls back to the raw autoReview placeholder.
+    // Returns nil if the review has no parent link or the parent file can't
+    // be found — caller falls back to the raw autoReview placeholder.
     func model(forReviewFile path: String) -> String? {
-        if let cached = state.withLock({ $0.resolvedModelByPath[path] }) {
+        let info = cachedInfo(for: path)
+        guard let parentThreadId = info.parentThreadId,
+              let parentPath = pathBySessionId()[parentThreadId] else { return nil }
+        return cachedInfo(for: parentPath).model
+    }
+
+    private func pathBySessionId() -> [String: String] {
+        if let cached = state.withLock({ $0.pathBySessionId }) {
             return cached
         }
-        let info = cachedInfo(for: path)
-        let resolved = explicitParentModel(for: info)
-        state.withLock { $0.resolvedModelByPath[path] = resolved }
-        return resolved
+
+        let files = state.withLock { $0.availableFiles }
+        var index = [String: String]()
+        for path in files {
+            if let sessionId = Self.sessionIdFromFilename(path) {
+                index[sessionId] = path
+            }
+        }
+        // Bind to an immutable let so the @Sendable withLock closure can capture it.
+        let builtIndex = index
+
+        return state.withLock {
+            if $0.pathBySessionId == nil {
+                $0.pathBySessionId = builtIndex
+            }
+            return $0.pathBySessionId ?? builtIndex
+        }
     }
 
-    private func explicitParentModel(for info: SessionModelInfo) -> String? {
-        guard let parentThreadId = info.parentThreadId,
-              let parent = pathBySessionId()[parentThreadId] else { return nil }
-        return cachedInfo(for: parent.path).model
+    private func cachedInfo(for path: String) -> SessionModelInfo {
+        if let cached = state.withLock({ $0.infoByPath[path] }) {
+            return cached
+        }
+
+        let scanned = scanFile(URL(fileURLWithPath: path))
+        return state.withLock {
+            if let cached = $0.infoByPath[path] {
+                return cached
+            }
+            $0.infoByPath[path] = scanned
+            return scanned
+        }
     }
 
-    // Reads only the session_meta + turn_context rows needed to identify the
-    // session's parent link or model. Early-exits once either is in hand.
     private func scanFile(_ fileURL: URL) -> SessionModelInfo {
         var info = SessionModelInfo(parentThreadId: nil, model: nil)
         JSONLEnumeration.forEachLine(in: fileURL) { lineData in
@@ -92,57 +121,7 @@ final class CodexReviewModelResolver: Sendable {
         info.parentThreadId != nil || info.model != nil
     }
 
-    private func allFiles() -> [FileEntry] {
-        if let cached = state.withLock({ $0.allFiles }) {
-            return cached
-        }
-
-        let loaded = allFilesProvider()
-        return state.withLock {
-            if $0.allFiles == nil {
-                $0.allFiles = loaded
-            }
-            return $0.allFiles ?? loaded
-        }
-    }
-
-    private func pathBySessionId() -> [String: FileEntry] {
-        if let cached = state.withLock({ $0.pathBySessionId }) {
-            return cached
-        }
-
-        var index = [String: FileEntry]()
-        for file in allFiles() {
-            guard let sessionId = Self.sessionIdFromFilename(file.path) else { continue }
-            index[sessionId] = file
-        }
-        let builtIndex = index
-
-        return state.withLock {
-            if $0.pathBySessionId == nil {
-                $0.pathBySessionId = builtIndex
-            }
-            return $0.pathBySessionId ?? builtIndex
-        }
-    }
-
-    private func cachedInfo(for path: String) -> SessionModelInfo {
-        if let cached = state.withLock({ $0.infoByPath[path] }) {
-            return cached
-        }
-
-        let scanned = scanFile(URL(fileURLWithPath: path))
-        return state.withLock {
-            if let cached = $0.infoByPath[path] {
-                return cached
-            }
-            $0.infoByPath[path] = scanned
-            return scanned
-        }
-    }
-
-    // Extracts the trailing UUID from `rollout-<ts>-<uuid>.jsonl`. UUID shape
-    // 8-4-4-4-12 → 4 dashes inside the trailing 36 chars.
+    // UUID shape 8-4-4-4-12 → 4 dashes inside the trailing 36 chars of the stem.
     private static func sessionIdFromFilename(_ path: String) -> String? {
         let stem = URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
         guard stem.count >= 36 else { return nil }

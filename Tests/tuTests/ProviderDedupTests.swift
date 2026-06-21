@@ -8,12 +8,6 @@ private func nonExistentSibling(of dir: URL) -> URL {
     dir.deletingLastPathComponent().appendingPathComponent("no-archive-\(UUID().uuidString)")
 }
 
-private func writeFile(_ dir: URL, name: String, content: String) throws -> URL {
-    let url = dir.appendingPathComponent(name)
-    try content.write(to: url, atomically: true, encoding: .utf8)
-    return url
-}
-
 // MARK: - Claude Code Dedup Tests
 
 @Test func testClaudeCodeSkipsSidechainReplay() async throws {

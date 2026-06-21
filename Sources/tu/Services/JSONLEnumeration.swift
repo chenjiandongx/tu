@@ -38,6 +38,6 @@ enum JSONLEnumeration {
             if chunk.isEmpty { break }
         }
 
-        if !buffer.isEmpty { _ = parse(buffer) }
+        if !buffer.isEmpty, !parse(buffer) { return }
     }
 }
