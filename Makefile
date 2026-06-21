@@ -16,7 +16,7 @@ BUILD       := $(shell git rev-list --count HEAD 2>/dev/null || echo 0)
 GIT_SHA     := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 
 .PHONY: help build install dev reload test check clean \
-        lint kill restart status screenshot sync-pricing generate-info-plist
+        lint kill restart status dropdb screenshot sync-pricing generate-info-plist
 
 help: ## Show available targets
 	@echo ""
@@ -90,6 +90,14 @@ status: ## Check if the app is running
 	@pgrep -x "$(APP_NAME)" > /dev/null 2>&1 \
 		&& echo "● $(APP_NAME) running (PID $$(pgrep -x "$(APP_NAME)"))" \
 		|| echo "○ $(APP_NAME) not running"
+
+dropdb: ## Drop the cache database (kill → delete → relaunch)
+	@killall "$(APP_NAME)" 2>/dev/null || true
+	@sleep 1
+	@D="$$HOME/Library/Application Support/$(APP_NAME)"; \
+		rm -f "$$D/cache.db" "$$D/cache.db-wal" "$$D/cache.db-shm"; \
+		echo "Dropped cache.db"
+	@open -a $(APP_NAME)
 
 # ── UI Testing ──
 
