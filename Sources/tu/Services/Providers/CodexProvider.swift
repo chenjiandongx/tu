@@ -100,6 +100,54 @@ struct CodexProvider: AgentProvider {
 
         return Array(latest.values)
     }
+
+    // Merged single-pass variant: rollout files are walked once for both
+    // messages (CodexFileParser) and legacy thread_name_updated titles.
+    // session_index.jsonl (the authoritative title source for newer Codex)
+    // is a separate file and stays a one-shot read after the rollout pass.
+    func parseFilesAndMeta(
+        messageFiles: [(path: String, mtime: Int)],
+        metadataFiles: [(path: String, mtime: Int)]
+    ) async throws -> (messages: [AssistantMessage], meta: [SessionMeta]) {
+        reviewModelResolver.setAvailableFiles(messageFiles.map(\.path))
+
+        struct FileResult {
+            let messages: [AssistantMessage]
+            let meta: [SessionMeta]
+        }
+
+        var allMessages: [AssistantMessage] = []
+        var latest: [String: SessionMeta] = [:]
+        await withTaskGroup(of: FileResult.self) { group in
+            for file in messageFiles {
+                group.addTask {
+                    if let result = try? CodexFileParser.parseFileAndMeta(
+                        URL(fileURLWithPath: file.path),
+                        reviewModelResolver: reviewModelResolver
+                    ) {
+                        return FileResult(messages: result.messages, meta: result.meta)
+                    }
+                    return FileResult(messages: [], meta: [])
+                }
+            }
+            for await result in group {
+                allMessages.append(contentsOf: result.messages)
+                for meta in result.meta {
+                    if let existing = latest[meta.sessionId], existing.capturedAt >= meta.capturedAt {
+                        continue
+                    }
+                    latest[meta.sessionId] = meta
+                }
+            }
+        }
+
+        // Authoritative source overrides legacy titles from rollout files.
+        for meta in CodexSessionIndexScanner.scan(sessionIndexURL) {
+            latest[meta.sessionId] = meta
+        }
+
+        return (allMessages, Array(latest.values))
+    }
 }
 
 private enum CodexSessionTitleScanner {
@@ -194,6 +242,7 @@ private struct CodexFileParser {
     private var lastModel: String
     private var prevTotal: CumulativeTokens?
     private var messages: [AssistantMessage]
+    private var titles: [SessionMeta]
     private let reviewModelResolver: CodexReviewModelResolver?
 
     init(fileURL: URL, reviewModelResolver: CodexReviewModelResolver?) {
@@ -207,15 +256,28 @@ private struct CodexFileParser {
         self.lastModel = ""
         self.prevTotal = nil
         self.messages = []
+        self.titles = []
         self.reviewModelResolver = reviewModelResolver
     }
 
     static func parseFile(_ fileURL: URL, reviewModelResolver: CodexReviewModelResolver?) throws -> [AssistantMessage] {
         var parser = CodexFileParser(fileURL: fileURL, reviewModelResolver: reviewModelResolver)
-        return try parser.run()
+        return try parser.run().messages
     }
 
-    private mutating func run() throws -> [AssistantMessage] {
+    // Merged single-pass variant: extracts both messages and legacy
+    // thread_name_updated titles in one file walk. Halves I/O + JSON
+    // decode cost vs parseFile + CodexSessionTitleScanner.scan.
+    static func parseFileAndMeta(
+        _ fileURL: URL,
+        reviewModelResolver: CodexReviewModelResolver?
+    ) throws -> (messages: [AssistantMessage], meta: [SessionMeta]) {
+        var parser = CodexFileParser(fileURL: fileURL, reviewModelResolver: reviewModelResolver)
+        let result = try parser.run()
+        return (result.messages, result.titles)
+    }
+
+    private mutating func run() throws -> (messages: [AssistantMessage], titles: [SessionMeta]) {
         let handle = try FileHandle(forReadingFrom: fileURL)
         defer { try? handle.close() }
 
@@ -242,7 +304,7 @@ private struct CodexFileParser {
             processLine(json)
         }
 
-        return messages
+        return (messages, titles)
     }
 
     private mutating func processLine(_ json: [String: Any]) {
@@ -260,6 +322,18 @@ private struct CodexFileParser {
            let model = payload["model"] as? String, !model.isEmpty {
             lastModel = model
             return
+        }
+
+        // Legacy title source: thread_name_updated event_msg rows. Mirrors
+        // CodexSessionTitleScanner.processLine so the merged walker produces
+        // the same titles as the standalone scanner.
+        if type == "event_msg",
+           let payload = json["payload"] as? [String: Any],
+           payload["type"] as? String == "thread_name_updated",
+           let threadName = payload["thread_name"] as? String,
+           !threadName.trimmingCharacters(in: .whitespaces).isEmpty,
+           let parsed = parseTimestamp(json["timestamp"], formatterFull: fmtFull, formatterBasic: fmtBasic) {
+            titles.append(SessionMeta(sessionId: sessionId, agent: .codex, title: threadName, capturedAt: parsed.timestamp))
         }
 
         guard type == "event_msg",
