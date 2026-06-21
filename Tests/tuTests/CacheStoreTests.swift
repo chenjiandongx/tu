@@ -543,7 +543,7 @@ import SQLite3
 // (paste the new schemaSQL as `s`). See CacheStore.schemaVersion for the
 // actual algorithm.
 @Test func testSchemaVersionIsPinned() {
-    #expect(CacheStore.schemaVersion == -1007684904)
+    #expect(CacheStore.schemaVersion == -1844476020)
 }
 
 // Simulates an upgrade from a previous schema version: seed a real file DB,

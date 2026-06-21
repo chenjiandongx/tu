@@ -26,11 +26,11 @@ final class CacheStore: @unchecked Sendable {
     // written at insert time so reads don't re-normalize per row.
     //
     // Indexes back specific read paths:
-    //  - idx_parsed_messages_file    → deleteMessages by file_path on full-replace
-    //  - idx_parsed_messages_hourly  → hourlyUsage + fetchUnionActiveHours
-    //  - idx_parsed_messages_project → projectUsage (date included for range scan)
-    // Note: idx_parsed_messages_model is on raw `model` (legacy) but reads
-    // filter/group on `normalized_model` — see opportunity to realign.
+    //  - idx_parsed_messages_file        → deleteMessages by file_path on full-replace
+    //  - idx_parsed_messages_hourly      → hourlyUsage + fetchUnionActiveHours
+    //  - idx_parsed_messages_project     → projectUsage (date included for range scan)
+    //  - idx_parsed_messages_norm_model  → modelUsage + availableModels
+    //  - idx_cost_date_agent_model       → perAgentDayCost (covers GROUP BY exactly)
     private static let schemaSQL = """
 CREATE TABLE IF NOT EXISTS daily_usage (
     date TEXT NOT NULL,
@@ -72,7 +72,8 @@ CREATE TABLE IF NOT EXISTS parsed_messages (
 );
 CREATE INDEX IF NOT EXISTS idx_parsed_messages_file ON parsed_messages (file_path, agent);
 CREATE INDEX IF NOT EXISTS idx_parsed_messages_hourly ON parsed_messages (date, agent, hour);
-CREATE INDEX IF NOT EXISTS idx_parsed_messages_model ON parsed_messages (agent, model);
+CREATE INDEX IF NOT EXISTS idx_parsed_messages_norm_model ON parsed_messages (agent, normalized_model);
+CREATE INDEX IF NOT EXISTS idx_cost_date_agent_model ON parsed_messages (date, agent, normalized_model);
 CREATE INDEX IF NOT EXISTS idx_parsed_messages_project ON parsed_messages (project_path, date);
 CREATE TABLE IF NOT EXISTS session_meta (
     session_id TEXT NOT NULL,
