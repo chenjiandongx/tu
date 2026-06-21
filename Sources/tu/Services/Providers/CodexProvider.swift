@@ -12,6 +12,10 @@ struct CodexProvider: AgentProvider {
     // were dropped from new versions. sessionsBaseURL/../session_index.jsonl
     // by convention; injectable for tests.
     private let sessionIndexURL: URL
+    // Hoisted to instance scope so the scanned-info / resolved-answer caches
+    // survive across refreshLocal polling cycles (~15s). Per-call allocation
+    // discarded caches every tick and re-scanned every parent file each cycle.
+    private let reviewModelResolver: CodexReviewModelResolver
 
     init(
         sessionsBaseURL: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/sessions"),
@@ -22,6 +26,12 @@ struct CodexProvider: AgentProvider {
         self.archivedSessionsBaseURL = archivedSessionsBaseURL
         self.sessionIndexURL = sessionIndexURL
             ?? sessionsBaseURL.deletingLastPathComponent().appendingPathComponent("session_index.jsonl")
+        // Capture URLs directly so the closure doesn't reference `self` during init.
+        self.reviewModelResolver = CodexReviewModelResolver(
+            allFilesProvider: { [sessionsBaseURL, archivedSessionsBaseURL] in
+                JSONLEnumeration.collect(in: sessionsBaseURL) + JSONLEnumeration.collect(in: archivedSessionsBaseURL)
+            }
+        )
     }
 
     var isAvailable: Bool {
@@ -46,10 +56,14 @@ struct CodexProvider: AgentProvider {
 
     func parseFiles(_ files: [(path: String, mtime: Int)]) async throws -> [AssistantMessage] {
         var allMessages: [AssistantMessage] = []
+
         await withTaskGroup(of: [AssistantMessage].self) { group in
             for file in files {
                 group.addTask {
-                    (try? CodexFileParser.parseFile(URL(fileURLWithPath: file.path))) ?? []
+                    (try? CodexFileParser.parseFile(
+                        URL(fileURLWithPath: file.path),
+                        reviewModelResolver: reviewModelResolver
+                    )) ?? []
                 }
             }
             for await messages in group {
@@ -183,8 +197,9 @@ private struct CodexFileParser {
     private var lastModel: String
     private var prevTotal: CumulativeTokens?
     private var messages: [AssistantMessage]
+    private let reviewModelResolver: CodexReviewModelResolver?
 
-    init(fileURL: URL) {
+    init(fileURL: URL, reviewModelResolver: CodexReviewModelResolver?) {
         self.fileURL = fileURL
         // ISO8601DateFormatter is not Sendable; allocate once per file so makeMessage
         // doesn't pay the cost on every token-count event.
@@ -195,10 +210,11 @@ private struct CodexFileParser {
         self.lastModel = ""
         self.prevTotal = nil
         self.messages = []
+        self.reviewModelResolver = reviewModelResolver
     }
 
-    static func parseFile(_ fileURL: URL) throws -> [AssistantMessage] {
-        var parser = CodexFileParser(fileURL: fileURL)
+    static func parseFile(_ fileURL: URL, reviewModelResolver: CodexReviewModelResolver? = nil) throws -> [AssistantMessage] {
+        var parser = CodexFileParser(fileURL: fileURL, reviewModelResolver: reviewModelResolver)
         return try parser.run()
     }
 
@@ -237,8 +253,7 @@ private struct CodexFileParser {
 
         if type == "session_meta",
            let payload = json["payload"] as? [String: Any] {
-            if let id = payload["id"] as? String { sessionId = id }
-            if let cwd = payload["cwd"] as? String { projectPath = cwd }
+            applySessionMeta(payload)
             return
         }
 
@@ -253,11 +268,14 @@ private struct CodexFileParser {
               let payload = json["payload"] as? [String: Any],
               payload["type"] as? String == "token_count" else { return }
 
-        // Skip subagent events
+        // Subagent token events double-count usage: the parent session's
+        // token_count already aggregates subagent work, so emitting them
+        // separately would inflate request_count and token totals.
         if let source = payload["source"] as? [String: Any], source["subagent"] != nil { return }
 
         let info = payload["info"] as? [String: Any] ?? [:]
-        let model = Self.extractModel(from: info, payload: payload, fallback: lastModel)
+        let rawModel = Self.extractModel(from: info, payload: payload, fallback: lastModel)
+        let model = resolveModel(rawModel)
         let rawTimestampValue = json["timestamp"]
 
         if let totalUsage = info["total_token_usage"] as? [String: Any] {
@@ -307,6 +325,11 @@ private struct CodexFileParser {
         }
     }
 
+    private mutating func applySessionMeta(_ payload: [String: Any]) {
+        if let id = payload["id"] as? String { sessionId = id }
+        if let cwd = payload["cwd"] as? String { projectPath = cwd }
+    }
+
     private mutating func emit(
         rawTimestampValue: Any?, model: String,
         inputTokens: Int, outputTokens: Int, cacheRead: Int
@@ -317,6 +340,13 @@ private struct CodexFileParser {
         ) {
             messages.append(msg)
         }
+    }
+
+    private func resolveModel(_ model: String) -> String {
+        if model == CodexReviewModelResolver.autoReviewModel {
+            return reviewModelResolver?.model(forReviewFile: fileURL.path) ?? model
+        }
+        return model
     }
 
     // Precedence: info > metadata > payload > fallback. Each layer non-empty

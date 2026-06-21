@@ -159,6 +159,33 @@ private func writeFile(_ dir: URL, name: String, content: String) throws -> URL 
     #expect(messages.count == 2)
 }
 
+@Test func testCodexReviewSessionUsesParentModel() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    let parentId = "11111111-1111-1111-1111-111111111111"
+    let reviewId = "22222222-2222-2222-2222-222222222222"
+    let parent = """
+    {"type":"session_meta","payload":{"id":"\(parentId)","cwd":"/project"}}
+    {"type":"turn_context","payload":{"model":"gpt-5.5","cwd":"/project"}}
+    """
+    let review = """
+    {"type":"session_meta","payload":{"id":"\(reviewId)","parent_thread_id":"\(parentId)","cwd":"/project","thread_source":"subagent","source":{"subagent":{"other":"guardian"}}}}
+    {"type":"turn_context","payload":{"model":"codex-auto-review","cwd":"/project"}}
+    {"type":"event_msg","timestamp":"2026-06-05T10:00:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000,"cached_input_tokens":0,"output_tokens":200,"reasoning_output_tokens":0}}}}
+    """
+
+    _ = try writeFile(dir, name: "rollout-2026-06-05T09-58-00-\(parentId).jsonl", content: parent)
+    _ = try writeFile(dir, name: "rollout-2026-06-05T10-00-00-\(reviewId).jsonl", content: review)
+
+    let provider = CodexProvider(sessionsBaseURL: dir, archivedSessionsBaseURL: nonExistentSibling(of: dir))
+    let messages = try await provider.parseFiles(provider.enumerateFiles())
+
+    #expect(messages.count == 1)
+    #expect(messages[0].sessionId == reviewId)
+    #expect(messages[0].model == "gpt-5.5")
+}
+
 @Test func testCodexEpochTimestamp() async throws {
     let dir = makeTempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
