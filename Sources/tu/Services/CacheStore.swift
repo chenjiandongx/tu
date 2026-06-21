@@ -134,7 +134,13 @@ CREATE INDEX IF NOT EXISTS idx_session_meta_agent ON session_meta (agent);
 
         if isFileBacked && fileExistedBefore && currentVersion != Self.schemaVersion {
             sqlite3_close(db)
+            // Remove all three files: WAL mode creates cache.db-wal and
+            // cache.db-shm alongside cache.db. Deleting only cache.db leaves
+            // stale WAL/SHM that the next open would try to replay against the
+            // empty new DB, corrupting it.
             try? FileManager.default.removeItem(atPath: path)
+            try? FileManager.default.removeItem(atPath: "\(path)-wal")
+            try? FileManager.default.removeItem(atPath: "\(path)-shm")
             var newDB: OpaquePointer?
             guard sqlite3_open_v2(path, &newDB, flags, nil) == SQLITE_OK, let newDB else {
                 Self.logger.fault("Failed to reopen database at \(path)")
@@ -147,8 +153,24 @@ CREATE INDEX IF NOT EXISTS idx_session_meta_agent ON session_meta (agent);
         self.db = db
         // 5s busy timeout only for the on-disk production DB; in-memory test DBs are single-connection and the timeout would mask test deadlocks.
         if dbPath == nil { sqlite3_busy_timeout(db, 5000) }
+        // Schema + user_version go through the default rollback journal first
+        // so page 1 (header) lands in cache.db on disk. If WAL were enabled
+        // before these writes, the header would live only in cache.db-wal and
+        // external readers opening cache.db directly would see user_version=0.
         createSchema()
         exec("PRAGMA user_version = \(Self.schemaVersion)")
+        // WAL + synchronous=NORMAL is the SQLite-recommended fast/safe combo
+        // for cache-style databases whose contents are fully rebuildable from
+        // source (CLAUDE.md: "Cache DB is fully rebuildable from source
+        // files"). WAL is persistent across opens (DB header) but harmless to
+        // set every connection; synchronous=NORMAL skips the per-commit fsync
+        // barrier. temp_store=MEMORY keeps GROUP BY temp B-trees in RAM, which
+        // speeds up rebuildAggregates and the cost/model read queries.
+        // journal_mode=WAL returns a row (the new mode) — exec uses
+        // sqlite3_exec which applies the side effect regardless.
+        exec("PRAGMA journal_mode=WAL")
+        exec("PRAGMA synchronous=NORMAL")
+        exec("PRAGMA temp_store=MEMORY")
     }
 
     deinit {
