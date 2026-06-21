@@ -82,10 +82,7 @@ struct CodexProvider: AgentProvider {
             }
             for await partial in group {
                 for meta in partial {
-                    if let existing = latest[meta.sessionId], existing.capturedAt >= meta.capturedAt {
-                        continue
-                    }
-                    latest[meta.sessionId] = meta
+                    upsertLatestMeta(meta, into: &latest)
                 }
             }
         }
@@ -101,9 +98,6 @@ struct CodexProvider: AgentProvider {
         return Array(latest.values)
     }
 
-    // Walks each rollout file once for both messages and legacy titles; the
-    // authoritative session_index.jsonl is read separately afterward so its
-    // titles override legacy ones.
     func parseFilesAndMeta(
         messageFiles: [(path: String, mtime: Int)],
         metadataFiles: [(path: String, mtime: Int)]
@@ -132,15 +126,11 @@ struct CodexProvider: AgentProvider {
             for await result in group {
                 allMessages.append(contentsOf: result.messages)
                 for meta in result.meta {
-                    if let existing = latest[meta.sessionId], existing.capturedAt >= meta.capturedAt {
-                        continue
-                    }
-                    latest[meta.sessionId] = meta
+                    upsertLatestMeta(meta, into: &latest)
                 }
             }
         }
 
-        // Authoritative source overrides legacy titles from rollout files.
         for meta in CodexSessionIndexScanner.scan(sessionIndexURL) {
             latest[meta.sessionId] = meta
         }
@@ -181,9 +171,6 @@ private enum CodexSessionTitleScanner {
         )
     }
 
-    // Shared with CodexFileParser so the merged walker produces the same
-    // legacy titles as the standalone scanner without duplicating the
-    // payload-shape checks.
     fileprivate static func extractThreadNameTitle(
         json: [String: Any], sessionId: String,
         fmtFull: ISO8601DateFormatter, fmtBasic: ISO8601DateFormatter
@@ -277,8 +264,6 @@ private struct CodexFileParser {
         return try parser.run().messages
     }
 
-    // Walks the file once, extracting titles alongside messages so the I/O
-    // and JSON decode cost is paid once instead of twice.
     static func parseFileAndMeta(
         _ fileURL: URL,
         reviewModelResolver: CodexReviewModelResolver?

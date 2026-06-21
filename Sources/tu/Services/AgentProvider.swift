@@ -46,3 +46,12 @@ extension AgentProvider {
         return ActiveSessionDetector.isWorking(files: files, now: now, threshold: threshold)
     }
 }
+
+// Last-write-wins upsert for per-session metadata accumulators.
+// Ties (equal capturedAt) keep the existing entry to avoid flapping.
+func upsertLatestMeta(_ meta: SessionMeta, into latest: inout [String: SessionMeta]) {
+    if let existing = latest[meta.sessionId], existing.capturedAt >= meta.capturedAt {
+        return
+    }
+    latest[meta.sessionId] = meta
+}
