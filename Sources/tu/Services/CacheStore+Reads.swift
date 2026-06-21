@@ -278,7 +278,7 @@ extension CacheStore {
                 SELECT normalized_model,
                        SUM(input_tokens), SUM(output_tokens),
                        SUM(cache_creation_tokens), SUM(cache_read_tokens)
-                FROM parsed_messages WHERE model != ''
+                FROM parsed_messages WHERE normalized_model != ''
                 """
             if let filter = agentDateRangeFilter(agent: agent, dateRange: dateRange) {
                 sql += filter

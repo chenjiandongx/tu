@@ -50,19 +50,15 @@ struct ClaudeCodeProvider: AgentProvider {
             }
             for await partial in group {
                 for meta in partial {
-                    if let existing = latest[meta.sessionId], existing.capturedAt >= meta.capturedAt {
-                        continue
-                    }
-                    latest[meta.sessionId] = meta
+                    upsertLatestMeta(meta, into: &latest)
                 }
             }
         }
         return Array(latest.values)
     }
 
-    // Claude's JSONL files carry both assistant messages and ai-title rows;
-    // walking each file once and dispatching to both extractors halves the
-    // I/O + JSON decode cost on cold start.
+    // Claude's JSONL carries both assistant messages and ai-title rows in the
+    // same file; merging the extractors halves the cold-start I/O + decode cost.
     func parseFilesAndMeta(
         messageFiles: [(path: String, mtime: Int)],
         metadataFiles: [(path: String, mtime: Int)]
@@ -94,10 +90,7 @@ struct ClaudeCodeProvider: AgentProvider {
             for await result in group {
                 messages.append(contentsOf: result.messages)
                 for meta in result.meta {
-                    if let existing = latest[meta.sessionId], existing.capturedAt >= meta.capturedAt {
-                        continue
-                    }
-                    latest[meta.sessionId] = meta
+                    upsertLatestMeta(meta, into: &latest)
                 }
             }
         }
@@ -123,8 +116,6 @@ private enum SessionTitleScanner {
         return Array(lastPerSession.values)
     }
 
-    // Takes pre-decoded JSON so the merged walker can decode each line once
-    // and dispatch to both message and title extractors.
     static func parseTitle(json: [String: Any], fileMtime: TimeInterval) -> SessionMeta? {
         guard json["type"] as? String == "ai-title" else { return nil }
 
@@ -144,8 +135,6 @@ private enum FileParser {
         return messages
     }
 
-    // Walks the file once, dispatching each line to both extractors so I/O
-    // and JSON decode cost is paid once instead of twice.
     static func parseFileAndMeta(_ fileURL: URL, fileMtime: TimeInterval) throws -> (messages: [AssistantMessage], meta: [SessionMeta]) {
         let handle = try FileHandle(forReadingFrom: fileURL)
         defer { try? handle.close() }
@@ -219,8 +208,6 @@ private enum FileParser {
         }
     }
 
-    // Takes pre-decoded JSON so the merged walker can share the decode across
-    // message and title extraction.
     private static func parseMessage(
         json: [String: Any], filePath: String,
         fmtFull: ISO8601DateFormatter, fmtBasic: ISO8601DateFormatter
