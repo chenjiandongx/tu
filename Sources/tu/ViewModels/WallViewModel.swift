@@ -135,21 +135,32 @@ final class WallViewModel {
             // stays in sync. A metadata-only delete (rare; Codex rotates rather
             // than removes) pays one redundant rebuildAggregates — cheaper than
             // tracking file-kind through the apply path.
+            // extractedMeta is non-nil only when the merged parseFilesAndMeta
+            // path ran, in which case the separate title scan below is skipped.
+            var extractedMeta: [SessionMeta]?
+
             if !changedFiles.isEmpty || !deletedFiles.isEmpty {
                 do {
                     let messages: [AssistantMessage]
                     let fullReplace: Bool
 
-                    let parseState = Signposts.begin("refreshLocal.parse")
                     if provider.supportsIncremental,
                        let lastTime = cache.lastScanTime(agent: provider.agent) {
+                        let parseState = Signposts.begin("refreshLocal.parse")
                         messages = try provider.parseIncremental(since: lastTime)
+                        Signposts.end("refreshLocal.parse", parseState)
                         fullReplace = false
                     } else {
-                        messages = try await provider.parseFiles(changedFiles)
+                        let parseState = Signposts.begin("refreshLocal.parse")
+                        let result = try await provider.parseFilesAndMeta(
+                            messageFiles: changedFiles,
+                            metadataFiles: changedMetadataFiles
+                        )
+                        Signposts.end("refreshLocal.parse", parseState)
+                        messages = result.messages
+                        extractedMeta = result.meta
                         fullReplace = true
                     }
-                    Signposts.end("refreshLocal.parse", parseState)
 
                     let writeState = Signposts.begin("refreshLocal.write")
                     cache.applyIncrementalUpdate(
@@ -165,12 +176,18 @@ final class WallViewModel {
                 }
             }
 
-            // Best-effort title extraction: failure must not fail the refresh or
-            // override the outer do/catch's friendly message for message parsing.
+            // Best-effort title extraction: skip the second file read when
+            // parseFilesAndMeta already produced meta. Failure must not fail
+            // the refresh or override the message parsing error.
             do {
-                let metaState = Signposts.begin("refreshLocal.meta")
-                let meta = try await provider.parseSessionMeta(changedFiles + changedMetadataFiles)
-                Signposts.end("refreshLocal.meta", metaState)
+                let meta: [SessionMeta]
+                if let extractedMeta {
+                    meta = extractedMeta
+                } else {
+                    let metaState = Signposts.begin("refreshLocal.meta")
+                    meta = try await provider.parseSessionMeta(changedFiles + changedMetadataFiles)
+                    Signposts.end("refreshLocal.meta", metaState)
+                }
                 if !meta.isEmpty {
                     cache.insertSessionMeta(meta)
                 }

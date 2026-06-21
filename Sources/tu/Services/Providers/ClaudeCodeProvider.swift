@@ -59,6 +59,59 @@ struct ClaudeCodeProvider: AgentProvider {
         }
         return Array(latest.values)
     }
+
+    // Merged single-pass variant: each JSONL file holds both assistant messages
+    // and ai-title rows, so reading it once and dispatching each line to both
+    // extractors halves I/O + JSON decode cost on cold start.
+    // metadataFiles is always empty for Claude (no enumerateSessionMetaFiles
+    // override); the defensive guard keeps behavior correct if that ever changes.
+    func parseFilesAndMeta(
+        messageFiles: [(path: String, mtime: Int)],
+        metadataFiles: [(path: String, mtime: Int)]
+    ) async throws -> (messages: [AssistantMessage], meta: [SessionMeta]) {
+        guard metadataFiles.isEmpty else {
+            return try await parseFilesAndMetaFallback(messageFiles: messageFiles, metadataFiles: metadataFiles)
+        }
+
+        struct FileResult {
+            let messages: [AssistantMessage]
+            let meta: [SessionMeta]
+        }
+
+        var messages: [AssistantMessage] = []
+        var latest: [String: SessionMeta] = [:]
+        await withTaskGroup(of: FileResult.self) { group in
+            for file in messageFiles {
+                let path = file.path
+                let mtime = TimeInterval(file.mtime)
+                group.addTask {
+                    if let result = try? FileParser.parseFileAndMeta(URL(fileURLWithPath: path), fileMtime: mtime) {
+                        return FileResult(messages: result.messages, meta: result.meta)
+                    }
+                    return FileResult(messages: [], meta: [])
+                }
+            }
+            for await result in group {
+                messages.append(contentsOf: result.messages)
+                for meta in result.meta {
+                    if let existing = latest[meta.sessionId], existing.capturedAt >= meta.capturedAt {
+                        continue
+                    }
+                    latest[meta.sessionId] = meta
+                }
+            }
+        }
+        return (messages, Array(latest.values))
+    }
+
+    private func parseFilesAndMetaFallback(
+        messageFiles: [(path: String, mtime: Int)],
+        metadataFiles: [(path: String, mtime: Int)]
+    ) async throws -> (messages: [AssistantMessage], meta: [SessionMeta]) {
+        let messages = try await parseFiles(messageFiles)
+        let meta = try await parseSessionMeta(messageFiles + metadataFiles)
+        return (messages, meta)
+    }
 }
 
 private enum SessionTitleScanner {
@@ -68,18 +121,22 @@ private enum SessionTitleScanner {
     static func scan(_ fileURL: URL, fileMtime: TimeInterval) -> [SessionMeta] {
         var lastPerSession = [String: SessionMeta]()
         JSONLEnumeration.forEachLine(in: fileURL) { lineData in
-            if let parsed = parseTitleLine(lineData, fileMtime: fileMtime) {
-                lastPerSession[parsed.sessionId] = parsed
+            guard lineData.count > 30,
+                  let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
+                  let parsed = parseTitle(json: json, fileMtime: fileMtime) else {
+                return true
             }
+            lastPerSession[parsed.sessionId] = parsed
             return true
         }
         return Array(lastPerSession.values)
     }
 
-    private static func parseTitleLine(_ lineData: Data, fileMtime: TimeInterval) -> SessionMeta? {
-        guard lineData.count > 30,
-              let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
-              json["type"] as? String == "ai-title" else { return nil }
+    // Shared extractor: takes a pre-decoded JSON dict so the merged walker in
+    // FileParser.parseFileAndMeta can decode each line once and dispatch to
+    // both parseMessage and parseTitle.
+    static func parseTitle(json: [String: Any], fileMtime: TimeInterval) -> SessionMeta? {
+        guard json["type"] as? String == "ai-title" else { return nil }
 
         guard let title = json["aiTitle"] as? String,
               !title.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
@@ -93,6 +150,15 @@ private enum SessionTitleScanner {
 private enum FileParser {
 
     static func parseFile(_ fileURL: URL) throws -> [AssistantMessage] {
+        let (messages, _) = try parseFileAndMeta(fileURL, fileMtime: 0)
+        return messages
+    }
+
+    // Single-pass walker: reads the file in 64 KiB chunks, decodes each JSONL
+    // line once, and dispatches to parseMessage (assistant rows) and
+    // SessionTitleScanner.parseTitle (ai-title rows). Halves I/O + JSON decode
+    // cost vs running parseFiles + parseSessionMeta separately.
+    static func parseFileAndMeta(_ fileURL: URL, fileMtime: TimeInterval) throws -> (messages: [AssistantMessage], meta: [SessionMeta]) {
         let handle = try FileHandle(forReadingFrom: fileURL)
         defer { try? handle.close() }
         let filePath = fileURL.path
@@ -101,6 +167,7 @@ private enum FileParser {
         let fmtBasic = TimestampFormatters.basic
 
         var dedup: [String: (msg: AssistantMessage, outputTokens: Int, hasStopReason: Bool)] = [:]
+        var lastPerSession = [String: SessionMeta]()
         var buffer = Data()
         let newline = UInt8(ascii: "\n")
 
@@ -112,24 +179,40 @@ private enum FileParser {
             while let newlineIndex = buffer.firstIndex(of: newline) {
                 let lineData = buffer[..<newlineIndex]
                 buffer = buffer[(newlineIndex + 1)...]
-                if !lineData.isEmpty {
-                    if let parsed = parseLineWithMeta(lineData, filePath: filePath, fmtFull: fmtFull, fmtBasic: fmtBasic) {
-                        upsertDedup(parsed, into: &dedup)
-                    }
+                guard !lineData.isEmpty,
+                      lineData.count > 30,
+                      let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] else {
+                    continue
+                }
+                if let parsed = parseMessage(
+                    json: json, filePath: filePath, fmtFull: fmtFull, fmtBasic: fmtBasic
+                ) {
+                    upsertDedup(parsed, into: &dedup)
+                }
+                if let title = SessionTitleScanner.parseTitle(json: json, fileMtime: fileMtime) {
+                    lastPerSession[title.sessionId] = title
                 }
             }
 
             if chunk.isEmpty { break }
         }
 
-        if !buffer.isEmpty {
-            if let parsed = parseLineWithMeta(buffer, filePath: filePath, fmtFull: fmtFull, fmtBasic: fmtBasic) {
+        if !buffer.isEmpty,
+           buffer.count > 30,
+           let json = try? JSONSerialization.jsonObject(with: buffer) as? [String: Any] {
+            if let parsed = parseMessage(
+                json: json, filePath: filePath, fmtFull: fmtFull, fmtBasic: fmtBasic
+            ) {
                 upsertDedup(parsed, into: &dedup)
+            }
+            if let title = SessionTitleScanner.parseTitle(json: json, fileMtime: fileMtime) {
+                lastPerSession[title.sessionId] = title
             }
         }
 
         // Only emit messages with stop_reason: partial/duplicate stream fragments lack it.
-        return dedup.values.filter(\.hasStopReason).map(\.msg)
+        let messages = dedup.values.filter(\.hasStopReason).map(\.msg)
+        return (messages, Array(lastPerSession.values))
     }
 
     private static func upsertDedup(
@@ -148,15 +231,13 @@ private enum FileParser {
         }
     }
 
-    private static func parseLineWithMeta(
-        _ lineData: Data, filePath: String,
+    // Shared extractor: takes pre-decoded JSON so parseFileAndMeta can decode
+    // once and dispatch to both parseMessage and parseTitle.
+    private static func parseMessage(
+        json: [String: Any], filePath: String,
         fmtFull: ISO8601DateFormatter, fmtBasic: ISO8601DateFormatter
     ) -> (msg: AssistantMessage, outputTokens: Int, hasStopReason: Bool)? {
-        // 30B is the shortest valid assistant envelope ({"type":"assistant","message":{}} is 31B); shorter lines are noise/partial.
-        guard lineData.count > 30 else { return nil }
-
-        guard let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
-              json["type"] as? String == "assistant" else {
+        guard json["type"] as? String == "assistant" else {
             return nil
         }
 
