@@ -162,13 +162,11 @@ CREATE INDEX IF NOT EXISTS idx_session_meta_agent ON session_meta (agent);
         exec("PRAGMA user_version = \(Self.schemaVersion)")
         // WAL + synchronous=NORMAL is the SQLite-recommended fast/safe combo
         // for cache-style databases whose contents are fully rebuildable from
-        // source (CLAUDE.md: "Cache DB is fully rebuildable from source
-        // files"). WAL is persistent across opens (DB header) but harmless to
-        // set every connection; synchronous=NORMAL skips the per-commit fsync
-        // barrier. temp_store=MEMORY keeps GROUP BY temp B-trees in RAM, which
-        // speeds up rebuildAggregates and the cost/model read queries.
-        // journal_mode=WAL returns a row (the new mode) — exec uses
-        // sqlite3_exec which applies the side effect regardless.
+        // source files. WAL is persistent across opens (DB header) but
+        // harmless to set every connection; synchronous=NORMAL skips the
+        // per-commit fsync barrier. temp_store=MEMORY keeps GROUP BY temp
+        // B-trees in RAM. journal_mode=WAL returns a row but the side effect
+        // applies regardless of whether it's read.
         exec("PRAGMA journal_mode=WAL")
         exec("PRAGMA synchronous=NORMAL")
         exec("PRAGMA temp_store=MEMORY")

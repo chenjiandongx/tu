@@ -101,10 +101,9 @@ struct CodexProvider: AgentProvider {
         return Array(latest.values)
     }
 
-    // Merged single-pass variant: rollout files are walked once for both
-    // messages (CodexFileParser) and legacy thread_name_updated titles.
-    // session_index.jsonl (the authoritative title source for newer Codex)
-    // is a separate file and stays a one-shot read after the rollout pass.
+    // Walks each rollout file once for both messages and legacy titles; the
+    // authoritative session_index.jsonl is read separately afterward so its
+    // titles override legacy ones.
     func parseFilesAndMeta(
         messageFiles: [(path: String, mtime: Int)],
         metadataFiles: [(path: String, mtime: Int)]
@@ -175,16 +174,29 @@ private enum CodexSessionTitleScanner {
             sessionId = id
         }
 
-        guard type == "event_msg",
-              let payload = json["payload"] as? [String: Any],
+        guard type == "event_msg" else { return nil }
+        return extractThreadNameTitle(
+            json: json, sessionId: sessionId,
+            fmtFull: TimestampFormatters.full, fmtBasic: TimestampFormatters.basic
+        )
+    }
+
+    // Shared with CodexFileParser so the merged walker produces the same
+    // legacy titles as the standalone scanner without duplicating the
+    // payload-shape checks.
+    fileprivate static func extractThreadNameTitle(
+        json: [String: Any], sessionId: String,
+        fmtFull: ISO8601DateFormatter, fmtBasic: ISO8601DateFormatter
+    ) -> SessionMeta? {
+        guard let payload = json["payload"] as? [String: Any],
               payload["type"] as? String == "thread_name_updated",
               let threadName = payload["thread_name"] as? String,
               !threadName.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
 
         guard let parsed = parseTimestamp(
             json["timestamp"],
-            formatterFull: TimestampFormatters.full,
-            formatterBasic: TimestampFormatters.basic
+            formatterFull: fmtFull,
+            formatterBasic: fmtBasic
         ) else { return nil }
 
         return SessionMeta(sessionId: sessionId, agent: .codex, title: threadName, capturedAt: parsed.timestamp)
@@ -265,9 +277,8 @@ private struct CodexFileParser {
         return try parser.run().messages
     }
 
-    // Merged single-pass variant: extracts both messages and legacy
-    // thread_name_updated titles in one file walk. Halves I/O + JSON
-    // decode cost vs parseFile + CodexSessionTitleScanner.scan.
+    // Walks the file once, extracting titles alongside messages so the I/O
+    // and JSON decode cost is paid once instead of twice.
     static func parseFileAndMeta(
         _ fileURL: URL,
         reviewModelResolver: CodexReviewModelResolver?
@@ -324,16 +335,11 @@ private struct CodexFileParser {
             return
         }
 
-        // Legacy title source: thread_name_updated event_msg rows. Mirrors
-        // CodexSessionTitleScanner.processLine so the merged walker produces
-        // the same titles as the standalone scanner.
         if type == "event_msg",
-           let payload = json["payload"] as? [String: Any],
-           payload["type"] as? String == "thread_name_updated",
-           let threadName = payload["thread_name"] as? String,
-           !threadName.trimmingCharacters(in: .whitespaces).isEmpty,
-           let parsed = parseTimestamp(json["timestamp"], formatterFull: fmtFull, formatterBasic: fmtBasic) {
-            titles.append(SessionMeta(sessionId: sessionId, agent: .codex, title: threadName, capturedAt: parsed.timestamp))
+           let title = CodexSessionTitleScanner.extractThreadNameTitle(
+            json: json, sessionId: sessionId, fmtFull: fmtFull, fmtBasic: fmtBasic
+           ) {
+            titles.append(title)
         }
 
         guard type == "event_msg",
