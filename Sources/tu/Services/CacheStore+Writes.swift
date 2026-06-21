@@ -119,12 +119,9 @@ extension CacheStore {
             exec("BEGIN IMMEDIATE")
             defer { exec("COMMIT") }
 
-            let deleteState = Signposts.begin("apply.delete")
             deleteMessages(files: deletedFiles, agent: agent)
             deleteFrom(table: "file_scan_log", column: "path", values: deletedFiles, agent: agent)
-            Signposts.end("apply.delete", deleteState)
 
-            let insertState = Signposts.begin("apply.insert")
             if fullReplace {
                 let changedPaths = changedFiles.map(\.path)
                 deleteMessages(files: changedPaths, agent: agent)
@@ -132,12 +129,8 @@ extension CacheStore {
             } else {
                 upsertMessages(newMessages)
             }
-            Signposts.end("apply.insert", insertState)
 
-            let rebuildState = Signposts.begin("apply.rebuildAggregates")
             rebuildAggregates(agent: agent)
-            Signposts.end("apply.rebuildAggregates", rebuildState)
-
             markFilesScannedUnlocked(changedFiles, agent: agent)
         }
     }
