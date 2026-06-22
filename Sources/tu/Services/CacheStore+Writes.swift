@@ -19,6 +19,30 @@ extension CacheStore {
         }
     }
 
+    // One queue hop + one scan-log read; derives changed/deleted across both
+    // message and metadata file lists. Use this on the refresh hot path in
+    // place of two changedFiles + one deletedFiles calls.
+    func scanChanges(
+        messageFiles: [(path: String, mtime: Int)],
+        metadataFiles: [(path: String, mtime: Int)],
+        agent: Agent
+    ) -> (changedMessageFiles: [(path: String, mtime: Int)],
+          changedMetadataFiles: [(path: String, mtime: Int)],
+          deletedFiles: [String]) {
+        queue.sync {
+            guard let db else {
+                return (messageFiles, metadataFiles, [])
+            }
+            let stored = scanLogPathsWithMtime(for: agent, db: db)
+            let changedMessageFiles = messageFiles.filter { stored[$0.path] != $0.mtime }
+            let changedMetadataFiles = metadataFiles.filter { stored[$0.path] != $0.mtime }
+            let currentPaths = Set(messageFiles.lazy.map(\.path))
+                .union(metadataFiles.lazy.map(\.path))
+            let deletedFiles = stored.keys.filter { !currentPaths.contains($0) }
+            return (changedMessageFiles, changedMetadataFiles, deletedFiles)
+        }
+    }
+
     // Caller is responsible for queue.sync; helper reads db directly.
     private func scanLogPathsWithMtime(for agent: Agent, db: OpaquePointer) -> [String: Int] {
         var stored = [String: Int]()
