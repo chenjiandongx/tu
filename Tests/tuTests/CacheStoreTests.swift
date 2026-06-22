@@ -100,13 +100,11 @@ import SQLite3
     let b = (path: "/msg/b.jsonl", mtime: 2000)
     let m = (path: "/meta/m.json", mtime: 3000)
 
-    // Fresh scan log: everything is changed, nothing is deleted.
     let r1 = cache.scanChanges(messageFiles: [a, b], metadataFiles: [m], agent: .claudeCode)
     #expect(r1.changedMessageFiles.map(\.path) == ["/msg/a.jsonl", "/msg/b.jsonl"])
     #expect(r1.changedMetadataFiles.map(\.path) == ["/meta/m.json"])
     #expect(r1.deletedFiles.isEmpty)
 
-    // Seed scan log for all three.
     cache.applyIncrementalUpdate(
         changedFiles: [a, b, m],
         deletedFiles: [],
@@ -115,14 +113,13 @@ import SQLite3
         fullReplace: true
     )
 
-    // Steady state: no changes, no deletes.
     let r2 = cache.scanChanges(messageFiles: [a, b], metadataFiles: [m], agent: .claudeCode)
     #expect(r2.changedMessageFiles.isEmpty)
     #expect(r2.changedMetadataFiles.isEmpty)
     #expect(r2.deletedFiles.isEmpty)
 
-    // Modify b, drop m from metadata input. b is changed; m is now deleted
-    // (cross-list union catches it even though it lived in the metadata list).
+    // Drop m from metadata input: it still resolves to deleted because
+    // currentPaths is the union of both lists.
     let modifiedB = (path: "/msg/b.jsonl", mtime: 2001)
     let r3 = cache.scanChanges(messageFiles: [a, modifiedB], metadataFiles: [], agent: .claudeCode)
     #expect(r3.changedMessageFiles.map(\.path) == ["/msg/b.jsonl"])
