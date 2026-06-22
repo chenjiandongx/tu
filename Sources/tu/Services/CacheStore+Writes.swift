@@ -2,25 +2,8 @@ import Foundation
 import SQLite3
 
 extension CacheStore {
-    func changedFiles(allFiles: [(path: String, mtime: Int)], agent: Agent) -> [(path: String, mtime: Int)] {
-        queue.sync {
-            guard let db else { return allFiles }
-            let stored = scanLogPathsWithMtime(for: agent, db: db)
-            return allFiles.filter { stored[$0.path] != $0.mtime }
-        }
-    }
-
-    func deletedFiles(allFiles: [(path: String, mtime: Int)], agent: Agent) -> [String] {
-        queue.sync {
-            guard let db else { return [] }
-            let currentPaths = Set(allFiles.map(\.path))
-            let stored = scanLogPathsWithMtime(for: agent, db: db)
-            return stored.keys.filter { !currentPaths.contains($0) }
-        }
-    }
-
-    // Consolidates what would otherwise be two changedFiles + one deletedFiles
-    // calls so the refresh hot path pays one queue.sync and one scan-log read.
+    // Fuses changed/deleted detection so the refresh hot path pays one
+    // queue.sync and one scan-log read instead of three.
     func scanChanges(
         messageFiles: [(path: String, mtime: Int)],
         metadataFiles: [(path: String, mtime: Int)],
@@ -35,14 +18,14 @@ extension CacheStore {
             let stored = scanLogPathsWithMtime(for: agent, db: db)
             let changedMessageFiles = messageFiles.filter { stored[$0.path] != $0.mtime }
             let changedMetadataFiles = metadataFiles.filter { stored[$0.path] != $0.mtime }
-            let currentPaths = Set(messageFiles.map(\.path))
-                .union(metadataFiles.map(\.path))
+            var currentPaths = Set(messageFiles.map(\.path))
+            currentPaths.formUnion(metadataFiles.map(\.path))
             let deletedFiles = stored.keys.filter { !currentPaths.contains($0) }
             return (changedMessageFiles, changedMetadataFiles, deletedFiles)
         }
     }
 
-    // Caller is responsible for queue.sync; helper reads db directly.
+    // Caller must hold the queue; reads db directly.
     private func scanLogPathsWithMtime(for agent: Agent, db: OpaquePointer) -> [String: Int] {
         var stored = [String: Int]()
         var stmt: OpaquePointer?
