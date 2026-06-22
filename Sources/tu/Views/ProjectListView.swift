@@ -1,11 +1,11 @@
 import SwiftUI
 
 enum ProjectPaneLayout {
-    static let maxContentHeight: CGFloat = 444
+    static let maxContentHeight: CGFloat = 416
     static let rowHeight: CGFloat = 28
     static let projectHeaderHeight: CGFloat = 24
     static let sessionHeaderHeight: CGFloat = 22
-    static let maxVisibleRows = 15
+    static let maxVisibleRows = 14
 
     static var maxScrollHeight: CGFloat {
         rowHeight * CGFloat(maxVisibleRows)
