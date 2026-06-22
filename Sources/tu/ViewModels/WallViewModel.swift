@@ -144,10 +144,9 @@ final class WallViewModel {
     ) async -> ProviderError? {
         let messageFiles = provider.enumerateFiles()
         let metadataFiles = provider.enumerateSessionMetaFiles()
-        let changedFiles = cache.changedFiles(allFiles: messageFiles, agent: provider.agent)
-        let changedMetadataFiles = cache.changedFiles(allFiles: metadataFiles, agent: provider.agent)
-        let deletedFiles = cache.deletedFiles(
-            allFiles: messageFiles + metadataFiles,
+        let (changedFiles, changedMetadataFiles, deletedFiles) = cache.scanChanges(
+            messageFiles: messageFiles,
+            metadataFiles: metadataFiles,
             agent: provider.agent
         )
 
