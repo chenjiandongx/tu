@@ -50,6 +50,7 @@ struct MenuBarView: View {
         .frame(width: 480)
         .task {
             lastRefreshAt = Date()
+            vm.resetSelectedDateToTodayIfActivity()
             await vm.refresh()
         }
         // Window-reactivation refresh, throttled to 60s so cmd-tab binges
