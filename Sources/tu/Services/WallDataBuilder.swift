@@ -38,7 +38,7 @@ struct WallDataBuilder {
         }
 
         let rangeFirst = dateRange?.first ?? firstDate
-        let rangeLast = max(dateRange?.last ?? lastDate, lastDate, todayString())
+        let rangeLast = max(dateRange?.last ?? lastDate, lastDate, Self.todayString())
         let allDates = enumerateDates(from: rangeFirst, to: rangeLast)
 
         let days = allDates.map { date -> WallDay in
@@ -77,7 +77,7 @@ struct WallDataBuilder {
             return WallData(days: [], metric: metric, summary: .empty, projects: [], models: [])
         }
         let summaryActiveDays = allActiveDays.filter { $0.date >= summaryBounds.start && $0.date <= summaryBounds.end }
-        let summary = calculateSummary(summaryActiveDays: summaryActiveDays, allTimeActiveSet: allTimeActiveSet, today: todayString())
+        let summary = calculateSummary(summaryActiveDays: summaryActiveDays, allTimeActiveSet: allTimeActiveSet, today: Self.todayString())
 
         let allProjects = dailyUsage.values.flatMap { $0.projects }.sorted().unique
         let allModels = dailyUsage.values.flatMap { $0.models }.sorted().unique
@@ -208,8 +208,8 @@ struct WallDataBuilder {
         return Int(Double(current) + rest * Double(next - current))
     }
 
-    private func todayString() -> String {
-        Self.formatter.string(from: Date.now)
+    static func todayString() -> String {
+        formatter.string(from: Date.now)
     }
 }
 
