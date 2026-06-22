@@ -10,8 +10,8 @@ import Testing
     #expect(longListHeight == ProjectPaneLayout.maxContentHeight)
 }
 
-@Test func testProjectPaneLayoutCapsVisibleRowsAtFifteen() {
-    #expect(ProjectPaneLayout.scrollHeight(rowCount: 50) == ProjectPaneLayout.rowHeight * 15)
+@Test func testProjectPaneLayoutCapsVisibleRowsAtFourteen() {
+    #expect(ProjectPaneLayout.scrollHeight(rowCount: 50) == ProjectPaneLayout.rowHeight * 14)
     #expect(ProjectPaneLayout.maxContentHeight == ProjectPaneLayout.projectHeaderHeight + ProjectPaneLayout.maxScrollHeight)
     #expect(ProjectPaneLayout.listScrollHeight(rowCount: 50) == ProjectPaneLayout.maxScrollHeight)
     #expect(ProjectPaneLayout.listContentHeight(rowCount: 50) == ProjectPaneLayout.maxContentHeight)
@@ -29,6 +29,8 @@ import Testing
 
 @Test func testModelPaneLayoutCapsScrollHeightAtMax() {
     let capped = ModelPaneLayout.listScrollHeight(rowCount: 50)
+    #expect(ModelPaneLayout.maxVisibleRows == 14)
+    #expect(capped == ModelPaneLayout.rowHeight * 14)
     #expect(capped == ModelPaneLayout.listScrollHeight(rowCount: ModelPaneLayout.maxVisibleRows))
     #expect(capped > ModelPaneLayout.listScrollHeight(rowCount: 6))
 }
