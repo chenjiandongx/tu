@@ -44,55 +44,6 @@ import SQLite3
     #expect(result2["2026-06-05"]?.sessionCount == 3)
 }
 
-@Test func testCacheStoreIncrementalScan() {
-    let cache = CacheStore(dbPath: ":memory:")
-
-    let files = [
-        (path: "/tmp/test1.jsonl", mtime: 1000),
-        (path: "/tmp/test2.jsonl", mtime: 2000)
-    ]
-
-    // First time: all files are changed (nothing in scan log)
-    let changed1 = cache.changedFiles(allFiles: files, agent: .claudeCode)
-    #expect(changed1.count == 2)
-
-    let msgs = [
-        AssistantMessage(
-            agent: .claudeCode, date: "2026-06-05", hour: 9, sessionId: "s1", projectPath: "/a", model: "m1",
-            inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
-            dedupKey: "d1", filePath: "/tmp/test1.jsonl", timestamp: 0
-        )
-    ]
-    cache.applyIncrementalUpdate(changedFiles: files, deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
-
-    // Second time: nothing changed
-    let changed2 = cache.changedFiles(allFiles: files, agent: .claudeCode)
-    #expect(changed2.isEmpty)
-
-    // Modified file: only the changed file is returned
-    let modifiedFiles = [
-        (path: "/tmp/test1.jsonl", mtime: 1000),
-        (path: "/tmp/test2.jsonl", mtime: 2001)
-    ]
-    let changed3 = cache.changedFiles(allFiles: modifiedFiles, agent: .claudeCode)
-    #expect(changed3.count == 1)
-    #expect(changed3[0].path == "/tmp/test2.jsonl")
-
-    // Deleted file: only the removed file is returned
-    let remainingFiles = [
-        (path: "/tmp/test1.jsonl", mtime: 1000)
-    ]
-    let deleted = cache.deletedFiles(allFiles: remainingFiles, agent: .claudeCode)
-    #expect(deleted == ["/tmp/test2.jsonl"])
-
-    // Process deletion — scan log entry should be cleaned up
-    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: deleted, newMessages: [], agent: .claudeCode, fullReplace: true)
-
-    // After cleanup, deleted files should not be reported again
-    let deletedAgain = cache.deletedFiles(allFiles: remainingFiles, agent: .claudeCode)
-    #expect(deletedAgain.isEmpty)
-}
-
 @Test func testCacheStoreScanChangesCombined() {
     let cache = CacheStore(dbPath: ":memory:")
 
@@ -125,6 +76,20 @@ import SQLite3
     #expect(r3.changedMessageFiles.map(\.path) == ["/msg/b.jsonl"])
     #expect(r3.changedMetadataFiles.isEmpty)
     #expect(r3.deletedFiles == ["/meta/m.json"])
+
+    // Processing the deletion should drop /meta/m.json from the scan log so
+    // it isn't re-reported on the next pass.
+    cache.applyIncrementalUpdate(
+        changedFiles: [a, modifiedB],
+        deletedFiles: ["/meta/m.json"],
+        newMessages: [],
+        agent: .claudeCode,
+        fullReplace: true
+    )
+
+    let r4 = cache.scanChanges(messageFiles: [a, modifiedB], metadataFiles: [], agent: .claudeCode)
+    #expect(r4.changedMessageFiles.isEmpty)
+    #expect(r4.deletedFiles.isEmpty)
 }
 
 @Test func testCacheStoreModelUsage() {
