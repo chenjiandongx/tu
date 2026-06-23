@@ -23,7 +23,8 @@ enum AgentIcon {
     }()
 
     private static func loadSVG(name: String) -> NSImage? {
-        guard let url = Bundle.main.url(forResource: name, withExtension: "svg", subdirectory: "Icons"),
+        guard let url = Bundle.module.url(forResource: name, withExtension: "svg", subdirectory: "Icons")
+                ?? Bundle.main.url(forResource: name, withExtension: "svg", subdirectory: "Icons"),
               let image = NSImage(contentsOf: url) else { return nil }
         image.size = NSSize(width: 14, height: 14)
         return image
