@@ -15,10 +15,15 @@ concurrency:
 
 jobs:
   check:
-    runs-on: macos-15
+    runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
       - name: Install SwiftLint
         run: brew install swiftlint
+      - name: Select newest Xcode
+        run: |
+          latest=$(ls -d /Applications/Xcode_*.app | sort -t_ -k2 -V | tail -1)
+          echo "Switching to $latest"
+          sudo xcode-select --switch "$latest"
       - name: make check (lint + tests + build)
         run: make check
