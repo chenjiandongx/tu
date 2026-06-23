@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+  <title id="title">tu app icon</title>
+  <desc id="desc">A softened dark rounded app icon with a quota progress ring and a 2 by 2 usage grid.</desc>
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="#1b211d"/>
+  <path d="M30 8h68a22 22 0 0 1 22 22v34c-20 4-37 0-51-11C54 41 40 39 8 45V30A22 22 0 0 1 30 8z" fill="#273029"/>
+  <circle cx="64" cy="64" r="39" fill="none" stroke="#3a453d" stroke-width="7.5"/>
+  <path d="M64 25a39 39 0 0 1 27.6 66.6" fill="none" stroke="#40c463" stroke-width="7.5" stroke-linecap="round"/>
+  <g transform="translate(41 41)">
+    <rect x="0" y="0" width="20" height="20" rx="5" fill="#f5f5f7"/>
+    <rect x="26" y="0" width="20" height="20" rx="5" fill="#9be9a8"/>
+    <rect x="0" y="26" width="20" height="20" rx="5" fill="#40c463"/>
+    <rect x="26" y="26" width="20" height="20" rx="5" fill="#216e39"/>
+  </g>
+</svg>
