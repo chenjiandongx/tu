@@ -137,7 +137,7 @@ release-bundles: generate-info-plist ## Build per-arch .app bundles for release
 	swift build -c release --arch arm64 --arch x86_64
 	@BIN_DIR=$$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path); \
 	for arch in $(RELEASE_ARCHS); do \
-		app_dir=$(BUILD_DIR)/tu-$$arch.app; \
+		app_dir=$(BUILD_DIR)/$$arch/$(BUNDLE); \
 		rm -rf $$app_dir; \
 		mkdir -p $$app_dir/Contents/MacOS $$app_dir/Contents/Resources/Icons; \
 		lipo -thin $$arch $$BIN_DIR/$(APP_NAME) \
