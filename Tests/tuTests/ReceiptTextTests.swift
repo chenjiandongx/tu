@@ -77,7 +77,7 @@ import CoreGraphics
         // Frame wraps the inner row with "| " and " |" — total length is width + 4.
         #expect(modelLine?.count == ReceiptText.width + 4)
         #expect(modelLine?.contains("...") == true)
-        #expect(modelLine?.hasSuffix("1.2K |") == true)
+        #expect(modelLine?.hasSuffix("1.23K |") == true)
     }
 
     @Test func dottedRowOverflowsWhenLabelAndValueExceedWidth() {
@@ -141,7 +141,7 @@ import CoreGraphics
         #expect(text.contains("- cache") == false)
         // Token total is rendered as USAGE value (5.0M).
         #expect(text.contains("$12.34"))
-        #expect(text.contains("5.0M"))
+        #expect(text.contains("5.00M"))
         // TXN line present.
         #expect(text.contains("TXN:"))
         #expect(text.contains("Requests") == false)

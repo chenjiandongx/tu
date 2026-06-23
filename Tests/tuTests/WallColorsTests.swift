@@ -8,18 +8,18 @@ import Testing
 }
 
 @Test func testFormatCountThousands() {
-    #expect(WallColors.formatCount(1000) == "1.0K")
-    #expect(WallColors.formatCount(1500) == "1.5K")
+    #expect(WallColors.formatCount(1000) == "1.00K")
+    #expect(WallColors.formatCount(1500) == "1.50K")
 }
 
 @Test func testFormatCountMillions() {
-    #expect(WallColors.formatCount(1_000_000) == "1.0M")
-    #expect(WallColors.formatCount(2_500_000) == "2.5M")
+    #expect(WallColors.formatCount(1_000_000) == "1.00M")
+    #expect(WallColors.formatCount(2_500_000) == "2.50M")
 }
 
 @Test func testFormatCountBillions() {
-    #expect(WallColors.formatCount(1_000_000_000) == "1.0B")
-    #expect(WallColors.formatCount(3_700_000_000) == "3.7B")
+    #expect(WallColors.formatCount(1_000_000_000) == "1.00B")
+    #expect(WallColors.formatCount(3_700_000_000) == "3.70B")
 }
 
 @Test func testFormatTooltipDateWeekdayAndFormat() {
@@ -34,7 +34,7 @@ import Testing
 }
 
 @Test func testFormatMetricValueByMetric() {
-    #expect(WallColors.formatMetricValue(1_200, metric: .totalTokens) == "1.2K tokens")
+    #expect(WallColors.formatMetricValue(1_200, metric: .totalTokens) == "1.20K tokens")
     #expect(WallColors.formatMetricValue(42, metric: .requestCount) == "42 requests")
     #expect(WallColors.formatMetricValue(1_200_000, metric: .cost) == "$1.20")
 }
