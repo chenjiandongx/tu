@@ -153,22 +153,13 @@ release-bundles: generate-info-plist ## Build per-arch .app bundles for release
 		echo "Built $$app_dir"; \
 	done
 
-# `make release v1.2.3` — Make passes v1.2.3 as a second goal. We pull it out
-# of MAKECMDGOALS and the v% stub below absorbs it so Make doesn't try to
-# build it as a real target.
-release: ## Tag and publish a GitHub Release. Usage: make release vX.Y.Z
-	@TAG="$(word 2,$(MAKECMDGOALS))"; \
-	if [ -z "$$TAG" ]; then echo "Usage: make release vX.Y.Z"; exit 1; fi; \
-	echo "$$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$$' || { \
-		echo "Tag must look like vX.Y.Z (e.g. v1.2.3), got: $$TAG"; exit 1; }; \
-	if git rev-parse -q --verify "refs/tags/$$TAG" >/dev/null; then \
-		echo "Tag $$TAG already exists"; exit 1; fi; \
+release: ## Tag and publish a GitHub Release. Usage: make release TAG=vX.Y.Z
+	@if [ -z "$(TAG)" ]; then echo "Usage: make release TAG=vX.Y.Z"; exit 1; fi; \
+	echo "$(TAG)" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$$' || { \
+		echo "Tag must look like vX.Y.Z (e.g. v1.2.3), got: $(TAG)"; exit 1; }; \
+	if git rev-parse -q --verify "refs/tags/$(TAG)" >/dev/null; then \
+		echo "Tag $(TAG) already exists"; exit 1; fi; \
 	TARGET=$$(git symbolic-ref --short HEAD 2>/dev/null || echo HEAD); \
-	git tag "$$TAG" && git push origin "$$TAG" && \
-	gh release create "$$TAG" --target "$$TARGET" --generate-notes && \
-	echo "Published $$TAG. The release workflow will attach tu-$$TAG.zip."
-
-# Absorb the vX.Y.Z positional argument so Make doesn't try to build it as a
-# target. Scoped to v* so unrelated typos still error normally.
-v%:
-	@:
+	git tag "$(TAG)" && git push origin "$(TAG)" && \
+	gh release create "$(TAG)" --target "$$TARGET" --generate-notes && \
+	echo "Published $(TAG). The release workflow will attach tu-arm64-$(TAG).zip and tu-x86_64-$(TAG).zip."
