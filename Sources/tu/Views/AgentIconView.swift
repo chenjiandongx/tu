@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 
+@MainActor
 enum AgentIcon {
     static let images: [Agent: NSImage] = {
         var cache: [Agent: NSImage] = [:]

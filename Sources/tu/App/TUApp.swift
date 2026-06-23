@@ -53,6 +53,7 @@ private struct MenuBarLabel: View {
     }
 }
 
+@MainActor
 private enum MenuBarIconImage {
     private static let idle = makeImage(color: .white)
     private static let active = makeImage(color: .systemGreen)
