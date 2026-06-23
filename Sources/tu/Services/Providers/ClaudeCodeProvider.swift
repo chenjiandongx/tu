@@ -136,8 +136,6 @@ private enum FileParser {
     }
 
     static func parseFileAndMeta(_ fileURL: URL, fileMtime: TimeInterval) throws -> (messages: [AssistantMessage], meta: [SessionMeta]) {
-        let handle = try FileHandle(forReadingFrom: fileURL)
-        defer { try? handle.close() }
         let filePath = fileURL.path
 
         let fmtFull = TimestampFormatters.full
@@ -145,38 +143,12 @@ private enum FileParser {
 
         var dedup: [String: (msg: AssistantMessage, outputTokens: Int, hasStopReason: Bool)] = [:]
         var lastPerSession = [String: SessionMeta]()
-        var buffer = Data()
-        let newline = UInt8(ascii: "\n")
 
-        while true {
-            let chunk = handle.readData(ofLength: FileParserConstants.readChunkSize)
-            if chunk.isEmpty && buffer.isEmpty { break }
-            buffer.append(chunk)
-
-            while let newlineIndex = buffer.firstIndex(of: newline) {
-                let lineData = buffer[..<newlineIndex]
-                buffer = buffer[(newlineIndex + 1)...]
-                guard !lineData.isEmpty,
-                      lineData.count > 30,
-                      let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] else {
-                    continue
-                }
-                if let parsed = parseMessage(
-                    json: json, filePath: filePath, fmtFull: fmtFull, fmtBasic: fmtBasic
-                ) {
-                    upsertDedup(parsed, into: &dedup)
-                }
-                if let title = SessionTitleScanner.parseTitle(json: json, fileMtime: fileMtime) {
-                    lastPerSession[title.sessionId] = title
-                }
+        JSONLEnumeration.forEachLine(in: fileURL) { lineData in
+            guard lineData.count > 30,
+                  let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] else {
+                return true
             }
-
-            if chunk.isEmpty { break }
-        }
-
-        if !buffer.isEmpty,
-           buffer.count > 30,
-           let json = try? JSONSerialization.jsonObject(with: buffer) as? [String: Any] {
             if let parsed = parseMessage(
                 json: json, filePath: filePath, fmtFull: fmtFull, fmtBasic: fmtBasic
             ) {
@@ -185,6 +157,7 @@ private enum FileParser {
             if let title = SessionTitleScanner.parseTitle(json: json, fileMtime: fileMtime) {
                 lastPerSession[title.sessionId] = title
             }
+            return true
         }
 
         // Only emit messages with stop_reason: partial/duplicate stream fragments lack it.

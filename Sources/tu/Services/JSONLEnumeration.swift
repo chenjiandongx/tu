@@ -12,32 +12,26 @@ enum JSONLEnumeration {
         return allFiles
     }
 
-    // Streams non-empty JSONL lines from `url` into `parse`. Chunk-reads at
-    // FileParserConstants.readChunkSize, splits on newline, handles a possible
-    // trailing line without a newline. `parse` returns false to stop enumeration
-    // early (e.g. once enough metadata has been collected). Returns silently
-    // when the file can't be opened — callers treat missing files as empty results.
+    // Streams non-empty JSONL lines from `url` into `parse`. Returns silently
+    // when the file can't be opened — callers treat missing files as empty.
+    // `parse` returns false to stop enumeration early (used by scanners that
+    // only need the first matching row, e.g. CodexReviewModelResolver).
+    //
+    // Whole-file read avoids the O(N²) copy-on-write that a chunked-read +
+    // slice-and-reassign loop triggers: slicing makes the buffer share storage
+    // with its prior incarnation, and the next append detaches via a full copy.
     static func forEachLine(in url: URL, _ parse: (Data) -> Bool) {
-        guard let handle = try? FileHandle(forReadingFrom: url) else { return }
-        defer { try? handle.close() }
-
-        var buffer = Data()
+        guard let data = try? Data(contentsOf: url) else { return }
         let newline = UInt8(ascii: "\n")
-
-        while true {
-            let chunk = handle.readData(ofLength: FileParserConstants.readChunkSize)
-            if chunk.isEmpty && buffer.isEmpty { break }
-            buffer.append(chunk)
-
-            while let newlineIndex = buffer.firstIndex(of: newline) {
-                let lineData = buffer[..<newlineIndex]
-                buffer = buffer[(newlineIndex + 1)...]
-                if !lineData.isEmpty, !parse(lineData) { return }
+        var start = data.startIndex
+        let end = data.endIndex
+        while start < end {
+            guard let idx = data[start..<end].firstIndex(of: newline) else {
+                _ = parse(data[start..<end])
+                return
             }
-
-            if chunk.isEmpty { break }
+            if idx > start, !parse(data[start..<idx]) { return }
+            start = data.index(after: idx)
         }
-
-        if !buffer.isEmpty, !parse(buffer) { return }
     }
 }

@@ -274,32 +274,13 @@ private struct CodexFileParser {
     }
 
     private mutating func run() throws -> (messages: [AssistantMessage], titles: [SessionMeta]) {
-        let handle = try FileHandle(forReadingFrom: fileURL)
-        defer { try? handle.close() }
-
-        var buffer = Data()
-        let newline = UInt8(ascii: "\n")
-
-        while true {
-            let chunk = handle.readData(ofLength: FileParserConstants.readChunkSize)
-            if chunk.isEmpty && buffer.isEmpty { break }
-            buffer.append(chunk)
-
-            while let newlineIndex = buffer.firstIndex(of: newline) {
-                let lineData = buffer[..<newlineIndex]
-                buffer = buffer[(newlineIndex + 1)...]
-                if !lineData.isEmpty, let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] {
-                    processLine(json)
-                }
+        JSONLEnumeration.forEachLine(in: fileURL) { lineData in
+            guard let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] else {
+                return true
             }
-
-            if chunk.isEmpty { break }
-        }
-
-        if !buffer.isEmpty, let json = try? JSONSerialization.jsonObject(with: buffer) as? [String: Any] {
             processLine(json)
+            return true
         }
-
         return (messages, titles)
     }
 
