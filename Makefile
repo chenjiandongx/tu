@@ -16,7 +16,7 @@ GIT_SHA     := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 
 .PHONY: help build install dev reload test check clean \
         lint kill restart status dropdb screenshot sync-pricing generate-info-plist \
-        release
+        release release-bundles
 
 help: ## Show available targets
 	@echo ""
@@ -124,6 +124,34 @@ generate-info-plist:
 		$(RESOURCES)/Info.plist.template > $(RESOURCES)/Info.plist
 
 # ── Release ──
+
+RELEASE_ARCHS := arm64 x86_64
+
+# Build a universal binary once, then split into per-arch .app bundles via
+# lipo -thin. Cheaper than two separate swift build invocations and produces
+# standalone single-arch .apps suitable for separate release zips.
+# --show-bin-path resolves the universal binary location (SwiftPM puts
+# multi-arch release output under .build/apple/Products/Release, not
+# .build/release like single-arch builds).
+release-bundles: generate-info-plist ## Build per-arch .app bundles for release
+	swift build -c release --arch arm64 --arch x86_64
+	@BIN_DIR=$$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path); \
+	for arch in $(RELEASE_ARCHS); do \
+		app_dir=$(BUILD_DIR)/tu-$$arch.app; \
+		rm -rf $$app_dir; \
+		mkdir -p $$app_dir/Contents/MacOS $$app_dir/Contents/Resources/Icons; \
+		lipo -thin $$arch $$BIN_DIR/$(APP_NAME) \
+			-output $$app_dir/Contents/MacOS/$(APP_NAME); \
+		cp $(RESOURCES)/Info.plist $$app_dir/Contents/Info.plist; \
+		cp LICENSE $$app_dir/Contents/Resources/LICENSE.txt; \
+		printf 'APPL????' > $$app_dir/Contents/PkgInfo; \
+		cp $(RESOURCES)/AppIcon/tu.icns $$app_dir/Contents/Resources/tu.icns; \
+		cp Sources/tu/Resources/Icons/*.svg $$app_dir/Contents/Resources/Icons/; \
+		cp Sources/tu/Resources/ModelNameRules.json $$app_dir/Contents/Resources/; \
+		cp Sources/tu/Resources/Pricing.json $$app_dir/Contents/Resources/; \
+		codesign --force --sign - $$app_dir; \
+		echo "Built $$app_dir"; \
+	done
 
 # `make release v1.2.3` — Make passes v1.2.3 as a second goal. We pull it out
 # of MAKECMDGOALS and the v% stub below absorbs it so Make doesn't try to
