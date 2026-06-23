@@ -1,11 +1,15 @@
 import SwiftUI
 
 enum ProjectPaneLayout {
-    static let maxContentHeight: CGFloat = 416
-    static let rowHeight: CGFloat = 28
+    // rowHeight is calibrated to the rendered projectRow slot (text + padding
+    // + LazyVStack spacing ≈ 25pt) so maxVisibleRows actually caps visible
+    // rows. The legacy 28 left ~30% slack and let 16 rows peek through.
+    static let rowHeight: CGFloat = 25
     static let projectHeaderHeight: CGFloat = 24
     static let sessionHeaderHeight: CGFloat = 22
     static let maxVisibleRows = 14
+
+    static let maxContentHeight: CGFloat = projectHeaderHeight + maxScrollHeight
 
     static var maxScrollHeight: CGFloat {
         rowHeight * CGFloat(maxVisibleRows)
