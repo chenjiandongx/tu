@@ -6,17 +6,17 @@ INSTALL_DIR := /Applications
 RESOURCES   := Resources
 SCREENSHOT  := /tmp/$(APP_NAME)-screenshot.png
 
-VERSION_RAW := $(shell git describe --tags --always --dirty 2>/dev/null || echo 0.0.0)
-VERSION_TAG := $(patsubset v%,%,$(VERSION_RAW))
-# CFBundleShortVersionString requires numeric dotted form; fall back to 0.0.0
-# when no git tag exists (bare SHA output is non-numeric).
-VERSION     := $(shell echo "$(VERSION_TAG)" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$$' \
-    && echo "$(VERSION_TAG)" || echo 0.0.0)
+# VERSION is the exact tag on HEAD (stripped of leading v), accepting any shape
+# (SemVer or date-sha). Falls back to 0.0.0 when HEAD is not on a tag, so dev
+# builds between releases stay unambiguous.
+VERSION_RAW := $(shell git describe --tags --exact-match 2>/dev/null)
+VERSION     := $(if $(VERSION_RAW),$(patsubst v%,%,$(VERSION_RAW)),0.0.0)
 BUILD       := $(shell git rev-list --count HEAD 2>/dev/null || echo 0)
 GIT_SHA     := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 
 .PHONY: help build install dev reload test check clean \
-        lint kill restart status dropdb screenshot sync-pricing generate-info-plist
+        lint kill restart status dropdb screenshot sync-pricing generate-info-plist \
+        release
 
 help: ## Show available targets
 	@echo ""
@@ -122,3 +122,25 @@ generate-info-plist:
 	sed -e 's/__VERSION__/$(VERSION)/g' -e 's/__BUILD__/$(BUILD)/g' \
 		-e 's/__GIT_SHA__/$(GIT_SHA)/g' \
 		$(RESOURCES)/Info.plist.template > $(RESOURCES)/Info.plist
+
+# ── Release ──
+
+# `make release v1.2.3` — Make passes v1.2.3 as a second goal. We pull it out
+# of MAKECMDGOALS and the v% stub below absorbs it so Make doesn't try to
+# build it as a real target.
+release: ## Tag and publish a GitHub Release. Usage: make release vX.Y.Z
+	@TAG="$(word 2,$(MAKECMDGOALS))"; \
+	if [ -z "$$TAG" ]; then echo "Usage: make release vX.Y.Z"; exit 1; fi; \
+	echo "$$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$$' || { \
+		echo "Tag must look like vX.Y.Z (e.g. v1.2.3), got: $$TAG"; exit 1; }; \
+	if git rev-parse -q --verify "refs/tags/$$TAG" >/dev/null; then \
+		echo "Tag $$TAG already exists"; exit 1; fi; \
+	TARGET=$$(git symbolic-ref --short HEAD 2>/dev/null || echo HEAD); \
+	git tag "$$TAG" && git push origin "$$TAG" && \
+	gh release create "$$TAG" --target "$$TARGET" --generate-notes && \
+	echo "Published $$TAG. The release workflow will attach tu-$$TAG.zip."
+
+# Absorb the vX.Y.Z positional argument so Make doesn't try to build it as a
+# target. Scoped to v* so unrelated typos still error normally.
+v%:
+	@:
