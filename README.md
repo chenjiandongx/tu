@@ -89,13 +89,19 @@ A glance at the menu bar tells you whether something is running.
 
 ## Install
 
-```bash
-git clone https://github.com/chenjiandongx/tu.git
-cd tu
-make install
-```
+1. Download the right zip for your Mac from [Releases](https://github.com/chenjiandongx/tu/releases):
+   - **Apple Silicon** (M1/M2/M3/...) → `tu-arm64-vX.Y.Z.zip`
+   - **Intel** → `tu-x86_64-vX.Y.Z.zip`
 
-Requires macOS 14+. First launch: Control-click in Finder → *Open* once.
+   Not sure which? Run `uname -m` in Terminal — it prints `arm64` or `x86_64`.
+
+2. Unzip and drag `tu.app` to `/Applications/`.
+
+3. First launch, pick one (one-time — macOS Gatekeeper, since the app is ad-hoc signed):
+   - Control-click `tu.app` in Finder → *Open* → *Open*, **or**
+   - Terminal: `xattr -dr com.apple.quarantine /Applications/tu.app`
+
+Requires macOS 14+.
 
 ## Privacy
 
@@ -111,8 +117,18 @@ Local-first by design — no server, no log uploads, no account. Logs are read f
 
 ## Development
 
+From source:
+
 ```bash
-make build      # release build
+git clone https://github.com/chenjiandongx/tu.git
+cd tu
+make install        # build + copy to /Applications
+```
+
+Or for day-to-day work:
+
+```bash
+make build      # release build (host arch)
 make dev        # debug + run
 make reload     # kill → rebuild → install → relaunch
 make check      # pre-push gate: lint --strict + tests + build
