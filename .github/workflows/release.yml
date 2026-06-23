@@ -1,0 +1,36 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+
+      - name: Export TAG
+        run: echo "TAG=${{ github.event.release.tag_name }}" >> "$GITHUB_ENV"
+
+      - name: Build .app
+        run: make build
+
+      - name: Verify version stamped from tag
+        run: |
+          STAMPED=$(plutil -extract CFBundleShortVersionString raw .build/release/tu.app/Contents/Info.plist)
+          echo "tag=$TAG stamped=$STAMPED"
+          test "$STAMPED" = "${TAG#v}"
+
+      - name: Package .app into zip
+        run: ditto -c -k --keepParent .build/release/tu.app "tu-$TAG.zip"
+
+      - name: Attach zip to release
+        run: gh release upload "$TAG" "tu-$TAG.zip" --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
