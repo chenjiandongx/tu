@@ -34,15 +34,13 @@ build: bundle
 bundle: generate-info-plist
 	swift build -c release
 	@mkdir -p $(BUILD_DIR)/$(BUNDLE)/Contents/MacOS
-	@mkdir -p $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/Icons
+	@mkdir -p $(BUILD_DIR)/$(BUNDLE)/Contents/Resources
 	cp $(BUILD_DIR)/$(APP_NAME) $(BUILD_DIR)/$(BUNDLE)/Contents/MacOS/$(APP_NAME)
 	cp $(RESOURCES)/Info.plist $(BUILD_DIR)/$(BUNDLE)/Contents/Info.plist
 	cp LICENSE $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/LICENSE.txt
 	@printf 'APPL????' > $(BUILD_DIR)/$(BUNDLE)/Contents/PkgInfo
 	cp $(RESOURCES)/AppIcon/tu.icns $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/tu.icns
-	cp Sources/tu/Resources/Icons/*.svg $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/Icons/
-	cp Sources/tu/Resources/ModelNameRules.json $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/
-	cp Sources/tu/Resources/Pricing.json $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/
+	cp -R $(BUILD_DIR)/tu_tu.bundle $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/
 	codesign --force --sign - $(BUILD_DIR)/$(BUNDLE)
 
 install: ## Build and copy to /Applications
@@ -130,28 +128,23 @@ RELEASE_ARCHS := arm64 x86_64
 # Build a universal binary once, then split into per-arch .app bundles via
 # lipo -thin. Cheaper than two separate swift build invocations and produces
 # standalone single-arch .apps suitable for separate release zips.
-# --show-bin-path resolves the universal binary location (SwiftPM puts
-# multi-arch release output under .build/apple/Products/Release, not
-# .build/release like single-arch builds).
-# Resource list mirrors the bundle target above; the binary-staging step
-# differs (lipo -thin vs cp), enough variation that factoring into a Make
-# macro costs more than it saves.
+# --show-bin-path resolves the universal binary + resource bundle location
+# (SwiftPM puts multi-arch release output under .build/apple/Products/Release,
+# not .build/release like single-arch builds).
 release-bundles: generate-info-plist ## Build per-arch .app bundles for release
 	swift build -c release --arch arm64 --arch x86_64
 	@set -e; BIN_DIR=$$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path); \
 	for arch in $(RELEASE_ARCHS); do \
 		app_dir=$(BUILD_DIR)/$$arch/$(BUNDLE); \
 		rm -rf $$app_dir; \
-		mkdir -p $$app_dir/Contents/MacOS $$app_dir/Contents/Resources/Icons; \
+		mkdir -p $$app_dir/Contents/MacOS $$app_dir/Contents/Resources; \
 		lipo -thin $$arch $$BIN_DIR/$(APP_NAME) \
 			-output $$app_dir/Contents/MacOS/$(APP_NAME); \
 		cp $(RESOURCES)/Info.plist $$app_dir/Contents/Info.plist; \
 		cp LICENSE $$app_dir/Contents/Resources/LICENSE.txt; \
 		printf 'APPL????' > $$app_dir/Contents/PkgInfo; \
 		cp $(RESOURCES)/AppIcon/tu.icns $$app_dir/Contents/Resources/tu.icns; \
-		cp Sources/tu/Resources/Icons/*.svg $$app_dir/Contents/Resources/Icons/; \
-		cp Sources/tu/Resources/ModelNameRules.json $$app_dir/Contents/Resources/; \
-		cp Sources/tu/Resources/Pricing.json $$app_dir/Contents/Resources/; \
+		cp -R $$BIN_DIR/tu_tu.bundle $$app_dir/Contents/Resources/; \
 		codesign --force --sign - $$app_dir; \
 		echo "Built $$app_dir"; \
 	done
