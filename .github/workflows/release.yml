@@ -13,11 +13,17 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.release.tag_name }}
+
+      - name: Select newest Xcode
+        run: |
+          latest=$(ls -d /Applications/Xcode_*.app | sort -t_ -k2 -V | tail -1)
+          echo "Switching to $latest"
+          sudo xcode-select --switch "$latest"
 
       - name: Export TAG
         run: echo "TAG=${{ github.event.release.tag_name }}" >> "$GITHUB_ENV"
