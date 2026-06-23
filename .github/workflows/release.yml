@@ -24,7 +24,7 @@ jobs:
       - name: Verify version + arch stamped from tag
         run: |
           for arch in arm64 x86_64; do
-            plist=".build/release/tu-$arch.app/Contents/Info.plist"
+            plist=".build/release/$arch/tu.app/Contents/Info.plist"
             stamped=$(plutil -extract CFBundleShortVersionString raw "$plist")
             echo "$arch: tag=$TAG stamped=$stamped"
             test "$stamped" = "${TAG#v}"
@@ -34,7 +34,7 @@ jobs:
       - name: Package per-arch zips
         run: |
           for arch in arm64 x86_64; do
-            ditto -c -k --keepParent ".build/release/tu-$arch.app" "tu-$arch-$TAG.zip"
+            ditto -c -k --keepParent ".build/release/$arch/tu.app" "tu-$arch-$TAG.zip"
           done
 
       - name: Attach zips to release
