@@ -133,9 +133,12 @@ RELEASE_ARCHS := arm64 x86_64
 # --show-bin-path resolves the universal binary location (SwiftPM puts
 # multi-arch release output under .build/apple/Products/Release, not
 # .build/release like single-arch builds).
+# Resource list mirrors the bundle target above; the binary-staging step
+# differs (lipo -thin vs cp), enough variation that factoring into a Make
+# macro costs more than it saves.
 release-bundles: generate-info-plist ## Build per-arch .app bundles for release
 	swift build -c release --arch arm64 --arch x86_64
-	@BIN_DIR=$$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path); \
+	@set -e; BIN_DIR=$$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path); \
 	for arch in $(RELEASE_ARCHS); do \
 		app_dir=$(BUILD_DIR)/$$arch/$(BUNDLE); \
 		rm -rf $$app_dir; \
