@@ -18,19 +18,26 @@ jobs:
       - name: Export TAG
         run: echo "TAG=${{ github.event.release.tag_name }}" >> "$GITHUB_ENV"
 
-      - name: Build .app
-        run: make build
+      - name: Build per-arch .app bundles
+        run: make release-bundles
 
-      - name: Verify version stamped from tag
+      - name: Verify version + arch stamped from tag
         run: |
-          STAMPED=$(plutil -extract CFBundleShortVersionString raw .build/release/tu.app/Contents/Info.plist)
-          echo "tag=$TAG stamped=$STAMPED"
-          test "$STAMPED" = "${TAG#v}"
+          for arch in arm64 x86_64; do
+            plist=".build/release/tu-$arch.app/Contents/Info.plist"
+            stamped=$(plutil -extract CFBundleShortVersionString raw "$plist")
+            echo "$arch: tag=$TAG stamped=$stamped"
+            test "$stamped" = "${TAG#v}"
+            test "$(lipo -info -arch "$arch" "${plist%Info.plist}MacOS/tu")" = "$arch"
+          done
 
-      - name: Package .app into zip
-        run: ditto -c -k --keepParent .build/release/tu.app "tu-$TAG.zip"
+      - name: Package per-arch zips
+        run: |
+          for arch in arm64 x86_64; do
+            ditto -c -k --keepParent ".build/release/tu-$arch.app" "tu-$arch-$TAG.zip"
+          done
 
-      - name: Attach zip to release
-        run: gh release upload "$TAG" "tu-$TAG.zip" --clobber
+      - name: Attach zips to release
+        run: gh release upload "$TAG" "tu-arm64-$TAG.zip" "tu-x86_64-$TAG.zip" --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
