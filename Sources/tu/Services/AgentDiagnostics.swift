@@ -183,10 +183,8 @@ struct AgentVersionCommandRunner: AgentCommandRunning {
         }
     }
 
-    // Runs the process and awaits its exit via terminationHandler, with a timeout
-    // enforced by a sibling task. First to finish wins; the other is cancelled.
-    // Replaces the prior DispatchSemaphore + blocking wait — that parked a
-    // cooperative-thread-pool worker on every probe call.
+    // terminationHandler + sibling timeout task avoids parking a cooperative-thread-pool
+    // worker on every probe call. First task to finish wins; the other is cancelled.
     private func run(executableURL: URL, arguments: [String], extraPathPrefix: String?) async -> ProcessOutput? {
         let process = Process()
         let stdout = Pipe()

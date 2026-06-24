@@ -3,14 +3,14 @@ import SQLite3
 
 enum CacheStoreError: LocalizedError {
     case databaseNotOpen
-    case transactionFailed(sql: String, reason: String)
+    case transactionFailed(reason: String)
 
     var errorDescription: String? {
         switch self {
         case .databaseNotOpen:
             return "Cache database is not open"
-        case .transactionFailed(let sql, let reason):
-            return "Cache write failed (\(sql)): \(reason)"
+        case .transactionFailed:
+            return "Cache write failed"
         }
     }
 }
@@ -171,7 +171,7 @@ extension CacheStore {
             let reason = errMsg.map { String(cString: $0) } ?? "rc=\(rc)"
             if let errMsg { sqlite3_free(errMsg) }
             Self.logger.error("Exec failed: \(sql) — \(reason)")
-            throw CacheStoreError.transactionFailed(sql: sql, reason: reason)
+            throw CacheStoreError.transactionFailed(reason: "\(sql) failed: \(reason)")
         }
     }
 

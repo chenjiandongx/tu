@@ -5,7 +5,7 @@ import Testing
 private let boundsFormatter: DateFormatter = {
     let f = DateFormatter()
     f.dateFormat = "yyyy-MM-dd"
-    f.locale = Locale(identifier: "en_US_POSIX")
+    f.locale = FormatLocale.posix
     return f
 }()
 

@@ -62,9 +62,7 @@ extension CacheStore {
 }
 
 // SQL fragment + matching bind values for the optional agent/date filter.
-// Returning both kills the positional-bind coupling that previously required
-// a cross-file comment to keep `agentDateRangeFilter` and
-// `bindAgentOptionalDateRange` in sync.
+// Bundling both prevents positional-drift between SQL emission and binding.
 struct DateRangeFilter {
     let fragment: String
     let binds: [String]

@@ -211,6 +211,8 @@ final class WallViewModel {
             return "Failed to parse \(agent.displayName) logs"
         case is CocoaError:
             return "Could not read \(agent.displayName) log files"
+        case let cacheError as CacheStoreError:
+            return cacheError.errorDescription ?? "Cache write failed"
         default:
             return error.localizedDescription
         }

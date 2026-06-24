@@ -11,6 +11,10 @@ extension NSPopUpButton {
         button.lineBreakMode = .byTruncatingTail
         button.target = target
         button.action = action
+        // Eager frame bump suppresses the first-pass intrinsic-size collapse before
+        // the autolayout constraint below takes effect. Without it the pickers
+        // jitter on first popover open and on tab switch.
+        button.frame.size.width = max(button.frame.size.width, minWidth)
         button.widthAnchor.constraint(greaterThanOrEqualToConstant: minWidth).isActive = true
         return button
     }

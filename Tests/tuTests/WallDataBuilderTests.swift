@@ -28,7 +28,7 @@ import Testing
 @Test func testWeekWindowReturnsSundayToSaturdaySpan() {
     let formatter = DateFormatter()
     formatter.dateFormat = "yyyy-MM-dd"
-    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.locale = FormatLocale.posix
 
     let cal = Calendar(identifier: .gregorian)
     let result = WallDataBuilder.weekWindow(weekCount: 4)

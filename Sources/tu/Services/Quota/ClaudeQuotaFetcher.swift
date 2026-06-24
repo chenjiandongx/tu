@@ -5,6 +5,12 @@ final class ClaudeQuotaFetcher: QuotaFetcher {
     let agent: QuotaAgent = .claudeCode
 
     private static let endpoint = URL(string: "https://api.anthropic.com/api/oauth/usage")!
+    private static let tierNames = [
+        QuotaTier.fiveHour,
+        QuotaTier.sevenDay,
+        QuotaTier.sevenDayOpus,
+        QuotaTier.sevenDaySonnet
+    ]
 
     private let credentialsPath: URL
     private let apiClient: APIClient
@@ -134,14 +140,8 @@ final class ClaudeQuotaFetcher: QuotaFetcher {
             authMessage: "Authentication failed (HTTP \(status)). Re-login via Claude CLI."
         ) { root in
             var tiers: [QuotaTier] = []
-            let knownNames = [
-                QuotaTier.fiveHour,
-                QuotaTier.sevenDay,
-                QuotaTier.sevenDayOpus,
-                QuotaTier.sevenDaySonnet
-            ]
             let iso = ISO8601DateFormatter()
-            for name in knownNames {
+            for name in Self.tierNames {
                 if let window = root[name] as? [String: Any],
                    let util = window["utilization"] as? Double {
                     let reset = (window["resets_at"] as? String).flatMap { iso.date(from: $0) }
