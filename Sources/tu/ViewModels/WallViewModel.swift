@@ -262,12 +262,14 @@ final class WallViewModel {
         rebuildTabData()
     }
 
-    // Called from the popover's .task so first-open and every reopen lands on
-    // today when activity is the visible tab. No-op for other tabs so they
-    // preserve their existing drill-down state across reopens.
-    func resetSelectedDateToTodayIfActivity() {
-        guard selectedTab == .activity else { return }
+    // Called from the popover's .task so first-open and every reopen land on a
+    // fresh Activity: today's date, no drilled-in project. Picker-driven tab
+    // switches go through changeTab and intentionally preserve drill state.
+    func resetToActivityOnOpen() {
+        selectedTab = .activity
         selectDate(WallDataBuilder.todayString())
+        drilledProjectPath = nil
+        sessionsForProject = []
     }
 
     func openProjectSessions(_ path: String) {
