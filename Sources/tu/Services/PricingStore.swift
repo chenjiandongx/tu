@@ -34,4 +34,14 @@ final class PricingStore: Sendable {
         let attrs = try? FileManager.default.attributesOfItem(atPath: url.path)
         return attrs?[.modificationDate] as? Date
     }
+
+    // Bundled Pricing.json mtime — the fallback shown in Settings before the
+    // user triggers a refresh (no App Support file yet).
+    var bundledLastModified: Date? {
+        let bundled = Bundle.module.url(forResource: "Pricing", withExtension: "json")
+            ?? Bundle.main.url(forResource: "Pricing", withExtension: "json")
+        guard let bundled else { return nil }
+        let attrs = try? FileManager.default.attributesOfItem(atPath: bundled.path)
+        return attrs?[.modificationDate] as? Date
+    }
 }
