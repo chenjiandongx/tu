@@ -39,6 +39,7 @@ make restart        # Restart the app
 - Comments explain **why**, not **what**: drop inline WHAT-comments that restate the line below (e.g. `// Clamp x to stay within width`), keep rationale for non-obvious decisions (magic-number anchors, by-design defaults, domain filters, invariant guards, dedup precedence). `// MARK: -` is allowed as a structured Xcode jump-bar anchor, not a prose banner.
 - **Comments state invariants, not rot-prone pointers**: avoid LOC counts, `File:line` refs, and cross-file/cross-test pointers. These decay on unrelated edits. External upstream refs (vendored paths, RFCs) are fine.
 - **Tests exercise real types, not stubs**: drive `AgentProvider` / `CacheStore` with JSONL fixtures and raw SQL rows on `:memory:`. Stubs short-circuit the parser and silently hide regressions. Mocks are acceptable for orchestration concerns (reentrancy guards, parallel dispatch, error mapping, incremental-vs-full routing) where the parsing logic itself is covered by real-fixture tests; HTTP-level stubbing via `MockURLProtocol` for network clients is also fine.
+- **Never write to the auto-memory system** (`~/.claude/.../memory/`). Memories go stale quickly and carry implicit context that misleads future sessions. Surface context through CLAUDE.md, plan files, or commit messages instead — all reviewable in the repo.
 
 ## Commit Conventions
 
@@ -62,12 +63,17 @@ Format:
 ```
 <type>[optional scope]: <description>
 
-[optional body]
+[optional body — see below]
 
 [optional footer(s)]
 ```
 
-Wrap body at 72 chars. PR titles follow the same `<type>: <summary>` format.
+Every commit must include a `Co-Authored-By:` trailer — no exceptions, even for chore/docs/revert commits.
+
+Body guidance:
+- **Optional.** If the subject line tells the whole story, omit the body entirely.
+- Treat the body as a **supplement** to the subject — high-signal context a reviewer needs *before* reading the diff (motivation, issue link, surprising constraint). Not a place to discuss design rationale or walk through the implementation.
+- **Skip** reproduce steps, verification logs, before/after state reports, and restatements of what the diff already shows.
 
 ## Plan Execution Rules
 
