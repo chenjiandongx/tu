@@ -6,6 +6,9 @@ struct OpenCodeProvider: AgentProvider {
     let supportsIncremental = true
 
     private let dataBaseURL: URL
+    // Long-lived read-only connection shared across parseSQLite / readSessionTitles.
+    // At the 15s poll cadence this avoids ~240 open/close cycles per hour.
+    private let connection = SQLiteReadConnection()
 
     init(dataBaseURL: URL? = nil) {
         self.dataBaseURL = dataBaseURL ?? Self.dataBaseURL(
@@ -66,10 +69,7 @@ struct OpenCodeProvider: AgentProvider {
     }
 
     private func readSessionTitles(_ dbURL: URL) -> [SessionMeta] {
-        var db: OpaquePointer?
-        let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX
-        guard sqlite3_open_v2(dbURL.path, &db, flags, nil) == SQLITE_OK, let db else { return [] }
-        defer { sqlite3_close(db) }
+        guard let db = connection.open(path: dbURL.path) else { return [] }
 
         let sql = "SELECT id, title, time_updated FROM session WHERE title != ''"
         var stmt: OpaquePointer?
@@ -96,10 +96,7 @@ struct OpenCodeProvider: AgentProvider {
     }
 
     private func parseSQLite(_ dbURL: URL, since: Int? = nil) -> [ParsedMessage] {
-        var db: OpaquePointer?
-        let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX
-        guard sqlite3_open_v2(dbURL.path, &db, flags, nil) == SQLITE_OK, let db else { return [] }
-        defer { sqlite3_close(db) }
+        guard let db = connection.open(path: dbURL.path) else { return [] }
 
         let fmtFull = TimestampFormatters.full
         let fmtBasic = TimestampFormatters.basic
@@ -181,5 +178,28 @@ struct OpenCodeProvider: AgentProvider {
         }
 
         return messages
+    }
+}
+
+// Long-lived read-only SQLite connection cached per OpenCodeProvider instance.
+// Connection is closed in deinit; in practice the holder lives as long as the
+// app since WallViewModel's providers array is process-scoped.
+private final class SQLiteReadConnection: @unchecked Sendable {
+    private var db: OpaquePointer?
+    private let queue = DispatchQueue(label: "com.tu.opencode-connection")
+
+    func open(path: String) -> OpaquePointer? {
+        queue.sync {
+            if let db { return db }
+            var newDB: OpaquePointer?
+            let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX
+            guard sqlite3_open_v2(path, &newDB, flags, nil) == SQLITE_OK else { return nil }
+            db = newDB
+            return newDB
+        }
+    }
+
+    deinit {
+        if let db { sqlite3_close(db) }
     }
 }

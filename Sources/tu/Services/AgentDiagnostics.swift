@@ -1,4 +1,3 @@
-import Dispatch
 import Foundation
 
 struct AgentDiagnosticRow: Identifiable, Equatable {
@@ -56,24 +55,24 @@ struct AgentVersionCommandRunner: AgentCommandRunning {
         let directories = searchDirectories(toolName: toolName)
         let pathPrefix = directories.map(\.path).joined(separator: ":")
 
-        let shellProbe = runThroughUserShell(toolName: toolName, pathPrefix: pathPrefix)
+        let shellProbe = await runThroughUserShell(toolName: toolName, pathPrefix: pathPrefix)
         switch shellProbe {
         case .found:
             return shellProbe
         case .installedButBroken:
-            let directProbe = scanKnownLocations(toolName: toolName, directories: directories)
+            let directProbe = await scanKnownLocations(toolName: toolName, directories: directories)
             if case .found = directProbe {
                 return directProbe
             }
             return shellProbe
         case .notFound:
-            return scanKnownLocations(toolName: toolName, directories: directories)
+            return await scanKnownLocations(toolName: toolName, directories: directories)
         }
     }
 
-    private func runThroughUserShell(toolName: String, pathPrefix: String) -> AgentVersionProbe {
+    private func runThroughUserShell(toolName: String, pathPrefix: String) async -> AgentVersionProbe {
         let shell = validShell(ProcessInfo.processInfo.environment["SHELL"]) ?? "/bin/sh"
-        let output = run(
+        let output = await run(
             executableURL: URL(fileURLWithPath: shell),
             arguments: [defaultFlag(for: shell), "\(toolName) --version"],
             extraPathPrefix: pathPrefix
@@ -81,12 +80,12 @@ struct AgentVersionCommandRunner: AgentCommandRunning {
         return probe(from: output)
     }
 
-    private func scanKnownLocations(toolName: String, directories: [URL]) -> AgentVersionProbe {
+    private func scanKnownLocations(toolName: String, directories: [URL]) async -> AgentVersionProbe {
         var sawBroken = false
         for directory in directories {
             let executableURL = directory.appendingPathComponent(toolName)
             guard FileManager.default.isExecutableFile(atPath: executableURL.path) else { continue }
-            let output = run(
+            let output = await run(
                 executableURL: executableURL,
                 arguments: ["--version"],
                 extraPathPrefix: directory.path
@@ -184,17 +183,19 @@ struct AgentVersionCommandRunner: AgentCommandRunning {
         }
     }
 
-    private func run(executableURL: URL, arguments: [String], extraPathPrefix: String?) -> ProcessOutput? {
+    // Runs the process and awaits its exit via terminationHandler, with a timeout
+    // enforced by a sibling task. First to finish wins; the other is cancelled.
+    // Replaces the prior DispatchSemaphore + blocking wait — that parked a
+    // cooperative-thread-pool worker on every probe call.
+    private func run(executableURL: URL, arguments: [String], extraPathPrefix: String?) async -> ProcessOutput? {
         let process = Process()
         let stdout = Pipe()
         let stderr = Pipe()
-        let semaphore = DispatchSemaphore(value: 0)
 
         process.executableURL = executableURL
         process.arguments = arguments
         process.standardOutput = stdout
         process.standardError = stderr
-        process.terminationHandler = { _ in semaphore.signal() }
 
         if let extraPathPrefix {
             var environment = ProcessInfo.processInfo.environment
@@ -208,18 +209,31 @@ struct AgentVersionCommandRunner: AgentCommandRunning {
             return nil
         }
 
-        guard semaphore.wait(timeout: .now() + timeout) == .success else {
-            if process.isRunning {
-                process.terminate()
+        return await withTaskGroup(of: ProcessOutput.self) { group in
+            group.addTask {
+                await withCheckedContinuation { (continuation: CheckedContinuation<ProcessOutput, Never>) in
+                    process.terminationHandler = { _ in
+                        continuation.resume(returning: ProcessOutput(
+                            statusCode: process.terminationStatus,
+                            stdout: String(data: stdout.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? "",
+                            stderr: String(data: stderr.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+                        ))
+                    }
+                }
             }
-            return ProcessOutput(statusCode: 124, stdout: "", stderr: "timed out")
-        }
 
-        return ProcessOutput(
-            statusCode: process.terminationStatus,
-            stdout: String(data: stdout.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? "",
-            stderr: String(data: stderr.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-        )
+            group.addTask {
+                try? await Task.sleep(for: .seconds(self.timeout))
+                if process.isRunning {
+                    process.terminate()
+                }
+                return ProcessOutput(statusCode: 124, stdout: "", stderr: "timed out")
+            }
+
+            let result = await group.next() ?? ProcessOutput(statusCode: 124, stdout: "", stderr: "timed out")
+            group.cancelAll()
+            return result
+        }
     }
 
     private func probe(from output: ProcessOutput?) -> AgentVersionProbe {
