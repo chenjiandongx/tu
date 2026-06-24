@@ -269,8 +269,8 @@ private func makeQuota(_ agent: QuotaAgent) -> SubscriptionQuota {
         dedupKey: "seed1", filePath: "/mock.db", timestamp: 0
     )
     try cache.applyIncrementalUpdate(changedFiles: [(path: "/mock.db", mtime: 100)],
-                                 deletedFiles: [], newMessages: [seedMsg],
-                                 agent: .openCode, fullReplace: true)
+                                     deletedFiles: [], newMessages: [seedMsg],
+                                     agent: .openCode, fullReplace: true)
 
     let vm = WallViewModel(providers: [provider], cache: cache)
     await vm.refreshLocal()

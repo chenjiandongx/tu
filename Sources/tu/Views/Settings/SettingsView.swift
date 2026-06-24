@@ -34,8 +34,7 @@ struct SettingsView: View {
             ForEach(SettingsCategory.allCases) { category in
                 SidebarCategoryButton(
                     category: category,
-                    isSelected: selectedCategory == category.id,
-                    status: category == .pricing ? pricingStatus : nil
+                    isSelected: selectedCategory == category.id
                 ) {
                     selectedCategory = category.id
                 }
@@ -48,26 +47,11 @@ struct SettingsView: View {
         .frame(width: 156)
         .background(Color(nsColor: .controlBackgroundColor))
     }
-
-    private var pricingStatus: SidebarCategoryButton.Status? {
-        if vm.pricingErrorMessage != nil {
-            return .error
-        }
-        if vm.pricingUpdatedAt == nil {
-            return .warning
-        }
-        return nil
-    }
 }
 
 private struct SidebarCategoryButton: View {
-    enum Status {
-        case warning, error
-    }
-
     let category: SettingsCategory
     let isSelected: Bool
-    let status: Status?
     let action: () -> Void
 
     var body: some View {
@@ -79,11 +63,6 @@ private struct SidebarCategoryButton: View {
                 Text(category.title)
                     .font(.system(size: 13, weight: .medium))
                 Spacer(minLength: 6)
-                if let status {
-                    Circle()
-                        .fill(statusColor(status))
-                        .frame(width: 6, height: 6)
-                }
             }
             .foregroundStyle(isSelected ? .white : .primary)
             .padding(.horizontal, 9)
@@ -98,12 +77,5 @@ private struct SidebarCategoryButton: View {
 
     private var selectionBackground: Color {
         isSelected ? Color.accentColor : .clear
-    }
-
-    private func statusColor(_ status: Status) -> Color {
-        switch status {
-        case .warning: .orange
-        case .error: .red
-        }
     }
 }

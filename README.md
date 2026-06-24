@@ -27,7 +27,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/activity.png" width="520" alt="Activity tab" />
+  <img src="docs/images/activity.png" width="480" alt="Activity tab" />
 </p>
 
 ---

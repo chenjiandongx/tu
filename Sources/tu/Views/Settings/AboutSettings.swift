@@ -32,6 +32,11 @@ struct AboutSettings: View {
                     Text("MIT License")
                         .foregroundStyle(.secondary)
                 }
+                SettingsDivider()
+                SettingsRow("Repository") {
+                    Text(verbatim: "github.com/chenjiandongx/tu")
+                        .foregroundStyle(.secondary)
+                }
             }
         }
     }

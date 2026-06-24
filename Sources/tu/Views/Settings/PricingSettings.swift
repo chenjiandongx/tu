@@ -29,18 +29,11 @@ struct PricingSettings: View {
                         .foregroundStyle(.secondary)
                 }
                 SettingsDivider()
-                // Endpoint URL dropped below the detail as a full-width third
-                // line — SettingsRow's trailing slot squeezes it and truncates
-                // despite the row having room. Mirrors SettingsRow typography
-                // (title 12/medium, detail 11/secondary) and padding.
+                // Custom row: SettingsRow's trailing slot truncates the URL.
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Endpoint")
                         .font(.system(size: 12, weight: .medium))
-                    Text("Bundled prices are used until a refresh succeeds.")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text("openrouter.ai/api/v1/models")
+                    Text(verbatim: "https://openrouter.ai/api/v1/models")
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(.secondary)
                 }
@@ -50,7 +43,7 @@ struct PricingSettings: View {
             }
 
             SettingsGroup(title: "Refresh") {
-                SettingsRow("Last updated", detail: "Manual refreshes update the App Support pricing file.") {
+                SettingsRow("Last updated") {
                     Text(lastUpdatedText)
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
