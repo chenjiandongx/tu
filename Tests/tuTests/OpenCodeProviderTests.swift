@@ -181,6 +181,38 @@ private func assistantRow(id: String, sessionId: String, modelID: String,
     #expect(messages[0].sessionId == "sess-abc")
 }
 
+@Test func testOpenCodeReopensDBWhenInodeChanges() async throws {
+    // OpenCode rotates opencode.db on schema migration / VACUUM INTO, giving the
+    // new file a different inode. SQLiteReadConnection must detect this and
+    // reopen; otherwise reads would stick to the unlinked inode and silently
+    // return stale data.
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    let row1 = assistantRow(id: "msg1", sessionId: "s1", modelID: "m", input: 100, output: 10)
+    _ = try makeOpenCodeDB(at: dir, messages: [row1])
+
+    let provider = OpenCodeProvider(dataBaseURL: dir)
+    let first = try await provider.parseFiles(provider.enumerateFiles())
+    #expect(first.count == 1)
+    #expect(first[0].dedupKey == "msg1")
+
+    // Delete + recreate — recreating via a fresh makeOpenCodeDB gives a new inode
+    // (FileSystem doesn't reuse inodes immediately after unlink).
+    let dbURL = dir.appendingPathComponent("opencode.db")
+    try? FileManager.default.removeItem(at: dbURL)
+    try? FileManager.default.removeItem(at: dir.appendingPathComponent("opencode.db-wal"))
+    try? FileManager.default.removeItem(at: dir.appendingPathComponent("opencode.db-shm"))
+
+    let row2 = assistantRow(id: "msg2", sessionId: "s1", modelID: "m", input: 200, output: 20)
+    _ = try makeOpenCodeDB(at: dir, messages: [row2])
+
+    let second = try await provider.parseFiles(provider.enumerateFiles())
+    #expect(second.count == 1)
+    #expect(second[0].dedupKey == "msg2")
+    #expect(second[0].inputTokens == 200)
+}
+
 @Test func testOpenCodeParseIncrementalSinceFilter() async throws {
     let dir = makeTempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
