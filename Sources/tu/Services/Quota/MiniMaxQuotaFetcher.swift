@@ -37,60 +37,54 @@ final class MiniMaxQuotaFetcher: QuotaFetcher {
     }
 
     private func parseResponse(data: Data, status: Int) -> SubscriptionQuota {
-        if let terminal = parseResponseStatus(status, authMessage: "Authentication failed (HTTP \(status))") {
-            return terminal
-        }
-
-        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            return Self.error(status: .valid, message: "Failed to parse API response")
-        }
-
-        // base_resp.status_code != 0 is a business-level error.
-        if let baseResp = root["base_resp"] as? [String: Any],
-           let statusCode = baseResp["status_code"] as? Int,
-           statusCode != 0 {
-            let msg = (baseResp["status_msg"] as? String) ?? "Unknown error"
-            return Self.error(status: .valid, message: "API error (code \(statusCode)): \(msg)")
-        }
-
-        // `model_remains` may be missing, explicit null, or empty array — all
-        // collapse to "no data", not a parse error.
-        let modelRemains = (root["model_remains"] as? [[String: Any]]) ?? []
-        let general = modelRemains.first { item in
-            (item["model_name"] as? String) == "general"
-        }
-
-        var tiers: [QuotaTier] = []
-        if let item = general {
-            // 5h tier always present.
-            if let remainingPct = item["current_interval_remaining_percent"] as? Double {
-                let reset = (item["end_time"] as? Int).map { Date(timeIntervalSince1970: TimeInterval($0) / 1000) }
-                tiers.append(QuotaTier(
-                    name: QuotaTier.fiveHour,
-                    utilization: 100.0 - remainingPct,
-                    resetsAt: reset
-                ))
+        parseBody(data: data, status: status, authMessage: "Authentication failed (HTTP \(status))") { root in
+            // base_resp.status_code != 0 is a business-level error.
+            if let baseResp = root["base_resp"] as? [String: Any],
+               let statusCode = baseResp["status_code"] as? Int,
+               statusCode != 0 {
+                let msg = (baseResp["status_msg"] as? String) ?? "Unknown error"
+                return Self.error(status: .valid, message: "API error (code \(statusCode)): \(msg)")
             }
-            // Weekly tier only when status == 1 (status 3 = no weekly quota; other values = unknown).
-            if (item["current_weekly_status"] as? Int) == 1,
-               let weeklyRemaining = item["current_weekly_remaining_percent"] as? Double {
-                let reset = (item["weekly_end_time"] as? Int).map { Date(timeIntervalSince1970: TimeInterval($0) / 1000) }
-                tiers.append(QuotaTier(
-                    name: QuotaTier.weeklyLimit,
-                    utilization: 100.0 - weeklyRemaining,
-                    resetsAt: reset
-                ))
-            }
-        }
 
-        return SubscriptionQuota(
-            credentialStatus: .valid,
-            credentialMessage: nil,
-            success: true,
-            tiers: tiers,
-            extraUsage: nil,
-            error: nil,
-            queriedAt: Date()
-        )
+            // `model_remains` may be missing, explicit null, or empty array — all
+            // collapse to "no data", not a parse error.
+            let modelRemains = (root["model_remains"] as? [[String: Any]]) ?? []
+            let general = modelRemains.first { item in
+                (item["model_name"] as? String) == "general"
+            }
+
+            var tiers: [QuotaTier] = []
+            if let item = general {
+                // 5h tier always present.
+                if let remainingPct = item["current_interval_remaining_percent"] as? Double {
+                    let reset = (item["end_time"] as? Int).map { Date(timeIntervalSince1970: TimeInterval($0) / 1000) }
+                    tiers.append(QuotaTier(
+                        name: QuotaTier.fiveHour,
+                        utilization: 100.0 - remainingPct,
+                        resetsAt: reset
+                    ))
+                }
+                // Weekly tier only when status == 1 (status 3 = no weekly quota; other values = unknown).
+                if (item["current_weekly_status"] as? Int) == 1,
+                   let weeklyRemaining = item["current_weekly_remaining_percent"] as? Double {
+                    let reset = (item["weekly_end_time"] as? Int).map { Date(timeIntervalSince1970: TimeInterval($0) / 1000) }
+                    tiers.append(QuotaTier(
+                        name: QuotaTier.weeklyLimit,
+                        utilization: 100.0 - weeklyRemaining,
+                        resetsAt: reset
+                    ))
+                }
+            }
+
+            return SubscriptionQuota(
+                credentialStatus: .valid,
+                credentialMessage: nil,
+                success: true,
+                tiers: tiers,
+                extraUsage: nil,
+                error: nil,
+                queriedAt: Date()
+            )
+        }
     }
 }

@@ -5,18 +5,12 @@ struct AgentPicker: NSViewRepresentable {
     @Binding var selection: AgentFilter
 
     func makeNSView(context: Context) -> NSPopUpButton {
-        let button = NSPopUpButton()
-        button.isBordered = true
-        button.bezelStyle = .rounded
-        button.controlSize = .small
-        button.font = .systemFont(ofSize: 12)
-        button.lineBreakMode = .byTruncatingTail
-        button.target = context.coordinator
-        button.action = #selector(Coordinator.selectionChanged)
+        let button = NSPopUpButton.makeConfigured(
+            target: context.coordinator,
+            action: #selector(Coordinator.selectionChanged)
+        )
         context.coordinator.button = button
         rebuildMenu(button)
-        button.frame.size.width = max(button.frame.width, 120)
-        button.widthAnchor.constraint(greaterThanOrEqualToConstant: 130).isActive = true
         return button
     }
 

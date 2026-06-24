@@ -99,36 +99,30 @@ final class GLMQuotaFetcher: QuotaFetcher {
     }
 
     private func parseResponse(data: Data, status: Int) -> SubscriptionQuota {
-        if let terminal = parseResponseStatus(status, authMessage: "Authentication failed (HTTP \(status))") {
-            return terminal
+        parseBody(data: data, status: status, authMessage: "Authentication failed (HTTP \(status))") { root in
+            // Business-level error: success:false with msg.
+            if let success = root["success"] as? Bool, !success {
+                let msg = (root["msg"] as? String) ?? "Unknown error"
+                return Self.error(status: .valid, message: "API error: \(msg)")
+            }
+
+            guard let dataObj = root["data"] as? [String: Any] else {
+                return Self.error(status: .valid, message: "Missing 'data' field in response")
+            }
+
+            let tiers = parseTiers(data: dataObj)
+            let level = (dataObj["level"] as? String)
+
+            return SubscriptionQuota(
+                credentialStatus: .valid,
+                credentialMessage: level,
+                success: true,
+                tiers: tiers,
+                extraUsage: nil,
+                error: nil,
+                queriedAt: Date()
+            )
         }
-
-        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            return Self.error(status: .valid, message: "Failed to parse API response")
-        }
-
-        // Business-level error: success:false with msg.
-        if let success = root["success"] as? Bool, !success {
-            let msg = (root["msg"] as? String) ?? "Unknown error"
-            return Self.error(status: .valid, message: "API error: \(msg)")
-        }
-
-        guard let dataObj = root["data"] as? [String: Any] else {
-            return Self.error(status: .valid, message: "Missing 'data' field in response")
-        }
-
-        let tiers = parseTiers(data: dataObj)
-        let level = (dataObj["level"] as? String)
-
-        return SubscriptionQuota(
-            credentialStatus: .valid,
-            credentialMessage: level,
-            success: true,
-            tiers: tiers,
-            extraUsage: nil,
-            error: nil,
-            queriedAt: Date()
-        )
     }
 
     // Collect TOKENS_LIMIT entries; sort by nextResetTime ascending; earliest

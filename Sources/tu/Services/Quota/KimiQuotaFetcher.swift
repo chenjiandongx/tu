@@ -37,48 +37,42 @@ final class KimiQuotaFetcher: QuotaFetcher {
     }
 
     private func parseResponse(data: Data, status: Int) -> SubscriptionQuota {
-        if let terminal = parseResponseStatus(status, authMessage: "Authentication failed (HTTP \(status))") {
-            return terminal
-        }
+        parseBody(data: data, status: status, authMessage: "Authentication failed (HTTP \(status))") { root in
+            var tiers: [QuotaTier] = []
+            let iso = ISO8601DateFormatter()
 
-        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            return Self.error(status: .valid, message: "Failed to parse API response")
-        }
+            // 5h window: limits[].detail { limit, remaining, resetTime }.
+            if let limits = root["limits"] as? [[String: Any]] {
+                for limitItem in limits {
+                    guard let detail = limitItem["detail"] as? [String: Any] else { continue }
+                    let limit = (detail["limit"] as? Double) ?? 1.0
+                    let remaining = (detail["remaining"] as? Double) ?? 0.0
+                    let used = max(0.0, limit - remaining)
+                    let utilization = limit > 0 ? (used / limit) * 100.0 : 0.0
+                    let reset = (detail["resetTime"] as? String).flatMap { iso.date(from: $0) }
+                    tiers.append(QuotaTier(name: QuotaTier.fiveHour, utilization: utilization, resetsAt: reset))
+                }
+            }
 
-        var tiers: [QuotaTier] = []
-        let iso = ISO8601DateFormatter()
-
-        // 5h window: limits[].detail { limit, remaining, resetTime }.
-        if let limits = root["limits"] as? [[String: Any]] {
-            for limitItem in limits {
-                guard let detail = limitItem["detail"] as? [String: Any] else { continue }
-                let limit = (detail["limit"] as? Double) ?? 1.0
-                let remaining = (detail["remaining"] as? Double) ?? 0.0
+            // Weekly window: top-level `usage` { limit, remaining, resetTime }.
+            if let usage = root["usage"] as? [String: Any] {
+                let limit = (usage["limit"] as? Double) ?? 1.0
+                let remaining = (usage["remaining"] as? Double) ?? 0.0
                 let used = max(0.0, limit - remaining)
                 let utilization = limit > 0 ? (used / limit) * 100.0 : 0.0
-                let reset = (detail["resetTime"] as? String).flatMap { iso.date(from: $0) }
-                tiers.append(QuotaTier(name: QuotaTier.fiveHour, utilization: utilization, resetsAt: reset))
+                let reset = (usage["resetTime"] as? String).flatMap { iso.date(from: $0) }
+                tiers.append(QuotaTier(name: QuotaTier.weeklyLimit, utilization: utilization, resetsAt: reset))
             }
-        }
 
-        // Weekly window: top-level `usage` { limit, remaining, resetTime }.
-        if let usage = root["usage"] as? [String: Any] {
-            let limit = (usage["limit"] as? Double) ?? 1.0
-            let remaining = (usage["remaining"] as? Double) ?? 0.0
-            let used = max(0.0, limit - remaining)
-            let utilization = limit > 0 ? (used / limit) * 100.0 : 0.0
-            let reset = (usage["resetTime"] as? String).flatMap { iso.date(from: $0) }
-            tiers.append(QuotaTier(name: QuotaTier.weeklyLimit, utilization: utilization, resetsAt: reset))
+            return SubscriptionQuota(
+                credentialStatus: .valid,
+                credentialMessage: nil,
+                success: true,
+                tiers: tiers,
+                extraUsage: nil,
+                error: nil,
+                queriedAt: Date()
+            )
         }
-
-        return SubscriptionQuota(
-            credentialStatus: .valid,
-            credentialMessage: nil,
-            success: true,
-            tiers: tiers,
-            extraUsage: nil,
-            error: nil,
-            queriedAt: Date()
-        )
     }
 }

@@ -5,19 +5,14 @@ struct TimeRangePicker: NSViewRepresentable {
     var onChooseCustom: () -> Void
 
     func makeNSView(context: Context) -> NSPopUpButton {
-        let button = NSPopUpButton()
-        button.isBordered = true
-        button.bezelStyle = .rounded
-        button.controlSize = .small
-        button.font = .systemFont(ofSize: 12)
-        button.lineBreakMode = .byTruncatingTail
-        button.target = context.coordinator
-        button.action = #selector(Coordinator.selectionChanged)
+        let button = NSPopUpButton.makeConfigured(
+            target: context.coordinator,
+            action: #selector(Coordinator.selectionChanged)
+        )
         context.coordinator.button = button
         context.coordinator.onSelect = { [self] range in selection = range }
         context.coordinator.onChooseCustom = { [self] in onChooseCustom() }
         rebuildMenu(button)
-        button.widthAnchor.constraint(greaterThanOrEqualToConstant: 130).isActive = true
         return button
     }
 

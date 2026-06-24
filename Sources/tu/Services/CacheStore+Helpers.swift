@@ -38,38 +38,44 @@ extension CacheStore {
         }
     }
 
-    // Bind order matches the WHERE fragment produced by `agentDateRangeFilter`.
-    func bindAgentOptionalDateRange(
-        _ stmt: OpaquePointer?,
-        agent: Agent?,
-        dateRange: (start: String, end: String)?,
-        startingAt start: Int32 = 1
-    ) {
-        var bindIndex: Int32 = start
-        if let agent {
-            sqlite3_bind_text(stmt, bindIndex, agent.rawValue, -1, sqliteTransient)
-            bindIndex += 1
-        }
-        if let dateRange {
-            sqlite3_bind_text(stmt, bindIndex, dateRange.start, -1, sqliteTransient)
-            bindIndex += 1
-            sqlite3_bind_text(stmt, bindIndex, dateRange.end, -1, sqliteTransient)
-            bindIndex += 1
-        }
-    }
-
-    // Caller appends to a SQL string that already has a WHERE clause.
     // `alias` prefixes column names (e.g. "pm.") when the query joins tables
     // that share `agent` / `date` column names.
     func agentDateRangeFilter(
         agent: Agent?,
         dateRange: (start: String, end: String)?,
         alias: String = ""
-    ) -> String? {
-        guard agent != nil || dateRange != nil else { return nil }
+    ) -> DateRangeFilter {
+        guard agent != nil || dateRange != nil else { return .none }
         var parts: [String] = []
-        if agent != nil { parts.append("\(alias)agent = ?") }
-        if dateRange != nil { parts.append("\(alias)date >= ? AND \(alias)date <= ?") }
-        return " AND " + parts.joined(separator: " AND ")
+        var binds: [String] = []
+        if let agent {
+            parts.append("\(alias)agent = ?")
+            binds.append(agent.rawValue)
+        }
+        if let dateRange {
+            parts.append("\(alias)date >= ? AND \(alias)date <= ?")
+            binds.append(dateRange.start)
+            binds.append(dateRange.end)
+        }
+        return DateRangeFilter(fragment: " AND " + parts.joined(separator: " AND "), binds: binds)
+    }
+}
+
+// SQL fragment + matching bind values for the optional agent/date filter.
+// Returning both kills the positional-bind coupling that previously required
+// a cross-file comment to keep `agentDateRangeFilter` and
+// `bindAgentOptionalDateRange` in sync.
+struct DateRangeFilter {
+    let fragment: String
+    let binds: [String]
+
+    static let none = DateRangeFilter(fragment: "", binds: [])
+
+    @discardableResult
+    func bind(to stmt: OpaquePointer?, startingAt start: Int32 = 1) -> Int32 {
+        for (i, value) in binds.enumerated() {
+            sqlite3_bind_text(stmt, Int32(i) + start, value, -1, sqliteTransient)
+        }
+        return start + Int32(binds.count)
     }
 }

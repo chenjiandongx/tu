@@ -79,44 +79,39 @@ final class CodexQuotaFetcher: QuotaFetcher {
     }
 
     private func parseUsageResponse(data: Data, status: Int, plan: String?) -> SubscriptionQuota {
-        if let terminal = parseResponseStatus(
-            status,
+        parseBody(
+            data: data,
+            status: status,
             authMessage: "Authentication failed (HTTP \(status)). Re-login via Codex CLI."
-        ) {
-            return terminal
-        }
+        ) { root in
+            guard let rateLimit = root["rate_limit"] as? [String: Any] else {
+                return Self.error(status: .valid, message: "Missing rate_limit in response")
+            }
 
-        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            return Self.error(status: .valid, message: "Failed to parse API response")
-        }
+            var tiers: [QuotaTier] = []
+            if let primary = rateLimit["primary_window"] as? [String: Any],
+               let used = primary["used_percent"] as? Double {
+                let name = tierName(forSeconds: primary["limit_window_seconds"] as? Int)
+                let reset = (primary["reset_at"] as? Int).map { Date(timeIntervalSince1970: TimeInterval($0)) }
+                tiers.append(QuotaTier(name: name, utilization: used, resetsAt: reset))
+            }
+            if let secondary = rateLimit["secondary_window"] as? [String: Any],
+               let used = secondary["used_percent"] as? Double {
+                let name = tierName(forSeconds: secondary["limit_window_seconds"] as? Int)
+                let reset = (secondary["reset_at"] as? Int).map { Date(timeIntervalSince1970: TimeInterval($0)) }
+                tiers.append(QuotaTier(name: name, utilization: used, resetsAt: reset))
+            }
 
-        guard let rateLimit = root["rate_limit"] as? [String: Any] else {
-            return Self.error(status: .valid, message: "Missing rate_limit in response")
+            return SubscriptionQuota(
+                credentialStatus: .valid,
+                credentialMessage: plan,
+                success: true,
+                tiers: tiers,
+                extraUsage: nil,
+                error: nil,
+                queriedAt: Date()
+            )
         }
-
-        var tiers: [QuotaTier] = []
-        if let primary = rateLimit["primary_window"] as? [String: Any],
-           let used = primary["used_percent"] as? Double {
-            let name = tierName(forSeconds: primary["limit_window_seconds"] as? Int)
-            let reset = (primary["reset_at"] as? Int).map { Date(timeIntervalSince1970: TimeInterval($0)) }
-            tiers.append(QuotaTier(name: name, utilization: used, resetsAt: reset))
-        }
-        if let secondary = rateLimit["secondary_window"] as? [String: Any],
-           let used = secondary["used_percent"] as? Double {
-            let name = tierName(forSeconds: secondary["limit_window_seconds"] as? Int)
-            let reset = (secondary["reset_at"] as? Int).map { Date(timeIntervalSince1970: TimeInterval($0)) }
-            tiers.append(QuotaTier(name: name, utilization: used, resetsAt: reset))
-        }
-
-        return SubscriptionQuota(
-            credentialStatus: .valid,
-            credentialMessage: plan,
-            success: true,
-            tiers: tiers,
-            extraUsage: nil,
-            error: nil,
-            queriedAt: Date()
-        )
     }
 
     private func tierName(forSeconds seconds: Int?) -> String {

@@ -208,16 +208,15 @@ extension CacheStore {
                 FROM parsed_messages
                 WHERE project_path != ''
                 """
-            if let filter = agentDateRangeFilter(agent: agent, dateRange: dateRange) {
-                sql += filter
-            }
+            let filter = agentDateRangeFilter(agent: agent, dateRange: dateRange)
+            sql += filter.fragment
             sql += " GROUP BY project_path, normalized_model"
 
             var stmt: OpaquePointer?
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
             defer { sqlite3_finalize(stmt) }
 
-            bindAgentOptionalDateRange(stmt, agent: agent, dateRange: dateRange)
+            filter.bind(to: stmt)
 
             var grouped = [String: ProjectUsage]()
             while sqlite3_step(stmt) == SQLITE_ROW {
@@ -278,16 +277,15 @@ extension CacheStore {
                        SUM(cache_creation_tokens), SUM(cache_read_tokens)
                 FROM parsed_messages WHERE normalized_model != ''
                 """
-            if let filter = agentDateRangeFilter(agent: agent, dateRange: dateRange) {
-                sql += filter
-            }
+            let filter = agentDateRangeFilter(agent: agent, dateRange: dateRange)
+            sql += filter.fragment
             sql += " GROUP BY normalized_model ORDER BY SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) DESC"
 
             var stmt: OpaquePointer?
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
             defer { sqlite3_finalize(stmt) }
 
-            bindAgentOptionalDateRange(stmt, agent: agent, dateRange: dateRange)
+            filter.bind(to: stmt)
 
             var result = [ModelUsage]()
             while sqlite3_step(stmt) == SQLITE_ROW {

@@ -11,14 +11,15 @@ extension CacheStore {
     ) -> [SessionSummary] {
         queue.sync {
             var sql = Self.sessionUsageBaseSQL
-            sql += agentDateRangeFilter(agent: agent, dateRange: dateRange, alias: "pm.") ?? ""
+            let filter = agentDateRangeFilter(agent: agent, dateRange: dateRange, alias: "pm.")
+            sql += filter.fragment
             sql += " GROUP BY pm.session_id, pm.agent, pm.project_path, pm.normalized_model"
 
             guard let stmt = prepare(sql) else { return [] }
             defer { sqlite3_finalize(stmt) }
 
             sqlite3_bind_text(stmt, 1, projectPath, -1, sqliteTransient)
-            bindAgentOptionalDateRange(stmt, agent: agent, dateRange: dateRange, startingAt: 2)
+            filter.bind(to: stmt, startingAt: 2)
 
             var grouped = [SessionKey: SessionPartial]()
             while sqlite3_step(stmt) == SQLITE_ROW {

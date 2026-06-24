@@ -15,7 +15,8 @@ extension CacheStore {
                 FROM parsed_messages
                 WHERE normalized_model != ''
                 """
-            if let f = agentDateRangeFilter(agent: nil, dateRange: dateRange) { sql += f }
+            let dateFilter = agentDateRangeFilter(agent: nil, dateRange: dateRange)
+            sql += dateFilter.fragment
             let modelFilter: String = {
                 guard let models, !models.isEmpty else { return "" }
                 let placeholders = Array(repeating: "?", count: models.count).joined(separator: ", ")
@@ -24,14 +25,7 @@ extension CacheStore {
             sql += modelFilter + " GROUP BY normalized_model ORDER BY SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) DESC"
             guard let stmt = prepare(sql) else { return nil }
             defer { sqlite3_finalize(stmt) }
-            // Bind order: date range first (matches agentDateRangeFilter), then IN placeholders.
-            var bindIdx: Int32 = 1
-            if let dateRange {
-                sqlite3_bind_text(stmt, bindIdx, dateRange.start, -1, sqliteTransient)
-                bindIdx += 1
-                sqlite3_bind_text(stmt, bindIdx, dateRange.end, -1, sqliteTransient)
-                bindIdx += 1
-            }
+            var bindIdx = dateFilter.bind(to: stmt)
             if let models, !models.isEmpty {
                 for m in models {
                     sqlite3_bind_text(stmt, bindIdx, m, -1, sqliteTransient)

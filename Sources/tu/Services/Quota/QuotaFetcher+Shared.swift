@@ -48,4 +48,21 @@ extension QuotaFetcher {
         }
         return nil
     }
+
+    // Shared response-body prelude: terminal status check + JSON decode. On
+    // success, hands the root object to `shape` for provider-specific tiers.
+    func parseBody(
+        data: Data,
+        status: Int,
+        authMessage: String,
+        shape: ([String: Any]) -> SubscriptionQuota
+    ) -> SubscriptionQuota {
+        if let terminal = parseResponseStatus(status, authMessage: authMessage) {
+            return terminal
+        }
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return Self.error(status: .valid, message: "Failed to parse API response")
+        }
+        return shape(root)
+    }
 }

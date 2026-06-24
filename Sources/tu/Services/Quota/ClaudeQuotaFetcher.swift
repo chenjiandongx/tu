@@ -128,53 +128,48 @@ final class ClaudeQuotaFetcher: QuotaFetcher {
     }
 
     private func parseUsageResponse(data: Data, status: Int) -> SubscriptionQuota {
-        if let terminal = parseResponseStatus(
-            status,
+        parseBody(
+            data: data,
+            status: status,
             authMessage: "Authentication failed (HTTP \(status)). Re-login via Claude CLI."
-        ) {
-            return terminal
-        }
-
-        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            return Self.error(status: .valid, message: "Failed to parse API response")
-        }
-
-        var tiers: [QuotaTier] = []
-        let knownNames = [
-            QuotaTier.fiveHour,
-            QuotaTier.sevenDay,
-            QuotaTier.sevenDayOpus,
-            QuotaTier.sevenDaySonnet
-        ]
-        let iso = ISO8601DateFormatter()
-        for name in knownNames {
-            if let window = root[name] as? [String: Any],
-               let util = window["utilization"] as? Double {
-                let reset = (window["resets_at"] as? String).flatMap { iso.date(from: $0) }
-                tiers.append(QuotaTier(name: name, utilization: util, resetsAt: reset))
+        ) { root in
+            var tiers: [QuotaTier] = []
+            let knownNames = [
+                QuotaTier.fiveHour,
+                QuotaTier.sevenDay,
+                QuotaTier.sevenDayOpus,
+                QuotaTier.sevenDaySonnet
+            ]
+            let iso = ISO8601DateFormatter()
+            for name in knownNames {
+                if let window = root[name] as? [String: Any],
+                   let util = window["utilization"] as? Double {
+                    let reset = (window["resets_at"] as? String).flatMap { iso.date(from: $0) }
+                    tiers.append(QuotaTier(name: name, utilization: util, resetsAt: reset))
+                }
             }
-        }
 
-        var extraUsage: ExtraUsage?
-        if let extra = root["extra_usage"] as? [String: Any] {
-            extraUsage = ExtraUsage(
-                isEnabled: extra["is_enabled"] as? Bool ?? false,
-                monthlyLimit: extra["monthly_limit"] as? Double,
-                usedCredits: extra["used_credits"] as? Double,
-                utilization: extra["utilization"] as? Double,
-                currency: extra["currency"] as? String
+            var extraUsage: ExtraUsage?
+            if let extra = root["extra_usage"] as? [String: Any] {
+                extraUsage = ExtraUsage(
+                    isEnabled: extra["is_enabled"] as? Bool ?? false,
+                    monthlyLimit: extra["monthly_limit"] as? Double,
+                    usedCredits: extra["used_credits"] as? Double,
+                    utilization: extra["utilization"] as? Double,
+                    currency: extra["currency"] as? String
+                )
+            }
+
+            return SubscriptionQuota(
+                credentialStatus: .valid,
+                credentialMessage: nil,
+                success: true,
+                tiers: tiers,
+                extraUsage: extraUsage,
+                error: nil,
+                queriedAt: Date()
             )
         }
-
-        return SubscriptionQuota(
-            credentialStatus: .valid,
-            credentialMessage: nil,
-            success: true,
-            tiers: tiers,
-            extraUsage: extraUsage,
-            error: nil,
-            queriedAt: Date()
-        )
     }
 
     static let defaultKeychainReader: @Sendable (String) -> String? = { service in
