@@ -76,7 +76,11 @@ struct PricingSettings: View {
     }
 
     private var lastUpdatedText: String {
-        guard let date = vm.pricingUpdatedAt else {
+        // Before the first successful refresh, fall back to the bundled
+        // Pricing.json mtime so the row shows a real date instead of "Never
+        // refreshed". Sidebar warning indicator still flags bundled state.
+        let date = vm.pricingUpdatedAt ?? PricingStore.shared.bundledLastModified
+        guard let date else {
             return "Never refreshed, using bundled prices"
         }
         // Absolute + relative: "2026-06-18 14:32 — 2m ago". Developer scans
