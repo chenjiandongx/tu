@@ -262,9 +262,11 @@ final class WallViewModel {
         rebuildTabData()
     }
 
-    // Called from the popover's .task so first-open and every reopen land on a
-    // fresh Activity: today's date, no drilled-in project. Picker-driven tab
-    // switches go through changeTab and intentionally preserve drill state.
+    // Forces a fresh Activity: today's date, no drilled-in project. Used on
+    // popover open so reopening the menu bar icon always lands on Activity
+    // regardless of what tab was visible when it closed. In-session tab taps
+    // don't go through this reset, so drill state survives within a popover
+    // session.
     func resetToActivityOnOpen() {
         selectedTab = .activity
         selectDate(WallDataBuilder.todayString())

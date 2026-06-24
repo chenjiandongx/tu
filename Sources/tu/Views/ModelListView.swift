@@ -4,9 +4,8 @@ enum ModelPaneLayout {
     static let rowHeight: CGFloat = 28
     static let headerHeight: CGFloat = 24
     // Model rows are taller than project rows (28pt vs 25pt — two text lines
-    // plus a 2pt progress bar), so the visible-count cap differs while the
-    // pane footprint stays comparable. Diverged from ProjectPaneLayout to
-    // bound the Model tab to 13 visible rows per user request.
+    // plus a 2pt progress bar), so the visible-count cap diverges from
+    // ProjectPaneLayout while keeping the pane footprint comparable.
     static let maxVisibleRows = 13
 
     static func listScrollHeight(rowCount: Int) -> CGFloat {
