@@ -1,6 +1,20 @@
 import Foundation
 import SQLite3
 
+enum CacheStoreError: LocalizedError {
+    case databaseNotOpen
+    case transactionFailed(sql: String, reason: String)
+
+    var errorDescription: String? {
+        switch self {
+        case .databaseNotOpen:
+            return "Cache database is not open"
+        case .transactionFailed(let sql, let reason):
+            return "Cache write failed (\(sql)): \(reason)"
+        }
+    }
+}
+
 extension CacheStore {
     // Fuses changed/deleted detection so the refresh hot path pays one
     // queue.sync and one scan-log read instead of three.
@@ -118,12 +132,15 @@ extension CacheStore {
         newMessages: [AssistantMessage],
         agent: Agent,
         fullReplace: Bool
-    ) {
-        queue.sync {
-            guard db != nil else { return }
+    ) throws {
+        try queue.sync {
+            guard db != nil else { throw CacheStoreError.databaseNotOpen }
             // Acquire write lock up front so concurrent refreshes serialize rather than deadlock.
-            exec("BEGIN IMMEDIATE")
-            defer { exec("COMMIT") }
+            try execThrowing("BEGIN IMMEDIATE")
+            var committed = false
+            defer {
+                if !committed { exec("ROLLBACK") }
+            }
 
             deleteMessages(files: deletedFiles, agent: agent)
             deleteFrom(table: "file_scan_log", column: "path", values: deletedFiles, agent: agent)
@@ -138,6 +155,23 @@ extension CacheStore {
 
             rebuildAggregates(agent: agent)
             markFilesScannedUnlocked(changedFiles, agent: agent)
+            try execThrowing("COMMIT")
+            committed = true
+        }
+    }
+
+    // Throwing variant of `exec` for transaction control. Non-transaction callers
+    // continue to use the swallowing `exec` so PRAGMA / schema-setup failures
+    // don't crash the app on a corrupt install.
+    private func execThrowing(_ sql: String) throws {
+        guard let db else { throw CacheStoreError.databaseNotOpen }
+        var errMsg: UnsafeMutablePointer<CChar>?
+        let rc = sqlite3_exec(db, sql, nil, nil, &errMsg)
+        if rc != SQLITE_OK {
+            let reason = errMsg.map { String(cString: $0) } ?? "rc=\(rc)"
+            if let errMsg { sqlite3_free(errMsg) }
+            Self.logger.error("Exec failed: \(sql) — \(reason)")
+            throw CacheStoreError.transactionFailed(sql: sql, reason: reason)
         }
     }
 

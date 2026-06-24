@@ -57,7 +57,7 @@ private final class EmptyFileProvider: AgentProvider, @unchecked Sendable {
     func parseFiles(_ files: [(path: String, mtime: Int)]) async throws -> [AssistantMessage] { [] }
 }
 
-@Test @MainActor func testRefreshLocalMapsDecodingErrorToFriendlyMessage() async {
+@Test @MainActor func testRefreshLocalMapsDecodingErrorToFriendlyMessage() async throws {
     let error = DecodingError.typeMismatch(
         String.self,
         .init(codingPath: [], debugDescription: "test")
@@ -68,14 +68,14 @@ private final class EmptyFileProvider: AgentProvider, @unchecked Sendable {
     #expect(vm.errorMessage == "Failed to parse ClaudeCode logs")
 }
 
-@Test @MainActor func testRefreshLocalMapsCocoaErrorToFriendlyMessage() async {
+@Test @MainActor func testRefreshLocalMapsCocoaErrorToFriendlyMessage() async throws {
     let provider = ThrowingMockProvider(agent: .codex, error: CocoaError(.fileReadNoSuchFile))
     let vm = WallViewModel(providers: [provider], cache: CacheStore(dbPath: ":memory:"))
     await vm.refreshLocal()
     #expect(vm.errorMessage == "Could not read Codex log files")
 }
 
-@Test @MainActor func testRefreshLocalContinuesOnProviderFailure() async {
+@Test @MainActor func testRefreshLocalContinuesOnProviderFailure() async throws {
     let today = daysAgo(0)
     let codexMsg = AssistantMessage(
         agent: .codex,
@@ -108,7 +108,7 @@ private final class EmptyFileProvider: AgentProvider, @unchecked Sendable {
 
 // Pins the invariant: a previously-scanned file that no longer exists on disk
 // must have its parsed_messages and file_scan_log rows removed on refresh.
-@Test @MainActor func testRefreshLocalRemovesRowsForDeletedFiles() async {
+@Test @MainActor func testRefreshLocalRemovesRowsForDeletedFiles() async throws {
     let cache = CacheStore(dbPath: ":memory:")
     let today = daysAgo(0)
     let msg = AssistantMessage(
@@ -126,7 +126,7 @@ private final class EmptyFileProvider: AgentProvider, @unchecked Sendable {
         filePath: "/deleted.jsonl",
         timestamp: 0
     )
-    cache.applyIncrementalUpdate(
+    try cache.applyIncrementalUpdate(
         changedFiles: [(path: "/deleted.jsonl", mtime: 1000)],
         deletedFiles: [],
         newMessages: [msg],

@@ -7,7 +7,7 @@ import Testing
 // races (the test runner crashes on EXC_BAD_ACCESS rather than failing
 // gracefully); survival to completion + a consistent final read is the
 // assertion.
-@Test func testCacheStoreConcurrentReadsAndWritesSurvive() async {
+@Test func testCacheStoreConcurrentReadsAndWritesSurvive() async throws {
     let cache = CacheStore(dbPath: ":memory:")
     let agent = Agent.claudeCode
 
@@ -23,7 +23,7 @@ import Testing
                         cacheCreationTokens: 0, cacheReadTokens: 0,
                         dedupKey: "d\(i)", filePath: "/f\(i)", timestamp: 0
                     )]
-                    cache.applyIncrementalUpdate(
+                    try? cache.applyIncrementalUpdate(
                         changedFiles: [(path: "/f\(i)", mtime: i)],
                         deletedFiles: [],
                         newMessages: msgs,

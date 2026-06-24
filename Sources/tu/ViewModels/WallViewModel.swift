@@ -172,7 +172,7 @@ final class WallViewModel {
                     fullReplace = true
                 }
 
-                cache.applyIncrementalUpdate(
+                try cache.applyIncrementalUpdate(
                     changedFiles: changedFiles,
                     deletedFiles: deletedFiles,
                     newMessages: messages,

@@ -5,7 +5,7 @@ import SQLite3
 
 // swiftlint:disable file_length
 
-@Test func testCacheStoreMergeAndGet() {
+@Test func testCacheStoreMergeAndGet() throws {
     let cache = CacheStore(dbPath: ":memory:")
 
     let msgs1 = [
@@ -44,7 +44,7 @@ import SQLite3
     #expect(result2["2026-06-05"]?.sessionCount == 3)
 }
 
-@Test func testCacheStoreScanChangesCombined() {
+@Test func testCacheStoreScanChangesCombined() throws {
     let cache = CacheStore(dbPath: ":memory:")
 
     let a = (path: "/msg/a.jsonl", mtime: 1000)
@@ -56,7 +56,7 @@ import SQLite3
     #expect(r1.changedMetadataFiles.map(\.path) == ["/meta/m.json"])
     #expect(r1.deletedFiles.isEmpty)
 
-    cache.applyIncrementalUpdate(
+    try cache.applyIncrementalUpdate(
         changedFiles: [a, b, m],
         deletedFiles: [],
         newMessages: [],
@@ -79,7 +79,7 @@ import SQLite3
 
     // Processing the deletion should drop /meta/m.json from the scan log so
     // it isn't re-reported on the next pass.
-    cache.applyIncrementalUpdate(
+    try cache.applyIncrementalUpdate(
         changedFiles: [a, modifiedB],
         deletedFiles: ["/meta/m.json"],
         newMessages: [],
@@ -92,7 +92,7 @@ import SQLite3
     #expect(r4.deletedFiles.isEmpty)
 }
 
-@Test func testCacheStoreModelUsage() {
+@Test func testCacheStoreModelUsage() throws {
     let cache = CacheStore(dbPath: ":memory:")
 
     let claudeMsgs = [
@@ -112,14 +112,14 @@ import SQLite3
             dedupKey: "mu-d3", filePath: "/f2", timestamp: 0
         )
     ]
-    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: claudeMsgs, agent: .claudeCode, fullReplace: true)
+    try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: claudeMsgs, agent: .claudeCode, fullReplace: true)
 
     let codexMsg = AssistantMessage(
         agent: .codex, date: "2026-06-05", hour: 15, sessionId: "s4", projectPath: "/a", model: "gpt-4.1",
         inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0,
         dedupKey: "mu-d4", filePath: "/f3", timestamp: 0
     )
-    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [codexMsg], agent: .codex, fullReplace: true)
+    try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [codexMsg], agent: .codex, fullReplace: true)
 
     // All agents (grouped by normalized_model)
     let all = cache.modelUsage(agent: nil, dateRange: nil)
@@ -140,14 +140,14 @@ import SQLite3
     #expect(claude[1].totalTokens == 165)
 }
 
-@Test func testReceiptDataKeepsSelectedDateRange() {
+@Test func testReceiptDataKeepsSelectedDateRange() throws {
     let cache = CacheStore(dbPath: ":memory:")
     let msg = AssistantMessage(
         agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "m1",
         inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
         dedupKey: "receipt-range-d1", filePath: "/f1", timestamp: 0
     )
-    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [msg], agent: .claudeCode, fullReplace: true)
+    try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [msg], agent: .claudeCode, fullReplace: true)
 
     let receipt = cache.receiptData(dateRange: (start: "2026-06-05", end: "2026-06-06"), models: nil)
 
@@ -155,7 +155,7 @@ import SQLite3
     #expect(receipt?.dateRange?.end == "2026-06-06")
 }
 
-@Test func testReceiptDataCarriesNormalizedModelName() {
+@Test func testReceiptDataCarriesNormalizedModelName() throws {
     let cache = CacheStore(dbPath: ":memory:")
     let msgs = [
         AssistantMessage(
@@ -169,7 +169,7 @@ import SQLite3
             dedupKey: "receipt-norm-d2", filePath: "/f1", timestamp: 0
         )
     ]
-    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
+    try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
 
     let receipt = cache.receiptData(dateRange: (start: "2026-06-05", end: "2026-06-06"), models: nil)
 
@@ -180,7 +180,7 @@ import SQLite3
     #expect(receipt?.models.first?.normalizedModel == "claude-sonnet-4")
 }
 
-@Test func testProjectUsageQuery() {
+@Test func testProjectUsageQuery() throws {
     let cache = CacheStore(dbPath: ":memory:")
 
     let claudeMsgs = [
@@ -200,14 +200,14 @@ import SQLite3
             dedupKey: "pu-d3", filePath: "/f2", timestamp: 0
         )
     ]
-    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: claudeMsgs, agent: .claudeCode, fullReplace: true)
+    try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: claudeMsgs, agent: .claudeCode, fullReplace: true)
 
     let codexMsg = AssistantMessage(
         agent: .codex, date: "2026-06-05", hour: 11, sessionId: "s4", projectPath: "/repos/project-a", model: "gpt-4.1",
         inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0,
         dedupKey: "pu-d4", filePath: "/f3", timestamp: 0
     )
-    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [codexMsg], agent: .codex, fullReplace: true)
+    try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [codexMsg], agent: .codex, fullReplace: true)
 
     // All agents — project-a merges across Claude and Codex (regression for off-by-one column index crash)
     let all = cache.projectUsage(agent: nil, dateRange: nil)
@@ -237,7 +237,7 @@ import SQLite3
     #expect(claude[1].costUSD > 0)
 }
 
-@Test func testProjectUsageDateRange() {
+@Test func testProjectUsageDateRange() throws {
     let cache = CacheStore(dbPath: ":memory:")
 
     // Three dates, two projects, two models
@@ -258,7 +258,7 @@ import SQLite3
             dedupKey: "pdr-d3", filePath: "/f3", timestamp: 0
         )
     ]
-    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
+    try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
 
     // Narrow window covering only 2026-06-05
     let narrow = cache.projectUsage(agent: nil, dateRange: (start: "2026-06-05", end: "2026-06-05"))
@@ -286,7 +286,7 @@ import SQLite3
     #expect(p2All.totalTokens == 330)
 }
 
-@Test func testModelUsageDateRange() {
+@Test func testModelUsageDateRange() throws {
     let cache = CacheStore(dbPath: ":memory:")
 
     let msgs = [
@@ -306,7 +306,7 @@ import SQLite3
             dedupKey: "mdr-d3", filePath: "/f3", timestamp: 0
         )
     ]
-    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
+    try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
 
     // Window covering only 2026-06-05 — should only see opus tokens
     let narrow = cache.modelUsage(agent: nil, dateRange: (start: "2026-06-05", end: "2026-06-05"))
@@ -331,7 +331,7 @@ import SQLite3
     #expect(opus.totalTokens == 220)
 }
 
-@Test func testModelFriendlyName() {
+@Test func testModelFriendlyName() throws {
     // Claude
     #expect(ModelUsage.friendlyName("claude-sonnet-4-20250514") == "Sonnet-4")
     #expect(ModelUsage.friendlyName("claude-opus-4-20250514") == "Opus-4")
@@ -412,7 +412,7 @@ import SQLite3
     #expect(ModelUsage.friendlyName("Pro/MiniMaxAI/MiniMax-M2.7") == "MiniMax-M2.7")
 }
 
-@Test func testHourlyUsageQuery() {
+@Test func testHourlyUsageQuery() throws {
     let cache = CacheStore(dbPath: ":memory:")
 
     let msgs = [
@@ -437,8 +437,8 @@ import SQLite3
             dedupKey: "h4", filePath: "/f3", timestamp: 0
         )
     ]
-    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
-    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [msgs[3]], agent: .codex, fullReplace: true)
+    try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
+    try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [msgs[3]], agent: .codex, fullReplace: true)
 
     // All agents
     let all = cache.hourlyUsage(date: "2026-06-05", agent: nil)
@@ -463,7 +463,7 @@ import SQLite3
     #expect(empty.isEmpty)
 }
 
-@Test func testCacheStoreInsertAndAggregate() {
+@Test func testCacheStoreInsertAndAggregate() throws {
     let cache = CacheStore(dbPath: ":memory:")
 
     let messages = [
@@ -497,7 +497,7 @@ import SQLite3
     #expect(result["2026-06-06"]?.sessionCount == 1)
 }
 
-@Test func testUnionActiveHoursAcrossAgents() {
+@Test func testUnionActiveHoursAcrossAgents() throws {
     let cache = CacheStore(dbPath: ":memory:")
 
     let claudeMsgs = [
@@ -512,7 +512,7 @@ import SQLite3
             dedupKey: "u2", filePath: "/f1", timestamp: 0
         )
     ]
-    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: claudeMsgs, agent: .claudeCode, fullReplace: true)
+    try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: claudeMsgs, agent: .claudeCode, fullReplace: true)
 
     let codexMsgs = [
         AssistantMessage(
@@ -526,7 +526,7 @@ import SQLite3
             dedupKey: "u4", filePath: "/f2", timestamp: 0
         )
     ]
-    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: codexMsgs, agent: .codex, fullReplace: true)
+    try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: codexMsgs, agent: .codex, fullReplace: true)
 
     let result = cache.dailyUsageWithBreakdown()
     // Union across agents counts DISTINCT hours regardless of agent: {9, 10, 14} = 3.
@@ -541,7 +541,7 @@ import SQLite3
 //   $ swift -e 'let s = "..."; var h: UInt32 = 2166136261; for b in s.utf8 { h ^= UInt32(b); h &*= 16777619 }; print(Int32(bitPattern: h))'
 // (paste the new schemaSQL as `s`). See CacheStore.schemaVersion for the
 // actual algorithm.
-@Test func testSchemaVersionIsPinned() {
+@Test func testSchemaVersionIsPinned() throws {
     #expect(CacheStore.schemaVersion == -1844476020)
 }
 
@@ -564,7 +564,7 @@ import SQLite3
             dedupKey: "d1", filePath: "/f1", timestamp: 0
         )
     ]
-    seed.applyIncrementalUpdate(changedFiles: [(path: "/f1", mtime: 1000)], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
+    try seed.applyIncrementalUpdate(changedFiles: [(path: "/f1", mtime: 1000)], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
     #expect(seed.dailyUsage(agent: .claudeCode)["2026-06-05"]?.inputTokens == 100)
 
     overwriteUserVersion(dbPath, 1)
@@ -576,7 +576,7 @@ import SQLite3
     #expect(after.dailyUsage(agent: .claudeCode)["2026-06-05"] == nil)
 }
 
-@Test func testCacheStoreLastScanTimeAgentIsolation() {
+@Test func testCacheStoreLastScanTimeAgentIsolation() throws {
     let cache = CacheStore(dbPath: ":memory:")
 
     // Empty cache → nil for every agent
@@ -589,7 +589,7 @@ import SQLite3
         inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
         dedupKey: "ls1", filePath: "/db/opencode.db", timestamp: 0
     )
-    cache.applyIncrementalUpdate(
+    try cache.applyIncrementalUpdate(
         changedFiles: [(path: "/db/opencode.db", mtime: 1000)], deletedFiles: [],
         newMessages: [msg], agent: .openCode, fullReplace: true
     )
@@ -599,7 +599,7 @@ import SQLite3
     #expect(cache.lastScanTime(agent: .codex) == nil)
 }
 
-@Test func testCacheStoreIncrementalUpsertPreservesOtherKeys() {
+@Test func testCacheStoreIncrementalUpsertPreservesOtherKeys() throws {
     let cache = CacheStore(dbPath: ":memory:")
 
     let initial = AssistantMessage(
@@ -607,7 +607,7 @@ import SQLite3
         inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
         dedupKey: "A", filePath: "/db/opencode.db", timestamp: 0
     )
-    cache.applyIncrementalUpdate(
+    try cache.applyIncrementalUpdate(
         changedFiles: [(path: "/db/opencode.db", mtime: 1000)], deletedFiles: [],
         newMessages: [initial], agent: .openCode, fullReplace: true
     )
@@ -619,14 +619,14 @@ import SQLite3
         inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0,
         dedupKey: "B", filePath: "/db/opencode.db", timestamp: 0
     )
-    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [incremental], agent: .openCode, fullReplace: false)
+    try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [incremental], agent: .openCode, fullReplace: false)
 
     let breakdown = cache.dailyUsageWithBreakdown()
     #expect(breakdown["2026-06-05"]?.inputTokens == 100)
     #expect(breakdown["2026-06-06"]?.inputTokens == 200)
 }
 
-@Test func testCacheStoreIncrementalUpsertReplacesSameKey() {
+@Test func testCacheStoreIncrementalUpsertReplacesSameKey() throws {
     let cache = CacheStore(dbPath: ":memory:")
 
     let initial = AssistantMessage(
@@ -634,7 +634,7 @@ import SQLite3
         inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
         dedupKey: "A", filePath: "/db/opencode.db", timestamp: 0
     )
-    cache.applyIncrementalUpdate(
+    try cache.applyIncrementalUpdate(
         changedFiles: [(path: "/db/opencode.db", mtime: 1000)], deletedFiles: [],
         newMessages: [initial], agent: .openCode, fullReplace: true
     )
@@ -646,12 +646,26 @@ import SQLite3
         inputTokens: 500, outputTokens: 50, cacheCreationTokens: 0, cacheReadTokens: 0,
         dedupKey: "A", filePath: "/db/opencode.db", timestamp: 0
     )
-    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [updated], agent: .openCode, fullReplace: false)
+    try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [updated], agent: .openCode, fullReplace: false)
 
     let breakdown = cache.dailyUsageWithBreakdown()
     #expect(breakdown["2026-06-05"]?.inputTokens == 500)
     #expect(breakdown["2026-06-05"]?.outputTokens == 50)
     #expect(breakdown["2026-06-05"]?.sessionCount == 1)
+}
+
+@Test func testApplyIncrementalUpdateThrowsWhenDatabaseNotOpen() throws {
+    // Path inside a non-existent directory: sqlite3_open_v2 fails, leaving CacheStore.db nil.
+    let store = CacheStore(dbPath: "/nonexistent-dir-\(UUID().uuidString)/cache.db")
+    #expect(throws: CacheStoreError.self) {
+        try store.applyIncrementalUpdate(
+            changedFiles: [],
+            deletedFiles: [],
+            newMessages: [],
+            agent: .claudeCode,
+            fullReplace: true
+        )
+    }
 }
 
 private func overwriteUserVersion(_ path: String, _ version: Int32) {

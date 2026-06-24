@@ -29,7 +29,7 @@ private func makeMessage(
     )
 }
 
-@Test @MainActor func testSelectedDateInitializesToLastNonZeroDay() async {
+@Test @MainActor func testSelectedDateInitializesToLastNonZeroDay() async throws {
     let cache = CacheStore(dbPath: ":memory:")
     let d13 = daysAgo(13), d9 = daysAgo(9), d5 = daysAgo(5)
     let msgs = [
@@ -37,21 +37,21 @@ private func makeMessage(
         makeMessage(agent: .claudeCode, date: d9, hour: 11, sessionId: "s2", inputTokens: 100, dedupKey: "vm2"),
         makeMessage(agent: .claudeCode, date: d5, hour: 12, sessionId: "s3", inputTokens: 100, dedupKey: "vm3")
     ]
-    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
+    try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
 
     let vm = WallViewModel(providers: [], cache: cache)
     await vm.refreshLocal()
     #expect(vm.selectedDate == d5)
 }
 
-@Test @MainActor func testChangeMetricProducesDifferentValuesForSelectedDate() async {
+@Test @MainActor func testChangeMetricProducesDifferentValuesForSelectedDate() async throws {
     let cache = CacheStore(dbPath: ":memory:")
     let d5 = daysAgo(5)
     let msgs = [
         makeMessage(agent: .claudeCode, date: d5, hour: 9, sessionId: "s1", inputTokens: 1000, outputTokens: 100, dedupKey: "cm1"),
         makeMessage(agent: .claudeCode, date: d5, hour: 10, sessionId: "s2", inputTokens: 500, outputTokens: 50, dedupKey: "cm2")
     ]
-    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
+    try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
 
     let vm = WallViewModel(providers: [], cache: cache)
     await vm.refreshLocal()
@@ -63,17 +63,17 @@ private func makeMessage(
     #expect(requestCountValue == 2)
 }
 
-@Test @MainActor func testChangeAgentDropsPerAgentBreakdown() async {
+@Test @MainActor func testChangeAgentDropsPerAgentBreakdown() async throws {
     let cache = CacheStore(dbPath: ":memory:")
     let d5 = daysAgo(5)
     let claudeMsgs = [
         makeMessage(agent: .claudeCode, date: d5, hour: 9, sessionId: "s1", inputTokens: 100, dedupKey: "ca1")
     ]
-    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: claudeMsgs, agent: .claudeCode, fullReplace: true)
+    try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: claudeMsgs, agent: .claudeCode, fullReplace: true)
     let codexMsgs = [
         makeMessage(agent: .codex, date: d5, hour: 10, sessionId: "s2", inputTokens: 50, dedupKey: "ca2")
     ]
-    cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: codexMsgs, agent: .codex, fullReplace: true)
+    try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: codexMsgs, agent: .codex, fullReplace: true)
 
     let vm = WallViewModel(providers: [], cache: cache)
     await vm.refreshLocal()
@@ -101,7 +101,7 @@ private final class CountingMockProvider: AgentProvider, @unchecked Sendable {
     }
 }
 
-@Test @MainActor func testRefreshLocalIsReentrantGuarded() async {
+@Test @MainActor func testRefreshLocalIsReentrantGuarded() async throws {
     let provider = CountingMockProvider()
     let cache = CacheStore(dbPath: ":memory:")
     let vm = WallViewModel(providers: [provider], cache: cache)
@@ -207,7 +207,7 @@ private func makeQuota(_ agent: QuotaAgent) -> SubscriptionQuota {
                       error: nil, queriedAt: Date())
 }
 
-@Test @MainActor func testRefreshRunsLocalAndQuotaInParallel() async {
+@Test @MainActor func testRefreshRunsLocalAndQuotaInParallel() async throws {
     let provider = CountingMockProvider()
     let cache = CacheStore(dbPath: ":memory:")
     let fetcher = MockFetcher(agent: .claudeCode, quota: makeQuota(.claudeCode))
@@ -222,7 +222,7 @@ private func makeQuota(_ agent: QuotaAgent) -> SubscriptionQuota {
     #expect(vm.quotaByAgent[.claudeCode]?.success == true)
 }
 
-@Test @MainActor func testRefreshQuotasReentrancyGuard() async {
+@Test @MainActor func testRefreshQuotasReentrancyGuard() async throws {
     let fetcher = MockFetcher(agent: .codex, quota: makeQuota(.codex))
     let vm = WallViewModel(providers: [], cache: CacheStore(dbPath: ":memory:"),
                            fetchers: [fetcher])
@@ -243,7 +243,7 @@ private func makeQuota(_ agent: QuotaAgent) -> SubscriptionQuota {
     #expect(fetcher.counter.count == 1)
 }
 
-@Test @MainActor func testRefreshQuotasShortCircuitsLoadingFlagWhenEmpty() async {
+@Test @MainActor func testRefreshQuotasShortCircuitsLoadingFlagWhenEmpty() async throws {
     let fetcher = MockFetcher(agent: .glm, quota: makeQuota(.glm))
     let vm = WallViewModel(providers: [], cache: CacheStore(dbPath: ":memory:"),
                            fetchers: [fetcher])
@@ -255,7 +255,7 @@ private func makeQuota(_ agent: QuotaAgent) -> SubscriptionQuota {
     #expect(vm.quotaByAgent[.glm]?.success == true)
 }
 
-@Test @MainActor func testRefreshLocalUsesIncrementalWhenSupported() async {
+@Test @MainActor func testRefreshLocalUsesIncrementalWhenSupported() async throws {
     let provider = IncrementalMockProvider()
     let cache = CacheStore(dbPath: ":memory:")
 
@@ -268,7 +268,7 @@ private func makeQuota(_ agent: QuotaAgent) -> SubscriptionQuota {
         inputTokens: 100, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0,
         dedupKey: "seed1", filePath: "/mock.db", timestamp: 0
     )
-    cache.applyIncrementalUpdate(changedFiles: [(path: "/mock.db", mtime: 100)],
+    try cache.applyIncrementalUpdate(changedFiles: [(path: "/mock.db", mtime: 100)],
                                  deletedFiles: [], newMessages: [seedMsg],
                                  agent: .openCode, fullReplace: true)
 
@@ -283,7 +283,7 @@ private func makeQuota(_ agent: QuotaAgent) -> SubscriptionQuota {
     #expect(provider.lastSinceValue > 100)
 }
 
-@Test @MainActor func testRefreshLocalUpdatesSessionMetaWhenOnlyMetadataFileChanges() async {
+@Test @MainActor func testRefreshLocalUpdatesSessionMetaWhenOnlyMetadataFileChanges() async throws {
     let provider = MetadataOnlyMockProvider()
     let cache = CacheStore(dbPath: ":memory:")
     let seedMsg = AssistantMessage(
@@ -292,7 +292,7 @@ private func makeQuota(_ agent: QuotaAgent) -> SubscriptionQuota {
         inputTokens: 100, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0,
         dedupKey: "seed1", filePath: "/mock-session.jsonl", timestamp: 1000
     )
-    cache.applyIncrementalUpdate(
+    try cache.applyIncrementalUpdate(
         changedFiles: [(path: "/mock-session.jsonl", mtime: 100)],
         deletedFiles: [],
         newMessages: [seedMsg],
