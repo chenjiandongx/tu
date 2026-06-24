@@ -21,9 +21,10 @@ extension CacheStore {
             sqlite3_bind_text(stmt, 1, projectPath, -1, sqliteTransient)
             filter.bind(to: stmt, startingAt: 2)
 
+            let prices = PricingEngine.shared.snapshot()
             var grouped = [SessionKey: SessionPartial]()
             while sqlite3_step(stmt) == SQLITE_ROW {
-                guard let row = decodeSessionRow(stmt) else { continue }
+                guard let row = decodeSessionRow(stmt, prices: prices) else { continue }
                 let key = SessionKey(
                     sessionId: row.sessionId,
                     agent: row.agent,
@@ -61,7 +62,10 @@ extension CacheStore {
           AND pm.project_path = ?
         """
 
-    private func decodeSessionRow(_ stmt: OpaquePointer?) -> SessionRow? {
+    private func decodeSessionRow(
+        _ stmt: OpaquePointer?,
+        prices: [String: ModelPricing]
+    ) -> SessionRow? {
         guard let sessionIdPtr = sqlite3_column_text(stmt, 0),
               let agentPtr = sqlite3_column_text(stmt, 1),
               let projectPtr = sqlite3_column_text(stmt, 2),
@@ -73,16 +77,16 @@ extension CacheStore {
         let titleText = sqlite3_column_text(stmt, 12).map { String(cString: $0) }
         let title = (titleText?.isEmpty ?? true) ? nil : titleText
 
+        let normalizedModel = String(cString: modelPtr)
         let inputTokens = Int(sqlite3_column_int64(stmt, 6))
         let cacheCreationTokens = Int(sqlite3_column_int64(stmt, 8))
         let cacheReadTokens = Int(sqlite3_column_int64(stmt, 9))
-        let cost = PricingEngine.shared.cost(
+        let cost = prices[normalizedModel]?.cost(
             input: inputTokens,
             output: Int(sqlite3_column_int64(stmt, 7)),
             cacheCreation: cacheCreationTokens,
-            cacheRead: cacheReadTokens,
-            model: String(cString: modelPtr)
-        )
+            cacheRead: cacheReadTokens
+        ) ?? 0
 
         return SessionRow(
             sessionId: String(cString: sessionIdPtr),

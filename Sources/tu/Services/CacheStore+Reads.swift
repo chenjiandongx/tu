@@ -50,8 +50,9 @@ extension CacheStore {
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [:] }
         defer { sqlite3_finalize(stmt) }
 
+        let decoder = JSONDecoder()
         while sqlite3_step(stmt) == SQLITE_ROW {
-            guard let row = decodeDailyAgentRow(stmt) else { continue }
+            guard let row = decodeDailyAgentRow(stmt, decoder: decoder) else { continue }
             if var existing = result[row.date] {
                 existing.inputTokens += row.usage.inputTokens
                 existing.outputTokens += row.usage.outputTokens
@@ -107,6 +108,7 @@ extension CacheStore {
         defer { sqlite3_finalize(stmt) }
         sqlite3_bind_text(stmt, 1, agent.rawValue, -1, sqliteTransient)
 
+        let decoder = JSONDecoder()
         while sqlite3_step(stmt) == SQLITE_ROW {
             let date = String(cString: sqlite3_column_text(stmt, 0))
             let inputTokens = Int(sqlite3_column_int64(stmt, 1))
@@ -116,8 +118,8 @@ extension CacheStore {
             let requestCount = Int(sqlite3_column_int64(stmt, 5))
             let sessionCount = Int(sqlite3_column_int64(stmt, 6))
             let activeHours = Int(sqlite3_column_int64(stmt, 7))
-            let models: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 8)).utf8))) ?? []
-            let projects: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 9)).utf8))) ?? []
+            let models: Set<String> = (try? decoder.decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 8)).utf8))) ?? []
+            let projects: Set<String> = (try? decoder.decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 9)).utf8))) ?? []
 
             result[date] = DailyUsage(
                 date: date,
@@ -142,7 +144,8 @@ extension CacheStore {
 
     // Unknown agent strings return nil so callers can `continue` without a type-check branch.
     private func decodeDailyAgentRow(
-        _ stmt: OpaquePointer?
+        _ stmt: OpaquePointer?,
+        decoder: JSONDecoder
     ) -> (date: String, agent: Agent, usage: DailyUsage.AgentDayUsage, models: Set<String>, projects: Set<String>)? {
         let agentStr = String(cString: sqlite3_column_text(stmt, 1))
         guard let agent = Agent(rawValue: agentStr) else { return nil }
@@ -155,8 +158,8 @@ extension CacheStore {
         let requestCount = Int(sqlite3_column_int64(stmt, 6))
         let sessionCount = Int(sqlite3_column_int64(stmt, 7))
         let activeHours = Int(sqlite3_column_int64(stmt, 8))
-        let models: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 9)).utf8))) ?? []
-        let projects: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 10)).utf8))) ?? []
+        let models: Set<String> = (try? decoder.decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 9)).utf8))) ?? []
+        let projects: Set<String> = (try? decoder.decode(Set<String>.self, from: Data(String(cString: sqlite3_column_text(stmt, 10)).utf8))) ?? []
 
         let usage = DailyUsage.AgentDayUsage(
             inputTokens: inputTokens,
@@ -218,6 +221,7 @@ extension CacheStore {
 
             filter.bind(to: stmt)
 
+            let prices = PricingEngine.shared.snapshot()
             var grouped = [String: ProjectUsage]()
             while sqlite3_step(stmt) == SQLITE_ROW {
                 let path = String(cString: sqlite3_column_text(stmt, 0))
@@ -228,11 +232,10 @@ extension CacheStore {
                 let requestCount = Int(sqlite3_column_int64(stmt, 5))
                 let sessions = parseCSVColumn(stmt, column: 6)
                 let normalizedModel = String(cString: sqlite3_column_text(stmt, 7))
-                let cost = PricingEngine.shared.cost(
+                let cost = prices[normalizedModel]?.cost(
                     input: inputTokens, output: outputTokens,
-                    cacheCreation: cacheCreationTokens, cacheRead: cacheReadTokens,
-                    model: normalizedModel
-                )
+                    cacheCreation: cacheCreationTokens, cacheRead: cacheReadTokens
+                ) ?? 0
 
                 if var existing = grouped[path] {
                     existing.inputTokens += inputTokens
@@ -287,6 +290,7 @@ extension CacheStore {
 
             filter.bind(to: stmt)
 
+            let prices = PricingEngine.shared.snapshot()
             var result = [ModelUsage]()
             while sqlite3_step(stmt) == SQLITE_ROW {
                 let normalizedModel = String(cString: sqlite3_column_text(stmt, 0))
@@ -294,11 +298,10 @@ extension CacheStore {
                 let outputTokens = Int(sqlite3_column_int64(stmt, 2))
                 let cacheCreate = Int(sqlite3_column_int64(stmt, 3))
                 let cacheRead = Int(sqlite3_column_int64(stmt, 4))
-                let cost = PricingEngine.shared.cost(
+                let cost = prices[normalizedModel]?.cost(
                     input: inputTokens, output: outputTokens,
-                    cacheCreation: cacheCreate, cacheRead: cacheRead,
-                    model: normalizedModel
-                )
+                    cacheCreation: cacheCreate, cacheRead: cacheRead
+                ) ?? 0
                 result.append(ModelUsage(
                     model: normalizedModel,
                     totalTokens: inputTokens + outputTokens + cacheCreate + cacheRead,
@@ -373,6 +376,7 @@ extension CacheStore {
                 sqlite3_bind_text(stmt, 2, agent.rawValue, -1, sqliteTransient)
             }
 
+            let prices = PricingEngine.shared.snapshot()
             var hourlyMap = [Int: (input: Int, output: Int, cacheCreate: Int, cacheRead: Int, requests: Int, cost: Double)]()
 
             while sqlite3_step(stmt) == SQLITE_ROW {
@@ -383,11 +387,10 @@ extension CacheStore {
                 let cacheCreate = Int(sqlite3_column_int64(stmt, 4))
                 let cacheRead = Int(sqlite3_column_int64(stmt, 5))
                 let requests = Int(sqlite3_column_int64(stmt, 6))
-                let cost = PricingEngine.shared.cost(
+                let cost = prices[normalizedModel]?.cost(
                     input: input, output: output,
-                    cacheCreation: cacheCreate, cacheRead: cacheRead,
-                    model: normalizedModel
-                )
+                    cacheCreation: cacheCreate, cacheRead: cacheRead
+                ) ?? 0
 
                 if var existing = hourlyMap[hour] {
                     existing.input += input
