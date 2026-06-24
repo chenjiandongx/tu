@@ -14,8 +14,7 @@ extension CacheStore {
         let activeSQL = """
             SELECT date, COUNT(DISTINCT hour) as active_hours
             FROM parsed_messages
-            -- Exclude empty-session rows: Claude Code synthetic bookkeeping, not real activity.
-            WHERE agent = ? AND session_id != ''
+            WHERE agent = ? AND \(Self.nonSyntheticSessionPredicate)
             GROUP BY date
             """
         if let activeStmt = prepare(activeSQL) {
@@ -33,7 +32,7 @@ extension CacheStore {
                    SUM(input_tokens), SUM(output_tokens),
                    SUM(cache_creation_tokens), SUM(cache_read_tokens),
                    COUNT(*),
-                   GROUP_CONCAT(DISTINCT CASE WHEN session_id != '' THEN session_id END),
+                   GROUP_CONCAT(DISTINCT CASE WHEN \(Self.nonSyntheticSessionPredicate) THEN session_id END),
                    GROUP_CONCAT(DISTINCT model),
                    GROUP_CONCAT(DISTINCT CASE WHEN project_path != '' THEN project_path END)
             FROM parsed_messages WHERE agent = ? GROUP BY date

@@ -4,17 +4,16 @@ struct PricingSettings: View {
     @Environment(WallViewModel.self) private var vm
 
     // Minute-resolution (not second-resolution) — refresh is a manual user action.
-    // Locale pinned to en_US_POSIX for stable formatting regardless of user region.
     private static let formatter: DateFormatter = {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
+        f.locale = FormatLocale.posix
         f.dateFormat = "yyyy-MM-dd HH:mm"
         return f
     }()
 
     private static let relativeFormatter: RelativeDateTimeFormatter = {
         let f = RelativeDateTimeFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
+        f.locale = FormatLocale.posix
         f.unitsStyle = .abbreviated
         return f
     }()

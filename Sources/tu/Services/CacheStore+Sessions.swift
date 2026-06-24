@@ -40,11 +40,10 @@ extension CacheStore {
     // GROUP BY includes normalized_model so each row carries a single model,
     // letting per-row cost be computed via PricingEngine before Swift merges
     // rows that share (session_id, agent, project_path) across models.
-    // Empty session_id rows are Claude Code synthetic bookkeeping (mirrors
-    // fetchUnionActiveHours / rebuildAggregates) and are excluded.
     // Qualify every column with `pm.` because the LEFT JOIN with session_meta
     // introduces an `agent` column on both sides, leaving unqualified refs
-    // ambiguous.
+    // ambiguous. Empty-session rows excluded (synthetic bookkeeping — see
+    // CacheStore.nonSyntheticSessionPredicate for the unqualified form).
     private static let sessionUsageBaseSQL = """
         SELECT pm.session_id, pm.agent, pm.project_path,
                MIN(pm.timestamp), MAX(pm.timestamp),

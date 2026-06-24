@@ -39,8 +39,6 @@ private func todayString() -> String {
     let result = builder.build(dailyUsage: [:], metric: .totalTokens)
     #expect(result.days.isEmpty)
     #expect(result.summary.totalTokens == 0)
-    #expect(result.projects.isEmpty)
-    #expect(result.models.isEmpty)
 }
 
 @Test func testBuildSingleDay() {
@@ -194,26 +192,6 @@ private func todayString() -> String {
     ]
     let result = builder.build(dailyUsage: data, metric: .totalTokens)
     #expect(result.summary.currentStreak == 0)
-}
-
-@Test func testBuildCollectsUniqueSortedProjects() {
-    let builder = WallDataBuilder()
-    let data: [String: DailyUsage] = [
-        "2026-06-01": makeUsage(date: "2026-06-01", projects: ["/a", "/b"]),
-        "2026-06-02": makeUsage(date: "2026-06-02", projects: ["/a", "/c"])
-    ]
-    let result = builder.build(dailyUsage: data, metric: .totalTokens)
-    #expect(result.projects == ["/a", "/b", "/c"])
-}
-
-@Test func testBuildCollectsUniqueSortedModels() {
-    let builder = WallDataBuilder()
-    let data: [String: DailyUsage] = [
-        "2026-06-01": makeUsage(date: "2026-06-01", models: ["sonnet", "opus"]),
-        "2026-06-02": makeUsage(date: "2026-06-02", models: ["sonnet", "haiku"])
-    ]
-    let result = builder.build(dailyUsage: data, metric: .totalTokens)
-    #expect(result.models == ["haiku", "opus", "sonnet"])
 }
 
 @Test func testBuildGapDaysFilledWithEmptyUsage() {

@@ -5,7 +5,7 @@ enum ReceiptText {
 
     private static let generatedDateFormatter: DateFormatter = {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
+        f.locale = FormatLocale.posix
         f.dateFormat = "yyyy/MM/dd"
         return f
     }()

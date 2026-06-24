@@ -23,12 +23,4 @@ enum Metric: String, CaseIterable, Identifiable, Codable {
         case .cost: Int(usage.costUSD * 1_000_000)
         }
     }
-
-    func value(for usage: DailyUsage.AgentDayUsage) -> Int {
-        switch self {
-        case .totalTokens: usage.totalTokens
-        case .requestCount: usage.requestCount
-        case .cost: Int(usage.costUSD * 1_000_000) // micro-USD; see above
-        }
-    }
 }

@@ -15,6 +15,4 @@ struct WallData {
     let days: [WallDay]
     let metric: Metric
     let summary: UsageSummary
-    let projects: [String]
-    let models: [String]
 }

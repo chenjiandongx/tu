@@ -8,7 +8,7 @@ struct WallDataBuilder {
     private static let formatter: DateFormatter = {
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd"
-        f.locale = Locale(identifier: "en_US_POSIX")
+        f.locale = FormatLocale.posix
         return f
     }()
     private static let calendar = Calendar(identifier: .gregorian)
@@ -29,12 +29,12 @@ struct WallDataBuilder {
 
     func build(dailyUsage: [String: DailyUsage], metric: Metric, dateRange: (first: String, last: String)? = nil) -> WallData {
         guard !dailyUsage.isEmpty else {
-            return WallData(days: [], metric: metric, summary: .empty, projects: [], models: [])
+            return WallData(days: [], metric: metric, summary: .empty)
         }
 
         let dates = dailyUsage.keys.sorted()
         guard let firstDate = dates.first, let lastDate = dates.last else {
-            return WallData(days: [], metric: metric, summary: .empty, projects: [], models: [])
+            return WallData(days: [], metric: metric, summary: .empty)
         }
 
         let rangeFirst = dateRange?.first ?? firstDate
@@ -74,20 +74,15 @@ struct WallDataBuilder {
         // lastThirtyDays cannot return nil; the empty-return branch is unreachable
         // but documents the assumption and removes the crash path.
         guard let summaryBounds = TimeRange.lastThirtyDays.dateBounds() else {
-            return WallData(days: [], metric: metric, summary: .empty, projects: [], models: [])
+            return WallData(days: [], metric: metric, summary: .empty)
         }
         let summaryActiveDays = allActiveDays.filter { $0.date >= summaryBounds.start && $0.date <= summaryBounds.end }
         let summary = calculateSummary(summaryActiveDays: summaryActiveDays, allTimeActiveSet: allTimeActiveSet, today: Self.todayString())
 
-        let allProjects = dailyUsage.values.flatMap { $0.projects }.sorted().unique
-        let allModels = dailyUsage.values.flatMap { $0.models }.sorted().unique
-
         return WallData(
             days: classifiedDays,
             metric: metric,
-            summary: summary,
-            projects: allProjects,
-            models: allModels
+            summary: summary
         )
     }
 
@@ -210,11 +205,5 @@ struct WallDataBuilder {
 
     static func todayString() -> String {
         formatter.string(from: Date.now)
-    }
-}
-
-private extension Array where Element: Comparable & Hashable {
-    var unique: [Element] {
-        Array(Set(self)).sorted()
     }
 }

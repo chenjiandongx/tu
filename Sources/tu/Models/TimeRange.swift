@@ -53,14 +53,14 @@ enum TimeRange: Equatable, Hashable, Sendable {
     private static let boundsFormatter: DateFormatter = {
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd"
-        f.locale = Locale(identifier: "en_US_POSIX")
+        f.locale = FormatLocale.posix
         return f
     }()
 
     private static let shortFormatter: DateFormatter = {
         let f = DateFormatter()
         f.dateFormat = "MMM d"
-        f.locale = Locale(identifier: "en_US_POSIX")
+        f.locale = FormatLocale.posix
         return f
     }()
 

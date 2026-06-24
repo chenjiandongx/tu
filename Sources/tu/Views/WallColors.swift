@@ -9,11 +9,11 @@ enum WallColors {
         Color(red: 0.133, green: 0.431, blue: 0.224)
     ]
 
-    // GMT + en_US_POSIX keeps date-only ISO strings stable across local time zones
+    // GMT keeps date-only ISO strings stable across local time zones.
     private static let isoInFormatter: DateFormatter = {
         let f = DateFormatter()
         f.calendar = Calendar(identifier: .gregorian)
-        f.locale = Locale(identifier: "en_US_POSIX")
+        f.locale = FormatLocale.posix
         f.timeZone = TimeZone(identifier: "GMT")
         f.dateFormat = "yyyy-MM-dd"
         return f
@@ -22,7 +22,7 @@ enum WallColors {
     private static let tooltipDateFormatter: DateFormatter = {
         let f = DateFormatter()
         f.calendar = Calendar(identifier: .gregorian)
-        f.locale = Locale(identifier: "en_US_POSIX")
+        f.locale = FormatLocale.posix
         f.timeZone = TimeZone(identifier: "GMT")
         f.dateFormat = "EEE, MMM d, yyyy"
         return f

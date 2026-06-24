@@ -178,8 +178,7 @@ extension CacheStore {
         var unionActiveHours = [String: Int]()
         let unionSQL = """
             SELECT date, COUNT(DISTINCT hour) as active_hours
-            -- Empty session_id = Claude Code synthetic bookkeeping, not real activity (mirrors rebuildAggregates).
-            FROM parsed_messages WHERE session_id != ''
+            FROM parsed_messages WHERE \(Self.nonSyntheticSessionPredicate)
             GROUP BY date
             """
         guard let unionStmt = prepare(unionSQL) else { return unionActiveHours }
@@ -199,13 +198,12 @@ extension CacheStore {
 
             // Group by (project_path, normalized_model) so cost can be computed per row
             // via PricingEngine, then aggregated per project in Swift.
-            // Empty-session filter in GROUP_CONCAT mirrors rebuildAggregates / fetchUnionActiveHours.
             var sql = """
                 SELECT project_path,
                        SUM(input_tokens), SUM(output_tokens),
                        SUM(cache_creation_tokens), SUM(cache_read_tokens),
                        COUNT(*),
-                       GROUP_CONCAT(DISTINCT CASE WHEN session_id != '' THEN session_id END),
+                       GROUP_CONCAT(DISTINCT CASE WHEN \(Self.nonSyntheticSessionPredicate) THEN session_id END),
                        normalized_model
                 FROM parsed_messages
                 WHERE project_path != ''

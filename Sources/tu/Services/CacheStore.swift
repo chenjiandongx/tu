@@ -11,26 +11,16 @@ final class CacheStore: @unchecked Sendable {
 
     static let logger = Logger(subsystem: "com.tu.app", category: "CacheStore")
 
-    // Single source of truth for the cache schema. Any change here flips
-    // schemaVersion, which triggers a wipe + rebuild on the next launch
-    // (see init). Semicolons separate statements for sqlite3_exec.
-    // Each table includes agent in its PK so per-agent rows never collide
-    // when multiple providers merge into the same aggregated table.
-    //
-    // Denormalization: daily_usage stores sessions/models/projects as JSON
-    // blobs (rebuildable from parsed_messages) to keep heatmap reads single-row
-    // instead of join queries. Cost is NOT denormalized — it's computed at read
-    // time via a JOIN to parsed_messages so price refreshes don't require a
-    // rebuild pass.
-    // parsed_messages.normalized_model is the PricingEngine-normalized form
-    // written at insert time so reads don't re-normalize per row.
-    //
+    // Cache schema. Any change flips schemaVersion → wipe + rebuild on next launch (see init).
+    // Denormalization: daily_usage stores sessions/models/projects as JSON blobs (rebuildable
+    // from parsed_messages) for single-row heatmap reads; cost is computed at read time via JOIN
+    // so price refreshes don't require a rebuild.
     // Indexes back specific read paths:
-    //  - idx_parsed_messages_file        → deleteMessages by file_path on full-replace
-    //  - idx_parsed_messages_hourly      → hourlyUsage + fetchUnionActiveHours
-    //  - idx_parsed_messages_project     → projectUsage (date included for range scan)
-    //  - idx_parsed_messages_norm_model  → modelUsage + availableModels
-    //  - idx_cost_date_agent_model       → perAgentDayCost (covers GROUP BY exactly)
+    //   idx_parsed_messages_file       → deleteMessages by file_path on full-replace
+    //   idx_parsed_messages_hourly     → hourlyUsage + fetchUnionActiveHours
+    //   idx_parsed_messages_project    → projectUsage (date included for range scan)
+    //   idx_parsed_messages_norm_model → modelUsage + availableModels
+    //   idx_cost_date_agent_model      → perAgentDayCost (covers GROUP BY exactly)
     private static let schemaSQL = """
 CREATE TABLE IF NOT EXISTS daily_usage (
     date TEXT NOT NULL,
@@ -98,6 +88,10 @@ CREATE INDEX IF NOT EXISTS idx_session_meta_agent ON session_meta (agent);
         return Int32(bitPattern: hash)
     }()
 
+    // Rows with empty session_id are Claude Code synthetic bookkeeping, not real activity.
+    // Shared across read paths; the LEFT JOIN in sessionUsage uses a pm.-qualified form.
+    static let nonSyntheticSessionPredicate = "session_id != ''"
+
     init(dbPath: String? = nil) {
         let path: String
         if let dbPath {
@@ -154,19 +148,12 @@ CREATE INDEX IF NOT EXISTS idx_session_meta_agent ON session_meta (agent);
         self.db = db
         // 5s busy timeout only for the on-disk production DB; in-memory test DBs are single-connection and the timeout would mask test deadlocks.
         if dbPath == nil { sqlite3_busy_timeout(db, 5000) }
-        // Schema + user_version go through the default rollback journal first
-        // so page 1 (header) lands in cache.db on disk. If WAL were enabled
-        // before these writes, the header would live only in cache.db-wal and
-        // external readers opening cache.db directly would see user_version=0.
+        // Schema + user_version go through the default rollback journal first so page 1 (header)
+        // lands in cache.db on disk; enabling WAL before these writes would leave the header in
+        // cache.db-wal and external readers would see user_version=0.
         createSchema()
         exec("PRAGMA user_version = \(Self.schemaVersion)")
-        // WAL + synchronous=NORMAL is the SQLite-recommended fast/safe combo
-        // for cache-style databases whose contents are fully rebuildable from
-        // source files. WAL is persistent across opens (DB header) but
-        // harmless to set every connection; synchronous=NORMAL skips the
-        // per-commit fsync barrier. temp_store=MEMORY keeps GROUP BY temp
-        // B-trees in RAM. journal_mode=WAL returns a row but the side effect
-        // applies regardless of whether it's read.
+        // WAL + synchronous=NORMAL: SQLite-recommended fast/safe combo for rebuildable caches. temp_store=MEMORY keeps GROUP BY temp B-trees in RAM.
         exec("PRAGMA journal_mode=WAL")
         exec("PRAGMA synchronous=NORMAL")
         exec("PRAGMA temp_store=MEMORY")

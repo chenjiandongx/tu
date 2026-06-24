@@ -11,12 +11,11 @@ struct MenuBarView: View {
     @State private var lastRefreshAt: Date = .distantPast
 
     // Local timezone intentionally — refresh time is "wall clock when refresh
-    // finished", not a parseable ISO string. Locale pinned to en_US_POSIX for
-    // stable 24-hour format regardless of user region. (WallColors.isoInFormatter
-    // uses GMT because it parses ISO date strings — different use case.)
+    // finished", not a parseable ISO string. (WallColors.isoInFormatter uses GMT
+    // because it parses ISO date strings — different use case.)
     private static let refreshTimeFormatter: DateFormatter = {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
+        f.locale = FormatLocale.posix
         f.dateFormat = "HH:mm:ss"
         return f
     }()

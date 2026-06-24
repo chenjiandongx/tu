@@ -8,11 +8,10 @@ struct SessionsForProjectView: View {
     let onBack: () -> Void
 
     // Tooltip date-time uses full year + time; user's local tz since these are
-    // session moments, not date-only ISO strings. Locale pinned en_US_POSIX for
-    // stable formatting regardless of user region.
+    // session moments, not date-only ISO strings.
     private static let tooltipDateFormatter: DateFormatter = {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
+        f.locale = FormatLocale.posix
         f.dateFormat = "EEE, MMM d, yyyy · HH:mm"
         return f
     }()
@@ -20,7 +19,7 @@ struct SessionsForProjectView: View {
     // Inline start time on bottom meta line — local tz, 24h for compactness.
     private static let startTimeFormatter: DateFormatter = {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
+        f.locale = FormatLocale.posix
         f.dateFormat = "HH:mm"
         return f
     }()

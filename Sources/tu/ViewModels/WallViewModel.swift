@@ -83,10 +83,6 @@ final class WallViewModel {
         Task { await refreshQuotas() }
     }
 
-    // Manual pricing refresh. One full pass: fetch → save → reload → invalidate
-    // cost cache only → re-render. Token rows stay cached; cost map is recomputed
-    // on next rebuildWallData. Short-circuits the cache invalidation + rebuild
-    // when OpenRouter returned byte-identical pricing.
     func refreshPricing() async {
         guard !isRefreshingPricing else { return }
         isRefreshingPricing = true

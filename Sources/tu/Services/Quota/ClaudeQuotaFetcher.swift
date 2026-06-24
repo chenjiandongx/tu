@@ -96,12 +96,12 @@ final class ClaudeQuotaFetcher: QuotaFetcher {
             if let d = iso.date(from: s) { return d < now }
             let alt = DateFormatter()
             alt.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSSSSS"
-            alt.locale = Locale(identifier: "en_US_POSIX")
+            alt.locale = FormatLocale.posix
             alt.timeZone = TimeZone(secondsFromGMT: 0)
             if let d = alt.date(from: s) { return d < now }
             let alt2 = DateFormatter()
             alt2.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
-            alt2.locale = Locale(identifier: "en_US_POSIX")
+            alt2.locale = FormatLocale.posix
             alt2.timeZone = TimeZone(secondsFromGMT: 0)
             if let d = alt2.date(from: s) { return d < now }
             return false
