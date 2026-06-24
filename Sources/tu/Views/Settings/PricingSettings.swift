@@ -29,12 +29,24 @@ struct PricingSettings: View {
                         .foregroundStyle(.secondary)
                 }
                 SettingsDivider()
-                SettingsRow("Endpoint", detail: "Bundled prices are used until a refresh succeeds.") {
-                    Text("openrouter.ai/api/v1/models")
-                        .font(.system(size: 12, design: .monospaced))
+                // Endpoint URL dropped below the detail as a full-width third
+                // line — SettingsRow's trailing slot squeezes it and truncates
+                // despite the row having room. Mirrors SettingsRow typography
+                // (title 12/medium, detail 11/secondary) and padding.
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Endpoint")
+                        .font(.system(size: 12, weight: .medium))
+                    Text("Bundled prices are used until a refresh succeeds.")
+                        .font(.system(size: 11))
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("openrouter.ai/api/v1/models")
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.secondary)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
             }
 
             SettingsGroup(title: "Refresh") {
