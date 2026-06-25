@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>T</strong>oken <strong>U</strong>sage analytics for Claude Code, Codex, and OpenCode.<br/>
-  Local-first. In your menu bar.
+  Local-first. Zero-config. In your menu bar.
 </p>
 
 <p align="center">
@@ -34,13 +34,30 @@
 
 ## A status icon that breathes
 
-The menu bar item mirrors this design — a quota ring and 2×2 grid. Two states:
+The menu bar item mirrors this design — a quota ring and 2×2 grid. The ring arcs through three severity bands (70% / 90%) as you approach your subscription cap; the tiles light up green when an agent CLI is actively writing tokens.
 
+<table>
+  <tr>
+    <th align="center"></th>
+    <th align="center">Normal</th>
+    <th align="center">Warning · 70%</th>
+    <th align="center">Critical · 90%</th>
+  </tr>
+  <tr>
+    <th align="center">Idle</th>
+    <td align="center"><img src="docs/images/tu-menubar-idle.svg" width="40" alt="Idle, normal" /></td>
+    <td align="center"><img src="docs/images/tu-menubar-idle-warning.svg" width="40" alt="Idle, warning" /></td>
+    <td align="center"><img src="docs/images/tu-menubar-idle-critical.svg" width="40" alt="Idle, critical" /></td>
+  </tr>
+  <tr>
+    <th align="center">Active</th>
+    <td align="center"><img src="docs/images/tu-menubar-active.svg" width="40" alt="Active, normal" /></td>
+    <td align="center"><img src="docs/images/tu-menubar-active-warning.svg" width="40" alt="Active, warning" /></td>
+    <td align="center"><img src="docs/images/tu-menubar-active-critical.svg" width="40" alt="Active, critical" /></td>
+  </tr>
+</table>
 
-- <img src="docs/images/tu-menubar-idle.svg" width="24" alt="Idle" /> — idle, no agent running.
-- <img src="docs/images/tu-menubar-active.svg" width="24" alt="Idle" />  — an agent CLI is actively writing tokens.
-
-A glance at the menu bar tells you whether something is running.
+A glance tells you both whether something is running and how much headroom is left.
 
 ---
 
@@ -93,19 +110,19 @@ A glance at the menu bar tells you whether something is running.
    - **Apple Silicon** (M1/M2/M3/...) → `tu-arm64-vX.Y.Z.zip`
    - **Intel** → `tu-x86_64-vX.Y.Z.zip`
 
-   Not sure which? Run `uname -m` in Terminal — it prints `arm64` or `x86_64`.
-
 2. Unzip and drag `tu.app` to `/Applications/`.
-
-3. First launch, pick one (one-time — macOS Gatekeeper, since the app is ad-hoc signed):
-   - Control-click `tu.app` in Finder → *Open* → *Open*, **or**
-   - Terminal: `xattr -dr com.apple.quarantine /Applications/tu.app`
 
 Requires macOS 14+.
 
+## Zero config
+
+Launch the app — that's it. No API keys, no sign-in, no project list to curate. tu autodetects the agent CLIs you already run, reads their on-disk logs, and ships with bundled pricing; quota refresh borrows the credentials the CLI already stored.
+
 ## Privacy
 
-Local-first by design — no server, no log uploads, no account. Logs are read from disk and stay on your machine. The SQLite cache at `~/Library/Application Support/tu/cache.db` is fully rebuildable from source; settings live alongside in `settings.json`. Pricing is bundled; quota refresh reads local CLI credentials on demand and calls the provider usage API, degrading gracefully on failure.
+Logs are read from disk and stay on your machine — no server, no log uploads, no telemetry. The SQLite cache is derived from those logs, safe to wipe anytime.
+
+The only outbound call is the quota refresh — it hits the provider's usage API with credentials the CLI already stored.
 
 ## Supported sources
 
