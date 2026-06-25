@@ -18,6 +18,7 @@ struct ModelPricing: Codable, Sendable, Equatable {
     }
 }
 
+/// Maps normalized model name → per-token rates. `normalize()` collapses aliases like `claude-3-opus-20240229` → `claude-3-opus`.
 final class PricingEngine: Sendable {
     static let shared = PricingEngine()
 

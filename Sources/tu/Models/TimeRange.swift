@@ -1,5 +1,6 @@
 import Foundation
 
+/// Picker options for date-range slicing. `.custom` carries user-picked bounds; presets are stored separately.
 enum TimeRange: Equatable, Hashable, Sendable {
     case today
     case lastSevenDays

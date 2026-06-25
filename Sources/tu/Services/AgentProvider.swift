@@ -1,5 +1,6 @@
 import Foundation
 
+/// Per-CLI adapter: enumerates local JSONL files, parses messages and session metadata, optionally supports incremental reads.
 protocol AgentProvider: Sendable {
     var agent: Agent { get }
     var isAvailable: Bool { get }

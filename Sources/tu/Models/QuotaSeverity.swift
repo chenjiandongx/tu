@@ -4,6 +4,7 @@ import SwiftUI
 // Shared severity bands so the menu bar icon tint and the quota summary bars
 // agree on where "warning" and "critical" begin. Adjust the thresholds here
 // once and both surfaces pick up the new cutoff.
+/// Three-band severity (normal / warning / critical at 70% / 90% utilization) driving menu-bar tint and quota bars.
 enum QuotaSeverity: Int, Comparable, Sendable {
     case normal
     case warning

@@ -5,6 +5,7 @@ import os
 // SQLITE_TRANSIENT: tells SQLite to copy bound text. -1 reinterpretation because the C macro isn't imported.
 let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
+/// Thread-safe SQLite wrapper. Schema is FNV-1a hashed, so any schema change triggers a wipe-and-rebuild on next launch.
 final class CacheStore: @unchecked Sendable {
     let db: OpaquePointer?
     let queue = DispatchQueue(label: "com.tu.cachestore")

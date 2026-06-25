@@ -4,6 +4,7 @@ enum WallWindow {
     static let heatmapWeekCount = 26  // matches GitHub's default contribution-graph width (≈6 months)
 }
 
+/// Builds the 26-week heatmap window, quartile classification, and rolling 30-day summary from cached daily usage.
 struct WallDataBuilder {
     private static let formatter: DateFormatter = {
         let f = DateFormatter()

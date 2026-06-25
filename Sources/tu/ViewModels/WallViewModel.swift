@@ -6,6 +6,7 @@ private struct ProviderError: Sendable {
     let message: String
 }
 
+/// `@MainActor` observable driving all popover tabs. Two caches (tokens vs cost) so a price refresh invalidates only cost rows.
 @MainActor
 @Observable
 final class WallViewModel {

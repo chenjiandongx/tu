@@ -1,5 +1,6 @@
 import Foundation
 
+/// Aggregation toggle (tokens / requests / cost) that drives every slicing view in the popover.
 enum Metric: String, CaseIterable, Identifiable, Codable {
     case totalTokens
     case requestCount

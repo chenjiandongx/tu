@@ -3,6 +3,7 @@ import Foundation
 // Quota needs finer granularity than `Agent`: Kimi and MiniMax have no
 // local parsers (they surface via OpenCode under `.openCode`), so mixing
 // them into `Agent` would pollute the heatmap/project/model tabs.
+/// Network-bound quota agents. Superset of `Agent` adding Kimi and MiniMax, which have no local parsers and surface only via the OpenCode auth store.
 enum QuotaAgent: String, CaseIterable, Codable, Sendable {
     case claudeCode, codex, glm, kimi, minimax
 
