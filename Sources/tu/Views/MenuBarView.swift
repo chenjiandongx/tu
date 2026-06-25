@@ -49,8 +49,13 @@ struct MenuBarView: View {
         .frame(width: 480)
         .task {
             lastRefreshAt = Date()
-            vm.resetToActivityOnOpen()
             await vm.refresh()
+        }
+        // Reset session state on close so the next open renders Activity on
+        // the first frame. Doing this in `.task` flashes the stale tab for one
+        // frame before the async reset lands.
+        .onDisappear {
+            vm.resetToActivityOnOpen()
         }
         // Window-reactivation refresh, throttled to 60s so cmd-tab binges
         // don't kick off repeated SQLite scans + 5-provider quota fetches.
