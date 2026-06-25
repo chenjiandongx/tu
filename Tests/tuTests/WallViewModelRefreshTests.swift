@@ -17,7 +17,8 @@ private final class ThrowingMockProvider: AgentProvider, @unchecked Sendable {
     }
 
     func enumerateFiles() -> [(path: String, mtime: Int)] {
-        [(path: "/mock.jsonl", mtime: Int(Date.now.timeIntervalSince1970))]
+        // Fixed mtime (not Date.now) so test runs are reproducible across CI ticks.
+        [(path: "/mock.jsonl", mtime: 1_700_000_000)]
     }
 
     func parseFiles(_ files: [(path: String, mtime: Int)]) async throws -> [AssistantMessage] {
@@ -36,7 +37,8 @@ private final class StubProvider: AgentProvider, @unchecked Sendable {
     }
 
     func enumerateFiles() -> [(path: String, mtime: Int)] {
-        [(path: "/mock.jsonl", mtime: Int(Date.now.timeIntervalSince1970))]
+        // Fixed mtime (not Date.now) so test runs are reproducible across CI ticks.
+        [(path: "/mock.jsonl", mtime: 1_700_000_000)]
     }
 
     func parseFiles(_ files: [(path: String, mtime: Int)]) async throws -> [AssistantMessage] {
