@@ -3,8 +3,7 @@ import Testing
 @testable import tu
 
 @Test func testProjectUsageDisambiguatedNameStaticHandlesMultiplePaths() {
-    // Exercises the static `disambiguatedName(_:)` directly across shapes the
-    // instance-property test in ModelFactoryTests doesn't cover.
+    // Bare-path inputs (no trailing slash, multi-segment) for the static helper.
     #expect(ProjectUsage.disambiguatedName("/a/b/c") == "b/c")
     #expect(ProjectUsage.disambiguatedName("/Users/me/code/tu") == "code/tu")
 }
