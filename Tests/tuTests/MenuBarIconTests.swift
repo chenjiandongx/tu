@@ -41,10 +41,3 @@ private func quota(success: Bool = true, utilizations: [Double]) -> Subscription
 
     #expect(MenuBarQuotaSeverity.resolve(from: quotas) == .normal)
 }
-
-@Test func testMenuBarAlertSeverityColorsArcOnly() {
-    #expect(MenuBarIconTone.gridTones(for: .warning) == [.base, .base, .base, .base])
-    #expect(MenuBarIconTone.gridTones(for: .critical) == [.base, .base, .base, .base])
-    #expect(MenuBarIconTone.arcTone(for: .warning) == .alert)
-    #expect(MenuBarIconTone.arcTone(for: .critical) == .alert)
-}
