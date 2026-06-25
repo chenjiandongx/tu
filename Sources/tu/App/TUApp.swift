@@ -19,7 +19,7 @@ struct TUApp: App {
         } label: {
             MenuBarLabel(
                 monitor: monitor,
-                quotaSeverity: MenuBarQuotaSeverity.resolve(from: viewModel.quotaByAgent)
+                quotaSeverity: QuotaSeverity.resolve(from: viewModel.quotaByAgent)
             )
         }
         .menuBarExtraStyle(.window)
@@ -41,7 +41,7 @@ struct TUApp: App {
 
 private struct MenuBarLabel: View {
     let monitor: AgentActivityMonitor
-    let quotaSeverity: MenuBarQuotaSeverity
+    let quotaSeverity: QuotaSeverity
 
     var body: some View {
         Image(nsImage: MenuBarIconImage.image(isActive: monitor.isActive, quotaSeverity: quotaSeverity))
@@ -58,36 +58,6 @@ private struct MenuBarLabel: View {
     }
 }
 
-enum MenuBarQuotaSeverity: Int, Comparable, Sendable {
-    case normal
-    case warning
-    case critical
-
-    static func resolve(from quotas: [QuotaAgent: SubscriptionQuota]) -> Self {
-        quotas.values.reduce(.normal) { severity, quota in
-            guard quota.success else { return severity }
-            let quotaSeverity = quota.tiers.reduce(.normal) { tierSeverity, tier in
-                max(tierSeverity, Self(utilization: tier.utilization))
-            }
-            return max(severity, quotaSeverity)
-        }
-    }
-
-    private init(utilization: Double) {
-        if utilization >= 90 {
-            self = .critical
-        } else if utilization >= 70 {
-            self = .warning
-        } else {
-            self = .normal
-        }
-    }
-
-    static func < (lhs: Self, rhs: Self) -> Bool {
-        lhs.rawValue < rhs.rawValue
-    }
-}
-
 private enum MenuBarIconImage {
     private static let idle = makeImage(baseColor: .white, severity: .normal)
     private static let active = makeImage(baseColor: .systemGreen, severity: .normal)
@@ -96,7 +66,7 @@ private enum MenuBarIconImage {
     private static let activeWarning = makeImage(baseColor: .systemGreen, severity: .warning)
     private static let activeCritical = makeImage(baseColor: .systemGreen, severity: .critical)
 
-    static func image(isActive: Bool, quotaSeverity: MenuBarQuotaSeverity) -> NSImage {
+    static func image(isActive: Bool, quotaSeverity: QuotaSeverity) -> NSImage {
         switch (isActive, quotaSeverity) {
         case (false, .normal): idle
         case (true, .normal): active
@@ -107,12 +77,8 @@ private enum MenuBarIconImage {
         }
     }
 
-    private static func makeImage(baseColor: NSColor, severity: MenuBarQuotaSeverity) -> NSImage {
-        let alertColor: NSColor? = switch severity {
-        case .normal: nil
-        case .warning: .systemOrange
-        case .critical: .systemRed
-        }
+    private static func makeImage(baseColor: NSColor, severity: QuotaSeverity) -> NSImage {
+        let alertColor: NSColor? = severity == .normal ? nil : severity.nsColor
         let size = NSSize(width: 18, height: 18)
         return NSImage(size: size, flipped: false) { _ in
             NSGraphicsContext.current?.imageInterpolation = .high

@@ -14,30 +14,30 @@ private func quota(success: Bool = true, utilizations: [Double]) -> Subscription
     )
 }
 
-@Test func testMenuBarQuotaSeverityUsesHighestSuccessfulTierSeverity() {
+@Test func testQuotaSeverityUsesHighestSuccessfulTierSeverity() {
     let quotas: [QuotaAgent: SubscriptionQuota] = [
         .claudeCode: quota(utilizations: [12]),
         .codex: quota(utilizations: [74]),
         .glm: quota(success: false, utilizations: [99])
     ]
 
-    #expect(MenuBarQuotaSeverity.resolve(from: quotas) == .warning)
+    #expect(QuotaSeverity.resolve(from: quotas) == .warning)
 }
 
-@Test func testMenuBarQuotaSeverityCriticalWinsOverWarning() {
+@Test func testQuotaSeverityCriticalWinsOverWarning() {
     let quotas: [QuotaAgent: SubscriptionQuota] = [
         .claudeCode: quota(utilizations: [74]),
         .codex: quota(utilizations: [91])
     ]
 
-    #expect(MenuBarQuotaSeverity.resolve(from: quotas) == .critical)
+    #expect(QuotaSeverity.resolve(from: quotas) == .critical)
 }
 
-@Test func testMenuBarQuotaSeverityIgnoresEmptyAndFailedQuotas() {
+@Test func testQuotaSeverityIgnoresEmptyAndFailedQuotas() {
     let quotas: [QuotaAgent: SubscriptionQuota] = [
         .claudeCode: quota(success: false, utilizations: [92]),
         .codex: quota(utilizations: [])
     ]
 
-    #expect(MenuBarQuotaSeverity.resolve(from: quotas) == .normal)
+    #expect(QuotaSeverity.resolve(from: quotas) == .normal)
 }

@@ -137,7 +137,7 @@ private struct QuotaSummaryRow: View {
     private func progressBar(utilization: Double) -> some View {
         GeometryReader { geo in
             let fraction = min(1.0, max(0.0, utilization / 100.0))
-            let color = barColor(utilization)
+            let color = QuotaSeverity(utilization: utilization).swiftUIColor
             ZStack(alignment: .leading) {
                 RoundedRectangle(cornerRadius: 2)
                     .fill(Color.gray.opacity(0.15))
@@ -151,13 +151,6 @@ private struct QuotaSummaryRow: View {
                     }
             }
         }
-    }
-
-    // <70% green · 70-90% orange · ≥90% red.
-    private func barColor(_ utilization: Double) -> Color {
-        if utilization >= 90 { return .red }
-        if utilization >= 70 { return .orange }
-        return .green
     }
 
     private func percent(_ value: Double) -> String {
