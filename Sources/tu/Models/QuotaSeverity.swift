@@ -20,6 +20,7 @@ enum QuotaSeverity: Int, Comparable, Sendable {
         }
     }
 
+    // 70% / 90% mirror the green→orange→red progress-bar convention: warn before saturation, urgent at saturation.
     init(utilization: Double) {
         if utilization >= 90 {
             self = .critical

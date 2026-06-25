@@ -11,6 +11,7 @@ private struct ProviderError: Sendable {
 @Observable
 final class WallViewModel {
     nonisolated static let logger = Logger(subsystem: "com.tu.app", category: "WallViewModel")
+    // Bounds the drill-down list height — fits ~20 rows without scroll on the standard menubar popover height.
     private static let maxSessionsPerProject = 20
 
     var wallData: WallData?

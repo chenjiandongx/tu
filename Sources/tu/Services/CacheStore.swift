@@ -3,6 +3,7 @@ import SQLite3
 import os
 
 // SQLITE_TRANSIENT: tells SQLite to copy bound text. -1 reinterpretation because the C macro isn't imported.
+// Copy (not SQLITE_STATIC borrow) is required: bound strings are local and freed before SQLite reads them.
 let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 /// Thread-safe SQLite wrapper. Schema is FNV-1a hashed, so any schema change triggers a wipe-and-rebuild on next launch.
@@ -90,7 +91,7 @@ CREATE INDEX IF NOT EXISTS idx_session_meta_agent ON session_meta (agent);
     }()
 
     // Rows with empty session_id are Claude Code synthetic bookkeeping, not real activity.
-    // Shared across read paths; the LEFT JOIN in sessionUsage uses a pm.-qualified form.
+    // Shared across read paths; LEFT JOINs qualify with `pm.`.
     static let nonSyntheticSessionPredicate = "session_id != ''"
 
     init(dbPath: String? = nil) {
@@ -112,6 +113,7 @@ CREATE INDEX IF NOT EXISTS idx_session_meta_agent ON session_meta (agent);
         let fileExistedBefore = FileManager.default.fileExists(atPath: path)
 
         var db: OpaquePointer?
+        // FULLMUTEX: serialized mode — writes go through a single serial queue and reads reuse the same connection.
         let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX
         guard sqlite3_open_v2(path, &db, flags, nil) == SQLITE_OK, var db else {
             Self.logger.fault("Failed to open database at \(path)")
@@ -148,6 +150,7 @@ CREATE INDEX IF NOT EXISTS idx_session_meta_agent ON session_meta (agent);
 
         self.db = db
         // 5s busy timeout only for the on-disk production DB; in-memory test DBs are single-connection and the timeout would mask test deadlocks.
+        // 5s specifically: covers a normal WAL checkpoint — long enough to outlast one, short enough that a real deadlock surfaces.
         if dbPath == nil { sqlite3_busy_timeout(db, 5000) }
         // Schema + user_version go through the default rollback journal first so page 1 (header)
         // lands in cache.db on disk; enabling WAL before these writes would leave the header in

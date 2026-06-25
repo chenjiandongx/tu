@@ -1,11 +1,15 @@
 import Foundation
 
+// JSONSerialization + [String: Any] parsing is deliberate, not a smell.
+// Codable was benchmarked and rejected — per-key decode overhead doesn't
+// fit the budget for these high-volume JSONL parsers. Do not refactor.
+
 struct CodexProvider: AgentProvider {
     let agent: Agent = .codex
 
     private let sessionsBaseURL: URL
     // Hardcoded independently of sessionsBaseURL to mirror upstream's independent
-    // SESSIONS_SUBDIR / ARCHIVED_SESSIONS_SUBDIR constants in codex-rs/core/src/rollout/mod.rs.
+    // SESSIONS_SUBDIR / ARCHIVED_SESSIONS_SUBDIR constants.
     private let archivedSessionsBaseURL: URL
     // Newer Codex (>= 0.127) maintains ~/.codex/session_index.jsonl as the
     // authoritative title index; rollout-internal thread_name_updated events
@@ -337,7 +341,7 @@ private struct CodexFileParser {
                 // enforces cached ⊆ input as an invariant.
                 let deltaInput = max(0, current.input - prev.input)
                 let deltaCached = max(0, min(current.cachedInput - prev.cachedInput, deltaInput))
-                // reasoning ⊆ output: Codex bills reasoning tokens as output, mirroring OpenCode (see OpenCodeProvider.swift).
+                // reasoning ⊆ output: Codex bills reasoning tokens as output, mirroring OpenCode's reasoning-is-output billing.
                 let deltaOutput = max(0, current.output - prev.output) + max(0, current.reasoningOutput - prev.reasoningOutput)
 
                 // Skip zero-delta events: Codex emits token_count heartbeats even when counters didn't move, and emitting them would inflate request_count.

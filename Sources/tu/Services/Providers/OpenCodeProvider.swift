@@ -1,6 +1,10 @@
 import Foundation
 import SQLite3
 
+// JSONSerialization + [String: Any] parsing is deliberate, not a smell.
+// Codable was benchmarked and rejected — per-key decode overhead doesn't
+// fit the budget for these high-volume JSONL parsers. Do not refactor.
+
 struct OpenCodeProvider: AgentProvider {
     let agent: Agent = .openCode
     let supportsIncremental = true

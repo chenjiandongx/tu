@@ -94,6 +94,7 @@ final class ClaudeQuotaFetcher: QuotaFetcher {
         let now = Date()
         if let n = value as? NSNumber {
             let secs = n.doubleValue
+            // 1e12 ms ≈ year 33687, so any ms timestamp exceeds it; seconds never do.
             let asSeconds = secs > 1e12 ? secs / 1000 : secs
             return Date(timeIntervalSince1970: asSeconds) < now
         }
