@@ -71,10 +71,10 @@ struct AgentVersionCommandRunner: AgentCommandRunning {
     }
 
     private func runThroughUserShell(toolName: String, pathPrefix: String) async -> AgentVersionProbe {
-        let shell = validShell(ProcessInfo.processInfo.environment["SHELL"]) ?? "/bin/sh"
+        let resolved = Self.resolveShell(ProcessInfo.processInfo.environment["SHELL"])
         let output = await run(
-            executableURL: URL(fileURLWithPath: shell),
-            arguments: [defaultFlag(for: shell), "\(toolName) --version"],
+            executableURL: URL(fileURLWithPath: resolved.path),
+            arguments: [resolved.flag, "\(toolName) --version"],
             extraPathPrefix: pathPrefix
         )
         return probe(from: output)
@@ -252,18 +252,30 @@ struct AgentVersionCommandRunner: AgentCommandRunning {
         return .installedButBroken
     }
 
-    private func validShell(_ shell: String?) -> String? {
-        guard let shell else { return nil }
-        let allowed = ["sh", "bash", "zsh", "fish", "dash"]
-        return allowed.contains(URL(fileURLWithPath: shell).lastPathComponent) ? shell : nil
+    // Supported user shells and their login-shell invocation flag. Adding a
+    // shell = add a case + a flag mapping; the switch stays exhaustive.
+    private enum Shell: String {
+        case sh, bash, zsh, fish, dash
+
+        init?(path: String) {
+            let name = URL(fileURLWithPath: path).lastPathComponent
+            self.init(rawValue: name)
+        }
+
+        var defaultFlag: String {
+            switch self {
+            case .sh, .dash: "-c"
+            case .fish: "-lc"
+            case .bash, .zsh: "-lic"
+            }
+        }
     }
 
-    private func defaultFlag(for shell: String) -> String {
-        switch URL(fileURLWithPath: shell).lastPathComponent {
-        case "dash", "sh": "-c"
-        case "fish": "-lc"
-        default: "-lic"
+    private static func resolveShell(_ raw: String?) -> (path: String, flag: String) {
+        if let raw, let shell = Shell(path: raw) {
+            return (raw, shell.defaultFlag)
         }
+        return ("/bin/sh", Shell.sh.defaultFlag)
     }
 }
 
