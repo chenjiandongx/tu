@@ -3,7 +3,6 @@ import Testing
 @testable import tu
 
 @Test func testProjectUsageDisambiguatedNameStaticHandlesMultiplePaths() {
-    // Bare-path inputs (no trailing slash, multi-segment) for the static helper.
     #expect(ProjectUsage.disambiguatedName("/a/b/c") == "b/c")
     #expect(ProjectUsage.disambiguatedName("/Users/me/code/tu") == "code/tu")
 }

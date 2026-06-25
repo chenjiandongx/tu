@@ -16,10 +16,7 @@ import Testing
 }
 
 @Test func testAppSupportFileAlwaysUnderApplicationSupport() {
-    // The resolved path must always live under Application Support, regardless
-    // of the sandbox state — fallback only changes whether the path is
-    // `~/Library/Application Support/tu/...` (normal) vs a home-dir-resolved
-    // equivalent; both end up under "Application Support/tu/".
+    // Sandbox fallback must not escape the `Application Support/tu/` root.
     let url = appSupportFile("x")
     #expect(url.path.contains("Application Support"))
     #expect(url.path.contains("/tu/"))
