@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>T</strong>oken <strong>U</strong>sage analytics for Claude Code, Codex, and OpenCode.<br/>
-  Local-first. Zero-config. In your menu bar.
+  Local-first, in your menu bar. No setup.
 </p>
 
 <p align="center">
@@ -34,7 +34,7 @@
 
 ## A status icon that breathes
 
-The menu bar item mirrors this design — a quota ring and 2×2 grid. The ring arcs through three severity bands (70% / 90%) as you approach your subscription cap; the tiles light up green when an agent CLI is actively writing tokens.
+The ring turns orange at 70% of your subscription cap and red at 90%. Tiles turn green while an agent CLI is running.
 
 <table>
   <tr>
@@ -57,7 +57,7 @@ The menu bar item mirrors this design — a quota ring and 2×2 grid. The ring a
   </tr>
 </table>
 
-A glance tells you both whether something is running and how much headroom is left.
+A glance tells you whether something is running and how close you are to your cap.
 
 ---
 
@@ -79,13 +79,13 @@ A glance tells you both whether something is running and how much headroom is le
     </td>
     <td width="50%" align="left" valign="middle">
       <h3>Session</h3>
-      <p>Per-session cost and wall-clock duration — the receipt view your agent CLI never gave you.</p>
+      <p>Per-session cost and wall-clock duration. The receipt view your agent CLI never gave you.</p>
     </td>
   </tr>
   <tr>
     <td width="50%" align="left" valign="middle">
       <h3>Model</h3>
-      <p>Attribution by model — donut plus sortable table. See what's driving cost, tokens, or request count.</p>
+      <p>Attribution by model with a donut chart and sortable table. Sort by cost, tokens, or request count.</p>
     </td>
     <td width="50%" align="center">
       <a href="docs/images/model.png"><img src="docs/images/model.png" width="400" alt="Model tab" /></a>
@@ -97,7 +97,7 @@ A glance tells you both whether something is running and how much headroom is le
     </td>
     <td width="50%" align="left" valign="middle">
       <h3>Receipt</h3>
-      <p>Every session, itemized. Filter by agent, model, or window; totals update live as you narrow the scope.</p>
+      <p>Every session, itemized. Filter by agent, model, or window; totals update live.</p>
     </td>
   </tr>
 </table>
@@ -116,13 +116,13 @@ Requires macOS 14+.
 
 ## Zero config
 
-Launch the app — that's it. No API keys, no sign-in, no project list to curate. tu autodetects the agent CLIs you already run, reads their on-disk logs, and ships with bundled pricing; quota refresh borrows the credentials the CLI already stored.
+Launch the app and you're done. No API keys, no sign-in. tu finds the agent CLIs you already have and reads their local logs. Pricing is bundled, and quota refresh reuses the credentials your CLI already stored.
 
 ## Privacy
 
-Logs are read from disk and stay on your machine — no server, no log uploads, no telemetry. The SQLite cache is derived from those logs, safe to wipe anytime.
+Logs are read from disk and stay on your machine. Nothing is uploaded. The SQLite cache is derived from those logs and is safe to wipe anytime.
 
-The only outbound call is the quota refresh — it hits the provider's usage API with credentials the CLI already stored.
+The only outbound call is quota refresh, which hits the provider's usage API with credentials your CLI already stored.
 
 ## Supported sources
 
