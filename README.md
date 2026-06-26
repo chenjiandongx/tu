@@ -30,8 +30,6 @@
   <img src="docs/images/activity.png" width="480" alt="Activity tab" />
 </p>
 
----
-
 ## Live status icon
 
 The ring turns orange at 70% of your subscription cap and red at 90%. Tiles turn green while an agent CLI is running.
@@ -59,8 +57,6 @@ The ring turns orange at 70% of your subscription cap and red at 90%. Tiles turn
 
 A glance tells you whether something is running and how close you are to your cap.
 
----
-
 ## Level badge
 
 Every 100M tokens in the last 30 days unlocks the next level (floor semantics: 1.9B → Lv.19). Below 100M defaults to Lv.1. Levels decompose into tier glyphs large-to-small:
@@ -84,8 +80,6 @@ Examples:
 | 6.4B | Lv.64 | 👑 |
 
 The badge lives on the Activity tab, above the heatmap.
-
----
 
 ## Usage breakdown
 
@@ -127,8 +121,6 @@ The badge lives on the Activity tab, above the heatmap.
     </td>
   </tr>
 </table>
-
----
 
 ## Install
 
