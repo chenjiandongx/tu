@@ -1,8 +1,6 @@
 import SwiftUI
 
-// Gamified level card: emoji glyphs (large→small) plus a caption tracking
-// progress to the next level. Hidden when there is no token data so the popover
-// doesn't show a Level 1 badge for an empty cache.
+// Gamified level card: emoji glyphs (large→small) plus a tokens-to-next caption.
 struct LevelBadgeView: View {
     let totalTokens: Int
 
@@ -12,9 +10,6 @@ struct LevelBadgeView: View {
         }
     }
 
-    // Extracted into a computed property so `TokenLevel` is only built when we
-    // actually render, and `body` can early-return without `AnyView` (which
-    // would defeat SwiftUI's view diffing).
     private var badgeBody: some View {
         let lvl = TokenLevel(totalTokens: totalTokens)
         return HStack(spacing: 8) {
@@ -32,9 +27,7 @@ struct LevelBadgeView: View {
         .background(RoundedRectangle(cornerRadius: 6).fill(.quaternary.opacity(0.5)))
     }
 
-    // ForEach over indices, not `Array(repeating:)`. Identical strings under
-    // `id: \.self` would collide and confuse SwiftUI diffing; indices are
-    // unique per tier. Zero-count tiers contribute no elements (skipped).
+    // ForEach over indices — identical glyph strings under `id: \.self` would collide.
     private func glyphRow(_ lvl: TokenLevel) -> some View {
         HStack(spacing: 1) {
             ForEach(0..<lvl.crowns, id: \.self) { _ in Text("👑") }
