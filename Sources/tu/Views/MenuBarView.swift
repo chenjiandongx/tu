@@ -177,6 +177,8 @@ struct MenuBarView: View {
                 }
             }
 
+            LevelBadgeView(totalTokens: data.summary.totalTokens)
+
             ScrollView(.horizontal, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 2) {
                     monthLabels(days: data.days)
