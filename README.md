@@ -61,6 +61,12 @@ A glance tells you whether something is running and how close you are to your ca
 
 ---
 
+## Level badge
+
+Every 100M tokens burned in the last 30 days earns one level. Levels decompose into tier glyphs small-to-large: ⭐ = 1, 🌙 = 4, ☀️ = 16, 👑 = 64. Lv.17 renders as ☀️⭐, Lv.20 as ☀️🌙. The card sits on the Activity tab, above the heatmap.
+
+---
+
 ## Tour
 
 <table>
