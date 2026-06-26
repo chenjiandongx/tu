@@ -32,7 +32,7 @@
 
 ---
 
-## A status icon that breathes
+## Live status icon
 
 The ring turns orange at 70% of your subscription cap and red at 90%. Tiles turn green while an agent CLI is running.
 
@@ -40,20 +40,20 @@ The ring turns orange at 70% of your subscription cap and red at 90%. Tiles turn
   <tr>
     <th align="center"></th>
     <th align="center">Normal</th>
-    <th align="center">Warning · 70%</th>
-    <th align="center">Critical · 90%</th>
+    <th align="center">Warning &gt; 70%</th>
+    <th align="center">Critical &gt; 90%</th>
   </tr>
   <tr>
     <th align="center">Idle</th>
-    <td align="center"><img src="docs/images/tu-menubar-idle.svg" width="40" alt="Idle, normal" /></td>
-    <td align="center"><img src="docs/images/tu-menubar-idle-warning.svg" width="40" alt="Idle, warning" /></td>
-    <td align="center"><img src="docs/images/tu-menubar-idle-critical.svg" width="40" alt="Idle, critical" /></td>
+    <td align="center"><img src="docs/images/tu-menubar-idle.svg" width="32" alt="Idle, normal" /></td>
+    <td align="center"><img src="docs/images/tu-menubar-idle-warning.svg" width="32" alt="Idle, warning" /></td>
+    <td align="center"><img src="docs/images/tu-menubar-idle-critical.svg" width="32" alt="Idle, critical" /></td>
   </tr>
   <tr>
     <th align="center">Active</th>
-    <td align="center"><img src="docs/images/tu-menubar-active.svg" width="40" alt="Active, normal" /></td>
-    <td align="center"><img src="docs/images/tu-menubar-active-warning.svg" width="40" alt="Active, warning" /></td>
-    <td align="center"><img src="docs/images/tu-menubar-active-critical.svg" width="40" alt="Active, critical" /></td>
+    <td align="center"><img src="docs/images/tu-menubar-active.svg" width="32" alt="Active, normal" /></td>
+    <td align="center"><img src="docs/images/tu-menubar-active-warning.svg" width="32" alt="Active, warning" /></td>
+    <td align="center"><img src="docs/images/tu-menubar-active-critical.svg" width="32" alt="Active, critical" /></td>
   </tr>
 </table>
 
@@ -63,11 +63,31 @@ A glance tells you whether something is running and how close you are to your ca
 
 ## Level badge
 
-Every 100M tokens burned in the last 30 days earns one level. Levels decompose into tier glyphs small-to-large: ⭐ = 1, 🌙 = 4, ☀️ = 16, 👑 = 64. Lv.17 renders as ☀️⭐, Lv.20 as ☀️🌙. The card sits on the Activity tab, above the heatmap.
+Every 100M tokens in the last 30 days earns one level. Levels decompose into tier glyphs large-to-small:
+
+| Glyph | Worth |
+| --- | --- |
+| 👑 | 64 |
+| ☀️ | 16 |
+| 🌙 | 4 |
+| ⭐ | 1 |
+
+Examples:
+
+| Tokens (30d) | Level | Renders |
+| --- | --- | --- |
+| 50M | Lv.1 | ⭐ |
+| 350M | Lv.4 | 🌙 |
+| 450M | Lv.5 | 🌙⭐ |
+| 1.6B | Lv.17 | ☀️⭐ |
+| 1.9B | Lv.20 | ☀️🌙 |
+| 6.4B | Lv.65 | 👑⭐ |
+
+The badge lives on the Activity tab, above the heatmap.
 
 ---
 
-## Tour
+## Usage breakdown
 
 <table>
   <tr>
