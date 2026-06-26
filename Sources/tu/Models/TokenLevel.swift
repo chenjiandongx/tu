@@ -13,14 +13,19 @@ struct TokenLevel: Equatable {
     let tokensToNextLevel: Int
 
     init(totalTokens: Int) {
-        // < 100M tokens = level 1 (no zero level per spec).
-        self.level = totalTokens / Self.tokensPerLevel + 1
+        // Floor semantics: level N covers [N*100M, (N+1)*100M), so 1.9B → level 19.
+        // < 100M clamps to level 1 (no zero level per spec), which makes level 1
+        // double-wide — accepted trade-off for the >= boundary convention.
+        let rawLevel = totalTokens / Self.tokensPerLevel
+        self.level = max(1, rawLevel)
         self.crowns = level / 64
         let r1 = level % 64
         self.suns = r1 / 16
         let r2 = r1 % 16
         self.moons = r2 / 4
         self.stars = r2 % 4
-        self.tokensToNextLevel = level * Self.tokensPerLevel - totalTokens
+        // Use rawLevel (not the clamped level) so the level-1 clamp doesn't push
+        // the next threshold to 200M for tokens in [0, 100M).
+        self.tokensToNextLevel = (rawLevel + 1) * Self.tokensPerLevel - totalTokens
     }
 }

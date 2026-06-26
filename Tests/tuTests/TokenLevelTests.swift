@@ -14,13 +14,14 @@ private struct Case {
 private let cases: [Case] = [
     Case(tokens: 0, level: 1, crowns: 0, suns: 0, moons: 0, stars: 1, tokensToNext: 100_000_000),
     Case(tokens: 99_999_999, level: 1, crowns: 0, suns: 0, moons: 0, stars: 1, tokensToNext: 1),
-    Case(tokens: 100_000_000, level: 2, crowns: 0, suns: 0, moons: 0, stars: 2, tokensToNext: 100_000_000),
-    Case(tokens: 400_000_000, level: 5, crowns: 0, suns: 0, moons: 1, stars: 1, tokensToNext: 100_000_000),
-    Case(tokens: 1_600_000_000, level: 17, crowns: 0, suns: 1, moons: 0, stars: 1, tokensToNext: 100_000_000),
-    Case(tokens: 1_700_000_000, level: 18, crowns: 0, suns: 1, moons: 0, stars: 2, tokensToNext: 100_000_000),
-    Case(tokens: 1_900_000_000, level: 20, crowns: 0, suns: 1, moons: 1, stars: 0, tokensToNext: 100_000_000),
-    Case(tokens: 6_400_000_000, level: 65, crowns: 1, suns: 0, moons: 0, stars: 1, tokensToNext: 100_000_000),
-    Case(tokens: 1_650_000_000, level: 17, crowns: 0, suns: 1, moons: 0, stars: 1, tokensToNext: 50_000_000)
+    Case(tokens: 100_000_000, level: 1, crowns: 0, suns: 0, moons: 0, stars: 1, tokensToNext: 100_000_000),
+    Case(tokens: 400_000_000, level: 4, crowns: 0, suns: 0, moons: 1, stars: 0, tokensToNext: 100_000_000),
+    Case(tokens: 1_600_000_000, level: 16, crowns: 0, suns: 1, moons: 0, stars: 0, tokensToNext: 100_000_000),
+    Case(tokens: 1_700_000_000, level: 17, crowns: 0, suns: 1, moons: 0, stars: 1, tokensToNext: 100_000_000),
+    Case(tokens: 1_900_000_000, level: 19, crowns: 0, suns: 1, moons: 0, stars: 3, tokensToNext: 100_000_000),
+    Case(tokens: 1_950_000_000, level: 19, crowns: 0, suns: 1, moons: 0, stars: 3, tokensToNext: 50_000_000),
+    Case(tokens: 6_400_000_000, level: 64, crowns: 1, suns: 0, moons: 0, stars: 0, tokensToNext: 100_000_000),
+    Case(tokens: 1_650_000_000, level: 16, crowns: 0, suns: 1, moons: 0, stars: 0, tokensToNext: 50_000_000)
 ]
 
 @Test
