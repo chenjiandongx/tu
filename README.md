@@ -63,7 +63,7 @@ A glance tells you whether something is running and how close you are to your ca
 
 ## Level badge
 
-Every 100M tokens in the last 30 days earns one level. Levels decompose into tier glyphs large-to-small:
+Every 100M tokens in the last 30 days unlocks the next level (floor semantics: 1.9B → Lv.19). Below 100M defaults to Lv.1. Levels decompose into tier glyphs large-to-small:
 
 | Glyph | Worth |
 | --- | --- |
@@ -77,11 +77,11 @@ Examples:
 | Tokens (30d) | Level | Renders |
 | --- | --- | --- |
 | 50M | Lv.1 | ⭐ |
-| 350M | Lv.4 | 🌙 |
-| 450M | Lv.5 | 🌙⭐ |
-| 1.6B | Lv.17 | ☀️⭐ |
-| 1.9B | Lv.20 | ☀️🌙 |
-| 6.4B | Lv.65 | 👑⭐ |
+| 400M | Lv.4 | 🌙 |
+| 500M | Lv.5 | 🌙⭐ |
+| 1.6B | Lv.16 | ☀️ |
+| 1.9B | Lv.19 | ☀️⭐⭐⭐ |
+| 6.4B | Lv.64 | 👑 |
 
 The badge lives on the Activity tab, above the heatmap.
 
