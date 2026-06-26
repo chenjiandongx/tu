@@ -20,11 +20,11 @@ struct LevelBadgeView: View {
         return HStack(spacing: 8) {
             glyphRow(lvl)
                 .font(.system(size: 13))
-            Text("Lv. \(lvl.level)")
+            Text("Lv.\(lvl.level)")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.secondary)
             Spacer(minLength: 0)
-            Text("\(WallColors.formatCount(lvl.tokensToNextLevel)) tokens to Lv. \(lvl.level + 1)")
+            Text("\(WallColors.formatCount(lvl.tokensToNextLevel)) tokens to Lv.\(lvl.level + 1)")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
         }
