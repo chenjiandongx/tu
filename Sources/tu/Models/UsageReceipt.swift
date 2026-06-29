@@ -29,4 +29,10 @@ struct UsageReceipt: Sendable {
     let cacheCost: Double
     var totalCost: Double { inputCost + outputCost + cacheCost }
     let totalRequests: Int
+
+    // Per-model cost breakdown isn't stored; approximate by token share.
+    func costShare(for model: ModelLine) -> Double {
+        guard totalTokens > 0 else { return 0 }
+        return totalCost * Double(model.totalTokens) / Double(totalTokens)
+    }
 }

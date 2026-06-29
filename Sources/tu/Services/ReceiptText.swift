@@ -31,6 +31,7 @@ enum ReceiptText {
         inner.append(dotted(" - CACHE", WallColors.formatCost(receipt.cacheCost)))
         inner.append(rule("="))
         inner.append(center("HAPPY VIBE CODING"))
+        inner.append(center("made with tu"))
 
         let border = "+" + String(repeating: "-", count: width + 2) + "+"
         var framed: [String] = [border]
@@ -71,7 +72,7 @@ enum ReceiptText {
         String(repeating: ch, count: width)
     }
 
-    private static func displayDate(for receipt: UsageReceipt) -> String {
+    static func displayDate(for receipt: UsageReceipt) -> String {
         guard let range = receipt.dateRange else {
             return generatedDateFormatter.string(from: receipt.generatedAt)
         }
@@ -90,7 +91,7 @@ enum ReceiptText {
     }
 
     // Same second → same TXN. Hex of unix timestamp, formatted as XXXX-XXXX.
-    private static func txnID(from date: Date) -> String {
+    static func txnID(from date: Date) -> String {
         let seconds = Int(date.timeIntervalSince1970) & 0xFFFFFFFF
         let hex = String(seconds, radix: 16, uppercase: true)
         let padded = String(repeating: "0", count: max(0, 8 - hex.count)) + hex
