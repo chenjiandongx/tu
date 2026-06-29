@@ -20,7 +20,6 @@ struct ExportReceiptImagePopover: View {
             HStack(spacing: 0) {
                 themeList
                 Divider()
-                    .frame(height: 320)
                 preview
             }
 
@@ -79,10 +78,10 @@ struct ExportReceiptImagePopover: View {
                 .resizable()
                 .aspectRatio(contentMode: .fit)
                 .padding(.vertical, 4)
-                .frame(maxWidth: .infinity, minHeight: 280, maxHeight: 360)
+                .frame(maxWidth: .infinity, minHeight: ReceiptLayout.exportPopoverPreviewHeight, maxHeight: ReceiptLayout.exportPopoverPreviewHeight)
         } else {
             Color.clear
-                .frame(maxWidth: .infinity, minHeight: 280, maxHeight: 360)
+                .frame(maxWidth: .infinity, minHeight: ReceiptLayout.exportPopoverPreviewHeight, maxHeight: ReceiptLayout.exportPopoverPreviewHeight)
         }
     }
 

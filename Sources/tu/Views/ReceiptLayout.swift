@@ -14,6 +14,7 @@ enum ReceiptLayout {
     static let minScrollHeight: CGFloat = 260
     static let maxScrollHeight: CGFloat = 600
     static let exportCanvasWidth: CGFloat = 480
+    static let exportPopoverPreviewHeight: CGFloat = 320
 
     static func preferredScrollHeight(for text: String) -> CGFloat {
         let lineCount = text.split(separator: "\n", omittingEmptySubsequences: false).count

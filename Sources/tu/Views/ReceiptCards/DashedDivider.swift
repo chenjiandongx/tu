@@ -1,7 +1,6 @@
 import SwiftUI
 
-// Receipt-aesthetic horizontal rule. Drawn via Canvas so the dash pattern
-// stays crisp at any export scale.
+// Drawn via Canvas so the dash pattern stays crisp at any export scale.
 struct DashedDivider: View {
     let color: Color
 

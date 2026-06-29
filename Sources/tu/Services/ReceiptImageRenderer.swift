@@ -3,8 +3,8 @@ import SwiftUI
 
 @MainActor
 enum ReceiptImageRenderer {
-    // 3.0 = retina @3x. Crisper for shared PNGs; file-size cost is acceptable
-    // given the small canvas dimensions.
+    // Crisper for shared PNGs; file-size cost is acceptable given the
+    // small canvas dimensions.
     static let scale: CGFloat = 3.0
 
     // Padding around the card so the drop shadow has room to bleed and
@@ -13,8 +13,7 @@ enum ReceiptImageRenderer {
 
     static func renderPNG(receipt: UsageReceipt, username: String, theme: ReceiptTheme) -> Data {
         let card = ReceiptCardView(theme: theme, receipt: receipt, username: username)
-        // Shadow tuned to mimic macOS window screenshot: heavy bottom (y: 14),
-        // soft blur (radius 32), low opacity so it reads as floating, not stamped.
+        // Mimics a macOS window screenshot: reads as floating, not stamped.
         let shadowed = card
             .shadow(color: .black.opacity(0.22), radius: 32, x: 0, y: 14)
             .padding(shadowPadding)

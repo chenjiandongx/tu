@@ -1,7 +1,6 @@
 import SwiftUI
 
-// Torn-paper bottom edge for thermal receipts. The path is straight on three
-// sides and zigzags along the bottom.
+// Torn-paper bottom edge for thermal receipts.
 struct ZigzagEdgeShape: Shape {
     var teeth: Int = 24
     var depth: CGFloat = 5
