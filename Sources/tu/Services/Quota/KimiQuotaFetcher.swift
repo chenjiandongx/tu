@@ -6,34 +6,63 @@ final class KimiQuotaFetcher: QuotaFetcher {
     private static let endpoint = URL(string: "https://api.kimi.com/coding/v1/usages")!
 
     private let openCode: OpenCodeAuthStore
+    private let claudeSettings: ClaudeCodeSettingsStore
     private let apiClient: APIClient
 
-    init(openCode: OpenCodeAuthStore = OpenCodeAuthStore(), apiClient: APIClient = APIClient()) {
+    init(
+        openCode: OpenCodeAuthStore = OpenCodeAuthStore(),
+        claudeSettings: ClaudeCodeSettingsStore = ClaudeCodeSettingsStore(),
+        apiClient: APIClient = APIClient()
+    ) {
         self.openCode = openCode
+        self.claudeSettings = claudeSettings
         self.apiClient = apiClient
     }
 
     func fetch() async -> SubscriptionQuota {
-        guard let key = APIKeyResolver.resolve(
-            openCode: openCode,
-            providerID: OpenCodePlanID.kimi,
-            envVars: ["MOONSHOT_API_KEY", "KIMI_API_KEY"]
-        ) else {
+        let keys = candidateKeys()
+        guard !keys.isEmpty else {
             return Self.notFound()
         }
 
-        let url = Self.endpoint
-        let headers = [
-            HTTPHeader.authorization: "Bearer \(key)",
-            HTTPHeader.accept: "application/json"
-        ]
-
-        do {
-            let (data, http) = try await apiClient.get(url: url, headers: headers)
-            return parseResponse(data: data, status: http.statusCode)
-        } catch {
-            return Self.networkError(error)
+        for (index, key) in keys.enumerated() {
+            let headers = [
+                HTTPHeader.authorization: "Bearer \(key)",
+                HTTPHeader.accept: "application/json"
+            ]
+            do {
+                let (data, http) = try await apiClient.get(url: Self.endpoint, headers: headers)
+                // A stale entry in an earlier source (e.g. an abandoned
+                // opencode auth.json) must not mask a valid key further down.
+                let hasNext = index < keys.count - 1
+                if hasNext, http.statusCode == 401 || http.statusCode == 403 { continue }
+                return parseResponse(data: data, status: http.statusCode)
+            } catch {
+                return Self.networkError(error)
+            }
         }
+        // Unreachable: the last candidate always returns above.
+        return Self.notFound()
+    }
+
+    // opencode auth.json → Claude Code settings → process env. Deduped: the
+    // same key often lives in several sources.
+    private func candidateKeys() -> [String] {
+        var keys: [String] = []
+        if let key = openCode.key(for: OpenCodePlanID.kimi), !key.isEmpty {
+            keys.append(key)
+        }
+        if let key = claudeSettings.kimiAPIKey() {
+            keys.append(key)
+        }
+        let env = ProcessInfo.processInfo.environment
+        for name in ["MOONSHOT_API_KEY", "KIMI_API_KEY"] {
+            if let value = env[name], !value.isEmpty {
+                keys.append(value)
+            }
+        }
+        var seen = Set<String>()
+        return keys.filter { seen.insert($0).inserted }
     }
 
     private func parseResponse(data: Data, status: Int) -> SubscriptionQuota {

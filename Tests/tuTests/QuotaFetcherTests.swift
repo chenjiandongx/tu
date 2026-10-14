@@ -531,8 +531,10 @@ struct QuotaFetcherTests {
             defer { unsetenv("KIMI_API_KEY") }
 
             let store = OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json"))
+            let settings = ClaudeCodeSettingsStore(path: URL(fileURLWithPath: "/nonexistent/claude/settings.json"))
             let fetcher = KimiQuotaFetcher(
                 openCode: store,
+                claudeSettings: settings,
                 apiClient: APIClient(session: makeStubbedSession())
             )
             MockURLProtocol.handler = { req in
@@ -566,8 +568,10 @@ struct QuotaFetcherTests {
             defer { unsetenv("KIMI_API_KEY") }
 
             let store = OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json"))
+            let settings = ClaudeCodeSettingsStore(path: URL(fileURLWithPath: "/nonexistent/claude/settings.json"))
             let fetcher = KimiQuotaFetcher(
                 openCode: store,
+                claudeSettings: settings,
                 apiClient: APIClient(session: makeStubbedSession())
             )
             MockURLProtocol.handler = { req in
@@ -596,8 +600,10 @@ struct QuotaFetcherTests {
             defer { unsetenv("KIMI_API_KEY") }
 
             let store = OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json"))
+            let settings = ClaudeCodeSettingsStore(path: URL(fileURLWithPath: "/nonexistent/claude/settings.json"))
             let fetcher = KimiQuotaFetcher(
                 openCode: store,
+                claudeSettings: settings,
                 apiClient: APIClient(session: makeStubbedSession())
             )
             MockURLProtocol.handler = { req in
@@ -617,13 +623,82 @@ struct QuotaFetcherTests {
         }
     }
 
+    @Test func kimiFallsBackToClaudeSettingsOn401() async throws {
+        try await withTestSerializer {
+            unsetenv("MOONSHOT_API_KEY")
+            unsetenv("KIMI_API_KEY")
+            let auth = try tempFile(containing: """
+            {"kimi-for-coding":{"type":"api","key":"stale-key"}}
+            """, prefix: "opencode-auth")
+            let settings = try tempFile(containing: """
+            {"env":{"ANTHROPIC_BASE_URL":"https://api.kimi.com/anthropic","ANTHROPIC_AUTH_TOKEN":"fresh-key"}}
+            """, prefix: "claude-settings")
+
+            let fetcher = KimiQuotaFetcher(
+                openCode: OpenCodeAuthStore(path: auth),
+                claudeSettings: ClaudeCodeSettingsStore(path: settings),
+                apiClient: APIClient(session: makeStubbedSession())
+            )
+            var callCount = 0
+            MockURLProtocol.handler = { req in
+                callCount += 1
+                if callCount == 1 {
+                    #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer stale-key")
+                    let resp = HTTPURLResponse(url: req.url!, statusCode: 401, httpVersion: nil, headerFields: nil)!
+                    return (Data(), resp)
+                }
+                #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer fresh-key")
+                let body = """
+                {"usages":{"limit_5h":{"used_ratio":0.5,"reset_time":"2026-10-14T08:43:27Z"}}}
+                """
+                let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+                return (Data(body.utf8), resp)
+            }
+            let quota = await fetcher.fetch()
+            #expect(quota.success)
+            #expect(callCount == 2)
+        }
+    }
+
+    // An Anthropic-bound token must never be sent to the Kimi endpoint.
+    @Test func kimiSkipsClaudeTokenWhenBaseURLIsAnthropic() async throws {
+        try await withTestSerializer {
+            unsetenv("MOONSHOT_API_KEY")
+            unsetenv("KIMI_API_KEY")
+            let auth = try tempFile(containing: """
+            {"kimi-for-coding":{"type":"api","key":"stale-key"}}
+            """, prefix: "opencode-auth")
+            let settings = try tempFile(containing: """
+            {"env":{"ANTHROPIC_BASE_URL":"https://api.anthropic.com","ANTHROPIC_AUTH_TOKEN":"anthropic-token"}}
+            """, prefix: "claude-settings")
+
+            let fetcher = KimiQuotaFetcher(
+                openCode: OpenCodeAuthStore(path: auth),
+                claudeSettings: ClaudeCodeSettingsStore(path: settings),
+                apiClient: APIClient(session: makeStubbedSession())
+            )
+            var callCount = 0
+            MockURLProtocol.handler = { req in
+                callCount += 1
+                #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer stale-key")
+                let resp = HTTPURLResponse(url: req.url!, statusCode: 401, httpVersion: nil, headerFields: nil)!
+                return (Data(), resp)
+            }
+            let quota = await fetcher.fetch()
+            #expect(quota.credentialStatus == .expired)
+            #expect(callCount == 1)
+        }
+    }
+
     @Test func kimiNoCredentialsReturnsNotFound() async {
         try await withTestSerializer {
             unsetenv("MOONSHOT_API_KEY")
             unsetenv("KIMI_API_KEY")
             let store = OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json"))
+            let settings = ClaudeCodeSettingsStore(path: URL(fileURLWithPath: "/nonexistent/claude/settings.json"))
             let fetcher = KimiQuotaFetcher(
                 openCode: store,
+                claudeSettings: settings,
                 apiClient: APIClient(session: makeStubbedSession())
             )
             let quota = await fetcher.fetch()
@@ -637,8 +712,10 @@ struct QuotaFetcherTests {
             defer { unsetenv("KIMI_API_KEY") }
 
             let store = OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json"))
+            let settings = ClaudeCodeSettingsStore(path: URL(fileURLWithPath: "/nonexistent/claude/settings.json"))
             let fetcher = KimiQuotaFetcher(
                 openCode: store,
+                claudeSettings: settings,
                 apiClient: APIClient(session: makeStubbedSession())
             )
             MockURLProtocol.handler = { _ in
