@@ -47,7 +47,7 @@ struct QuotaSummaryView: View {
             }
             .frame(maxWidth: .infinity)
             HStack(spacing: 0) {
-                Text("7d")
+                Text("7d/1mo")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -74,10 +74,12 @@ private struct QuotaSummaryRow: View {
         quota.tiers.first { $0.name == QuotaTier.fiveHour }
     }
 
-    // weekly_limit (Kimi/MiniMax/GLM) and seven_day (Claude/Codex) both render
-    // in the 7d slot.
-    private var weeklyTier: QuotaTier? {
-        quota.tiers.first { $0.name == QuotaTier.weeklyLimit || $0.name == QuotaTier.sevenDay }
+    // weekly_limit (MiniMax/GLM), monthly_limit (Kimi), and seven_day
+    // (Claude/Codex) all render in the long-window slot.
+    private var longWindowTier: QuotaTier? {
+        quota.tiers.first {
+            $0.name == QuotaTier.weeklyLimit || $0.name == QuotaTier.monthlyLimit || $0.name == QuotaTier.sevenDay
+        }
     }
 
     var body: some View {
@@ -91,7 +93,7 @@ private struct QuotaSummaryRow: View {
             }
             .frame(width: 106, alignment: .leading)
             tierColumn(fiveHourTier)
-            tierColumn(weeklyTier)
+            tierColumn(longWindowTier)
         }
     }
 
