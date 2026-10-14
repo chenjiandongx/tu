@@ -73,9 +73,7 @@ final class KimiQuotaFetcher: QuotaFetcher {
             // 5h window: prefer usages.limit_5h (ratio shape) — it survives the
             // fresh-window case where limits[].detail is omitted entirely.
             if let five = usages?["limit_5h"] as? [String: Any] {
-                let utilization = (Self.double(five["used_ratio"]) ?? 0.0) * 100.0
-                let reset = Self.isoDate(five["reset_time"] as? String)
-                tiers.append(QuotaTier(name: QuotaTier.fiveHour, utilization: utilization, resetsAt: reset))
+                tiers.append(Self.ratioTier(name: QuotaTier.fiveHour, five))
             } else if let limits = root["limits"] as? [[String: Any]] {
                 // Legacy shape: limits[].detail { limit, remaining, resetTime }.
                 for limitItem in limits {
@@ -87,9 +85,7 @@ final class KimiQuotaFetcher: QuotaFetcher {
             // Long window: usages.limit_month_total (current, monthly) or the
             // legacy top-level `usage` (weekly).
             if let month = usages?["limit_month_total"] as? [String: Any] {
-                let utilization = (Self.double(month["used_ratio"]) ?? 0.0) * 100.0
-                let reset = Self.isoDate(month["reset_time"] as? String)
-                tiers.append(QuotaTier(name: QuotaTier.monthlyLimit, utilization: utilization, resetsAt: reset))
+                tiers.append(Self.ratioTier(name: QuotaTier.monthlyLimit, month))
             } else if let usage = root["usage"] as? [String: Any] {
                 tiers.append(Self.absoluteTier(name: QuotaTier.weeklyLimit, usage))
             }
@@ -104,6 +100,12 @@ final class KimiQuotaFetcher: QuotaFetcher {
                 queriedAt: Date()
             )
         }
+    }
+
+    private static func ratioTier(name: String, _ usage: [String: Any]) -> QuotaTier {
+        let utilization = (double(usage["used_ratio"]) ?? 0.0) * 100.0
+        let reset = isoDate(usage["reset_time"] as? String)
+        return QuotaTier(name: name, utilization: utilization, resetsAt: reset)
     }
 
     private static func absoluteTier(name: String, _ detail: [String: Any]) -> QuotaTier {
