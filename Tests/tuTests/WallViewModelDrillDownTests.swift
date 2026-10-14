@@ -6,6 +6,8 @@ import Testing
 // populates sessionsForProject, backToProjects clears it, and filter changes
 // (agent / time range) keep the user drilled in rather than auto-popping.
 
+// Seeds must land inside the VM's default rolling time range regardless of
+// when the suite runs — a hardcoded date silently rotted out of the window.
 private func seedMessage(
     agent: Agent = .claudeCode,
     sessionId: String,
@@ -15,7 +17,7 @@ private func seedMessage(
 ) -> AssistantMessage {
     AssistantMessage(
         agent: agent,
-        date: "2026-06-05",
+        date: dateFormatter.string(from: .now),
         hour: 9,
         sessionId: sessionId,
         projectPath: projectPath,

@@ -522,21 +522,62 @@ struct QuotaFetcherTests {
 
     // MARK: - Kimi
 
+    // Fixture mirrors the live /coding/v1/usages response: counters are
+    // decimal strings, the long window lives under `usages` with used_ratio,
+    // and detail.resetTime carries fractional seconds.
     @Test func kimiParsesTwoTiers() async throws {
         try await withTestSerializer {
             setenv("KIMI_API_KEY", "test-key", 1)
             defer { unsetenv("KIMI_API_KEY") }
 
             let store = OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json"))
+            let settings = ClaudeCodeSettingsStore(path: URL(fileURLWithPath: "/nonexistent/claude/settings.json"))
             let fetcher = KimiQuotaFetcher(
                 openCode: store,
+                claudeSettings: settings,
                 apiClient: APIClient(session: makeStubbedSession())
             )
             MockURLProtocol.handler = { req in
                 #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer test-key")
                 let body = """
-                {"limits":[{"detail":{"limit":100.0,"remaining":38.0,"resetTime":"2026-06-16T14:30:00Z"}}],
-                 "usage":{"limit":500.0,"remaining":295.0,"resetTime":"2026-06-20T00:00:00Z"}}
+                {"limits":[{"window":{"duration":300,"timeUnit":"TIME_UNIT_MINUTE"},
+                             "detail":{"limit":"100","used":"33","remaining":"67","resetTime":"2026-10-14T03:43:28.266966Z"}}],
+                 "usages":{"limit_5h":{"used_ratio":0.3341,"reset_time":"2026-10-14T03:43:27Z"},
+                           "limit_month_total":{"used_ratio":0.0935,"reset_time":"2026-11-13T00:00:00Z"},
+                           "limit_month_code":{"used_ratio":0.0935,"reset_time":"2026-11-13T00:00:00Z"}}}
+                """
+                let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+                return (Data(body.utf8), resp)
+            }
+            let quota = await fetcher.fetch()
+            #expect(quota.success)
+            #expect(quota.tiers.count == 2)
+            #expect(quota.tiers[0].name == QuotaTier.fiveHour)
+            #expect(abs(quota.tiers[0].utilization - 33.41) < 0.001)
+            #expect(quota.tiers[0].resetsAt != nil)
+            #expect(quota.tiers[1].name == QuotaTier.monthlyLimit)
+            #expect(abs(quota.tiers[1].utilization - 9.35) < 0.001)
+            #expect(quota.tiers[1].resetsAt != nil)
+        }
+    }
+
+    // Pre-`usages` shape: limits[].detail + top-level `usage`, string counters.
+    @Test func kimiLegacyShapeParsesViaFallback() async throws {
+        try await withTestSerializer {
+            setenv("KIMI_API_KEY", "test-key", 1)
+            defer { unsetenv("KIMI_API_KEY") }
+
+            let store = OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json"))
+            let settings = ClaudeCodeSettingsStore(path: URL(fileURLWithPath: "/nonexistent/claude/settings.json"))
+            let fetcher = KimiQuotaFetcher(
+                openCode: store,
+                claudeSettings: settings,
+                apiClient: APIClient(session: makeStubbedSession())
+            )
+            MockURLProtocol.handler = { req in
+                let body = """
+                {"limits":[{"detail":{"limit":"100","remaining":"38","resetTime":"2026-06-16T14:30:00Z"}}],
+                 "usage":{"limit":"500","remaining":"295","resetTime":"2026-06-20T00:00:00Z"}}
                 """
                 let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
                 return (Data(body.utf8), resp)
@@ -551,13 +592,113 @@ struct QuotaFetcherTests {
         }
     }
 
+    // A fresh 5h window may come back as a limits row with only the window
+    // descriptor; usages.limit_5h still carries the ratio.
+    @Test func kimiFreshWindowWithoutDetail() async throws {
+        try await withTestSerializer {
+            setenv("KIMI_API_KEY", "test-key", 1)
+            defer { unsetenv("KIMI_API_KEY") }
+
+            let store = OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json"))
+            let settings = ClaudeCodeSettingsStore(path: URL(fileURLWithPath: "/nonexistent/claude/settings.json"))
+            let fetcher = KimiQuotaFetcher(
+                openCode: store,
+                claudeSettings: settings,
+                apiClient: APIClient(session: makeStubbedSession())
+            )
+            MockURLProtocol.handler = { req in
+                let body = """
+                {"limits":[{"window":{"duration":300,"timeUnit":"TIME_UNIT_MINUTE"}}],
+                 "usages":{"limit_5h":{"used_ratio":0.0,"reset_time":"2026-10-14T08:43:27Z"},
+                           "limit_month_total":{"used_ratio":0.0935,"reset_time":"2026-11-13T00:00:00Z"}}}
+                """
+                let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+                return (Data(body.utf8), resp)
+            }
+            let quota = await fetcher.fetch()
+            #expect(quota.success)
+            #expect(quota.tiers.count == 2)
+            #expect(quota.tiers[0].name == QuotaTier.fiveHour)
+            #expect(quota.tiers[0].utilization == 0.0)
+        }
+    }
+
+    @Test func kimiFallsBackToClaudeSettingsOn401() async throws {
+        try await withTestSerializer {
+            unsetenv("MOONSHOT_API_KEY")
+            unsetenv("KIMI_API_KEY")
+            let auth = try tempFile(containing: """
+            {"kimi-for-coding":{"type":"api","key":"stale-key"}}
+            """, prefix: "opencode-auth")
+            let settings = try tempFile(containing: """
+            {"env":{"ANTHROPIC_BASE_URL":"https://api.kimi.com/anthropic","ANTHROPIC_AUTH_TOKEN":"fresh-key"}}
+            """, prefix: "claude-settings")
+
+            let fetcher = KimiQuotaFetcher(
+                openCode: OpenCodeAuthStore(path: auth),
+                claudeSettings: ClaudeCodeSettingsStore(path: settings),
+                apiClient: APIClient(session: makeStubbedSession())
+            )
+            var callCount = 0
+            MockURLProtocol.handler = { req in
+                callCount += 1
+                if callCount == 1 {
+                    #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer stale-key")
+                    let resp = HTTPURLResponse(url: req.url!, statusCode: 401, httpVersion: nil, headerFields: nil)!
+                    return (Data(), resp)
+                }
+                #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer fresh-key")
+                let body = """
+                {"usages":{"limit_5h":{"used_ratio":0.5,"reset_time":"2026-10-14T08:43:27Z"}}}
+                """
+                let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+                return (Data(body.utf8), resp)
+            }
+            let quota = await fetcher.fetch()
+            #expect(quota.success)
+            #expect(callCount == 2)
+        }
+    }
+
+    // An Anthropic-bound token must never be sent to the Kimi endpoint.
+    @Test func kimiSkipsClaudeTokenWhenBaseURLIsAnthropic() async throws {
+        try await withTestSerializer {
+            unsetenv("MOONSHOT_API_KEY")
+            unsetenv("KIMI_API_KEY")
+            let auth = try tempFile(containing: """
+            {"kimi-for-coding":{"type":"api","key":"stale-key"}}
+            """, prefix: "opencode-auth")
+            let settings = try tempFile(containing: """
+            {"env":{"ANTHROPIC_BASE_URL":"https://api.anthropic.com","ANTHROPIC_AUTH_TOKEN":"anthropic-token"}}
+            """, prefix: "claude-settings")
+
+            let fetcher = KimiQuotaFetcher(
+                openCode: OpenCodeAuthStore(path: auth),
+                claudeSettings: ClaudeCodeSettingsStore(path: settings),
+                apiClient: APIClient(session: makeStubbedSession())
+            )
+            var callCount = 0
+            MockURLProtocol.handler = { req in
+                callCount += 1
+                #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer stale-key")
+                let resp = HTTPURLResponse(url: req.url!, statusCode: 401, httpVersion: nil, headerFields: nil)!
+                return (Data(), resp)
+            }
+            let quota = await fetcher.fetch()
+            #expect(quota.credentialStatus == .expired)
+            #expect(callCount == 1)
+        }
+    }
+
     @Test func kimiNoCredentialsReturnsNotFound() async {
         try await withTestSerializer {
             unsetenv("MOONSHOT_API_KEY")
             unsetenv("KIMI_API_KEY")
             let store = OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json"))
+            let settings = ClaudeCodeSettingsStore(path: URL(fileURLWithPath: "/nonexistent/claude/settings.json"))
             let fetcher = KimiQuotaFetcher(
                 openCode: store,
+                claudeSettings: settings,
                 apiClient: APIClient(session: makeStubbedSession())
             )
             let quota = await fetcher.fetch()
@@ -571,8 +712,10 @@ struct QuotaFetcherTests {
             defer { unsetenv("KIMI_API_KEY") }
 
             let store = OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json"))
+            let settings = ClaudeCodeSettingsStore(path: URL(fileURLWithPath: "/nonexistent/claude/settings.json"))
             let fetcher = KimiQuotaFetcher(
                 openCode: store,
+                claudeSettings: settings,
                 apiClient: APIClient(session: makeStubbedSession())
             )
             MockURLProtocol.handler = { _ in

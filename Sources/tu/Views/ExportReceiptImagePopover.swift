@@ -76,7 +76,7 @@ struct ExportReceiptImagePopover: View {
         if let image = previewImage {
             Image(nsImage: image)
                 .resizable()
-                .aspectRatio(contentMode: .fit)
+                .scaledToFit()
                 .padding(.vertical, 4)
                 .frame(maxWidth: .infinity, minHeight: ReceiptLayout.exportPopoverPreviewHeight, maxHeight: ReceiptLayout.exportPopoverPreviewHeight)
         } else {

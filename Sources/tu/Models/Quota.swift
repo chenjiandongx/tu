@@ -25,6 +25,7 @@ extension QuotaTier {
     static let fiveHour = "five_hour"
     static let sevenDay = "seven_day"
     static let weeklyLimit = "weekly_limit"
+    static let monthlyLimit = "monthly_limit"
     static let sevenDayOpus = "seven_day_opus"
     static let sevenDaySonnet = "seven_day_sonnet"
 }

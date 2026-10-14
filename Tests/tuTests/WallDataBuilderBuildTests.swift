@@ -43,15 +43,17 @@ private func todayString() -> String {
 
 @Test func testBuildSingleDay() {
     let builder = WallDataBuilder()
+    // Relative to today: summary totals only count the trailing 30d window.
+    let day0 = daysAgo(0)
     let data: [String: DailyUsage] = [
-        "2026-06-05": makeUsage(date: "2026-06-05", input: 1000, output: 100)
+        day0: makeUsage(date: day0, input: 1000, output: 100)
     ]
     let result = builder.build(dailyUsage: data, metric: .totalTokens)
 
-    let june5 = result.days.first { $0.date == "2026-06-05" }
-    #expect(june5 != nil)
-    #expect(june5?.value == 1100)
-    #expect(june5?.level == 4) // single non-zero value gets level 4
+    let seeded = result.days.first { $0.date == day0 }
+    #expect(seeded != nil)
+    #expect(seeded?.value == 1100)
+    #expect(seeded?.level == 4) // single non-zero value gets level 4
     #expect(result.summary.totalTokens == 1100)
 }
 
@@ -95,11 +97,11 @@ private func todayString() -> String {
 @Test func testBuildSummaryActiveDaysExcludesEmpty() {
     let builder = WallDataBuilder()
     let data: [String: DailyUsage] = [
-        "2026-06-01": makeUsage(date: "2026-06-01", input: 100),
-        "2026-06-02": DailyUsage.empty(date: "2026-06-02"),
-        "2026-06-03": makeUsage(date: "2026-06-03", input: 50),
-        "2026-06-04": DailyUsage.empty(date: "2026-06-04"),
-        "2026-06-05": makeUsage(date: "2026-06-05", input: 200)
+        daysAgo(4): makeUsage(date: daysAgo(4), input: 100),
+        daysAgo(3): DailyUsage.empty(date: daysAgo(3)),
+        daysAgo(2): makeUsage(date: daysAgo(2), input: 50),
+        daysAgo(1): DailyUsage.empty(date: daysAgo(1)),
+        daysAgo(0): makeUsage(date: daysAgo(0), input: 200)
     ]
     let result = builder.build(dailyUsage: data, metric: .totalTokens)
     // Empty days are filtered from totals; the three non-empty days sum to 380
@@ -138,9 +140,9 @@ private func todayString() -> String {
 @Test func testBuildSummaryTotals() {
     let builder = WallDataBuilder()
     let data: [String: DailyUsage] = [
-        "2026-06-01": makeUsage(date: "2026-06-01", input: 100, output: 10, sessions: ["s1"]),
-        "2026-06-02": makeUsage(date: "2026-06-02", input: 200, output: 20, sessions: ["s2", "s3"]),
-        "2026-06-03": makeUsage(date: "2026-06-03", input: 300, output: 30, sessions: ["s4", "s5", "s6"])
+        daysAgo(2): makeUsage(date: daysAgo(2), input: 100, output: 10, sessions: ["s1"]),
+        daysAgo(1): makeUsage(date: daysAgo(1), input: 200, output: 20, sessions: ["s2", "s3"]),
+        daysAgo(0): makeUsage(date: daysAgo(0), input: 300, output: 30, sessions: ["s4", "s5", "s6"])
     ]
     let result = builder.build(dailyUsage: data, metric: .totalTokens)
     #expect(result.summary.totalTokens == (110 + 220 + 330))
@@ -240,15 +242,15 @@ private func todayString() -> String {
 @Test func testBuildWithRequestCountMetric() {
     let builder = WallDataBuilder()
     let data: [String: DailyUsage] = [
-        "2026-06-01": makeUsage(date: "2026-06-01", requestCount: 5),
-        "2026-06-02": makeUsage(date: "2026-06-02", requestCount: 15),
-        "2026-06-03": makeUsage(date: "2026-06-03", requestCount: 25)
+        daysAgo(2): makeUsage(date: daysAgo(2), requestCount: 5),
+        daysAgo(1): makeUsage(date: daysAgo(1), requestCount: 15),
+        daysAgo(0): makeUsage(date: daysAgo(0), requestCount: 25)
     ]
     let result = builder.build(dailyUsage: data, metric: .requestCount)
 
-    let d1 = result.days.first { $0.date == "2026-06-01" }
-    let d2 = result.days.first { $0.date == "2026-06-02" }
-    let d3 = result.days.first { $0.date == "2026-06-03" }
+    let d1 = result.days.first { $0.date == daysAgo(2) }
+    let d2 = result.days.first { $0.date == daysAgo(1) }
+    let d3 = result.days.first { $0.date == daysAgo(0) }
     #expect(d1?.value == 5)
     #expect(d2?.value == 15)
     #expect(d3?.value == 25)
