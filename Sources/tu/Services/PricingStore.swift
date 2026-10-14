@@ -1,19 +1,31 @@
 import Foundation
 
-// App Support override of the bundled Pricing.json. Plain `final class: Sendable`
-// (only `let` storage); file APIs used here are thread-safe, so no internal
-// locking is needed.
+// App Support overrides of the bundled pricing config (Pricing.json and
+// PricingAliases.json). Plain `final class: Sendable` (only `let` storage);
+// file APIs used here are thread-safe, so no internal locking is needed.
 final class PricingStore: Sendable {
     static let shared = PricingStore()
     private let url: URL
+    private let aliasesURL: URL
 
-    init(url: URL? = nil) {
+    init(url: URL? = nil, aliasesURL: URL? = nil) {
         self.url = url ?? appSupportFile("pricing.json")
+        self.aliasesURL = aliasesURL ?? appSupportFile("pricing-aliases.json")
     }
 
     func load() -> [String: ModelPricing]? {
         guard let data = try? Data(contentsOf: url),
               let entries = try? JSONDecoder().decode([String: ModelPricing].self, from: data)
+        else { return nil }
+        return entries
+    }
+
+    // Bare-name → pricing-key alias overrides. Hand-edited and read-only for
+    // the app — PricingSyncer never touches this file, so aliases survive
+    // pricing refreshes. Nil when missing or corrupt.
+    func loadAliases() -> [String: String]? {
+        guard let data = try? Data(contentsOf: aliasesURL),
+              let entries = try? JSONDecoder().decode([String: String].self, from: data)
         else { return nil }
         return entries
     }
