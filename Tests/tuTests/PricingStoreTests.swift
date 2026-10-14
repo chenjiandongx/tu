@@ -21,6 +21,29 @@ private func tempPricingURL() -> URL {
     #expect(store.load() == nil)
 }
 
+@Test func testPricingStoreLoadAliasesReturnsNilForMissingFile() {
+    let store = PricingStore(url: tempPricingURL(), aliasesURL: tempPricingURL())
+    #expect(store.loadAliases() == nil)
+}
+
+@Test func testPricingStoreLoadAliasesReturnsNilForCorruptJSON() throws {
+    let url = tempPricingURL()
+    try Data("not valid json".utf8).write(to: url)
+    defer { try? FileManager.default.removeItem(at: url) }
+
+    let store = PricingStore(url: tempPricingURL(), aliasesURL: url)
+    #expect(store.loadAliases() == nil)
+}
+
+@Test func testPricingStoreLoadAliasesDecodesMap() throws {
+    let url = tempPricingURL()
+    try Data(#"{"k3": "kimi-k3"}"#.utf8).write(to: url)
+    defer { try? FileManager.default.removeItem(at: url) }
+
+    let store = PricingStore(url: tempPricingURL(), aliasesURL: url)
+    #expect(store.loadAliases() == ["k3": "kimi-k3"])
+}
+
 @Test func testPricingStoreSaveThenLoadRoundTrip() async throws {
     let url = tempPricingURL()
     defer { try? FileManager.default.removeItem(at: url) }

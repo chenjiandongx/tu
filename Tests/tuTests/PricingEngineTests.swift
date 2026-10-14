@@ -133,6 +133,56 @@ struct PricingEngineTests {
         }
     }
 
+    @Test func testAliasResolvesBareNameToVendorKey() async {
+        try? await withTestSerializer {
+            let engine = PricingEngine.shared
+            let original = PricingEngine.loadBundled()
+            defer { engine.reload(original) }
+
+            let kimi = ModelPricing(input: 1, output: 2, cacheCreation: 3, cacheRead: 4)
+            engine.reload(["moonshotai/kimi-k3": kimi])
+            #expect(engine.pricing(for: "k3") == kimi)
+            // Batch cost readers (CacheStore+Costs) hit snapshot() directly.
+            #expect(engine.snapshot()["k3"] == kimi)
+        }
+    }
+
+    @Test func testAliasK2p5ResolvesToKimiK25() async {
+        try? await withTestSerializer {
+            let engine = PricingEngine.shared
+            let original = PricingEngine.loadBundled()
+            defer { engine.reload(original) }
+
+            let kimi = ModelPricing(input: 1, output: 2, cacheCreation: 0, cacheRead: 0)
+            engine.reload(["kimi-k2.5": kimi])
+            #expect(engine.pricing(for: "k2p5") == kimi)
+        }
+    }
+
+    @Test func testAliasYieldsToRealEntry() async {
+        try? await withTestSerializer {
+            let engine = PricingEngine.shared
+            let original = PricingEngine.loadBundled()
+            defer { engine.reload(original) }
+
+            let kimi = ModelPricing(input: 1, output: 2, cacheCreation: 0, cacheRead: 0)
+            let real = ModelPricing(input: 9, output: 9, cacheCreation: 9, cacheRead: 9)
+            engine.reload(["kimi-k3": kimi, "k3": real])
+            #expect(engine.pricing(for: "k3") == real)
+        }
+    }
+
+    @Test func testAliasAbsentWhenTargetMissing() async {
+        try? await withTestSerializer {
+            let engine = PricingEngine.shared
+            let original = PricingEngine.loadBundled()
+            defer { engine.reload(original) }
+
+            engine.reload(["claude-sonnet-4": ModelPricing(input: 1, output: 2, cacheCreation: 0, cacheRead: 0)])
+            #expect(engine.pricing(for: "k3") == nil)
+        }
+    }
+
     @Test func testConcurrentReadsAreSafe() async {
         try? await withTestSerializer {
             let engine = PricingEngine.shared

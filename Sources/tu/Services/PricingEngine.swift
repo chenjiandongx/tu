@@ -26,8 +26,17 @@ final class PricingEngine: Sendable {
     // the class no longer needs @unchecked Sendable.
     private let state = OSAllocatedUnfairLock(initialState: [String: ModelPricing]())
 
+    // Bare-name → pricing-key aliases (Kimi's endpoint logs `k3`; OpenRouter
+    // keys normalize to `kimi-k3`). Bundled defaults merged with the App
+    // Support override (per-key, override wins), so hand-adding one alias
+    // never drops the built-ins.
+    private let aliases: [String: String]
+
     private init() {
-        state.withLock { $0 = Self.loadInitial() }
+        let store = PricingStore.shared
+        let aliases = Self.loadBundledAliases().merging(store.loadAliases() ?? [:]) { _, new in new }
+        self.aliases = aliases
+        state.withLock { $0 = Self.normalizeTable(store.load() ?? Self.loadBundled(), aliases: aliases) }
     }
 
     // Collapses variant strings (prefix/-YYYYMMDD/-latest) to one pricing key.
@@ -62,18 +71,14 @@ final class PricingEngine: Sendable {
     // key in `state` is normalized" holds regardless of source (syncer-saved,
     // hand-edited App Support file, or bundled).
     func reload(_ table: [String: ModelPricing]) {
-        let normalized = Self.normalizeTable(table)
+        let normalized = Self.normalizeTable(table, aliases: aliases)
         state.withLock { $0 = normalized }
     }
 
     // True if `reload(table)` would leave state unchanged. Normalizes inside
     // so callers can pass raw (pre-normalized) tables; single lock acquire.
     internal func matches(_ table: [String: ModelPricing]) -> Bool {
-        state.withLock { $0 == Self.normalizeTable(table) }
-    }
-
-    private static func loadInitial() -> [String: ModelPricing] {
-        normalizeTable(PricingStore.shared.load() ?? loadBundled())
+        state.withLock { $0 == Self.normalizeTable(table, aliases: aliases) }
     }
 
     // Internal so tests can restore the process-global PricingEngine.shared
@@ -87,9 +92,27 @@ final class PricingEngine: Sendable {
         return entries
     }
 
-    private static func normalizeTable(_ raw: [String: ModelPricing]) -> [String: ModelPricing] {
+    private static func loadBundledAliases() -> [String: String] {
+        let url = Bundle.module.url(forResource: "PricingAliases", withExtension: "json")
+            ?? Bundle.main.url(forResource: "PricingAliases", withExtension: "json")
+        guard let url, let data = try? Data(contentsOf: url),
+              let entries = try? JSONDecoder().decode([String: String].self, from: data)
+        else { return [:] }
+        return entries
+    }
+
+    // Inject after normalization so both snapshot() and pricing(for:) resolve
+    // bare log names; alias keys and targets are normalized too, keeping
+    // hand-edited alias files forgiving. A real table entry always wins over
+    // an alias, and injection is symmetric on both sides of `matches`.
+    private static func normalizeTable(_ raw: [String: ModelPricing], aliases: [String: String]) -> [String: ModelPricing] {
         var result = [String: ModelPricing]()
         for (k, v) in raw { result[normalize(k)] = v }
+        for (alias, target) in aliases {
+            let key = normalize(alias)
+            guard result[key] == nil, let pricing = result[normalize(target)] else { continue }
+            result[key] = pricing
+        }
         return result
     }
 }
