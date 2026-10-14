@@ -5,6 +5,19 @@ import SQLite3
 
 // swiftlint:disable file_length
 
+// Pins PricingEngine.shared to the repo-bundled table under the cross-suite
+// gate — the engine otherwise prefers the machine's App Support override,
+// making costUSD assertions host-dependent.
+private func withBundledPricing<T>(_ body: () throws -> T) async rethrows -> T {
+    try await withTestSerializer {
+        let engine = PricingEngine.shared
+        let original = engine.snapshot()
+        defer { engine.reload(original) }
+        engine.reload(PricingEngine.loadBundled())
+        return try body()
+    }
+}
+
 @Test func testCacheStoreMergeAndGet() throws {
     let cache = CacheStore(dbPath: ":memory:")
 
@@ -180,110 +193,114 @@ import SQLite3
     #expect(receipt?.models.first?.normalizedModel == "claude-sonnet-4")
 }
 
-@Test func testProjectUsageQuery() throws {
-    let cache = CacheStore(dbPath: ":memory:")
+@Test func testProjectUsageQuery() async throws {
+    try await withBundledPricing {
+        let cache = CacheStore(dbPath: ":memory:")
 
-    let claudeMsgs = [
-        AssistantMessage(
-            agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/repos/project-a", model: "claude-sonnet-4-20250514",
-            inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
-            dedupKey: "pu-d1", filePath: "/f1", timestamp: 0
-        ),
-        AssistantMessage(
-            agent: .claudeCode, date: "2026-06-05", hour: 14, sessionId: "s2", projectPath: "/repos/project-a", model: "claude-sonnet-4-20250514",
-            inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0,
-            dedupKey: "pu-d2", filePath: "/f1", timestamp: 0
-        ),
-        AssistantMessage(
-            agent: .claudeCode, date: "2026-06-05", hour: 16, sessionId: "s3", projectPath: "/repos/project-b", model: "claude-opus-4-20250514",
-            inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0,
-            dedupKey: "pu-d3", filePath: "/f2", timestamp: 0
+        let claudeMsgs = [
+            AssistantMessage(
+                agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/repos/project-a", model: "claude-sonnet-4-20250514",
+                inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
+                dedupKey: "pu-d1", filePath: "/f1", timestamp: 0
+            ),
+            AssistantMessage(
+                agent: .claudeCode, date: "2026-06-05", hour: 14, sessionId: "s2", projectPath: "/repos/project-a", model: "claude-sonnet-4-20250514",
+                inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0,
+                dedupKey: "pu-d2", filePath: "/f1", timestamp: 0
+            ),
+            AssistantMessage(
+                agent: .claudeCode, date: "2026-06-05", hour: 16, sessionId: "s3", projectPath: "/repos/project-b", model: "claude-opus-4-20250514",
+                inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0,
+                dedupKey: "pu-d3", filePath: "/f2", timestamp: 0
+            )
+        ]
+        try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: claudeMsgs, agent: .claudeCode, fullReplace: true)
+
+        let codexMsg = AssistantMessage(
+            agent: .codex, date: "2026-06-05", hour: 11, sessionId: "s4", projectPath: "/repos/project-a", model: "gpt-4.1",
+            inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "pu-d4", filePath: "/f3", timestamp: 0
         )
-    ]
-    try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: claudeMsgs, agent: .claudeCode, fullReplace: true)
+        try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [codexMsg], agent: .codex, fullReplace: true)
 
-    let codexMsg = AssistantMessage(
-        agent: .codex, date: "2026-06-05", hour: 11, sessionId: "s4", projectPath: "/repos/project-a", model: "gpt-4.1",
-        inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0,
-        dedupKey: "pu-d4", filePath: "/f3", timestamp: 0
-    )
-    try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [codexMsg], agent: .codex, fullReplace: true)
+        // All agents — project-a merges across Claude and Codex (regression for off-by-one column index crash)
+        let all = cache.projectUsage(agent: nil, dateRange: nil)
+        #expect(all.count == 2)
+        #expect(all[0].projectPath == "/repos/project-a")
+        #expect(all[0].inputTokens == 450)
+        #expect(all[0].outputTokens == 45)
+        #expect(all[0].totalTokens == 495)
+        #expect(all[0].sessionCount == 3)
+        #expect(all[0].costUSD > 0)
+        #expect(all[1].projectPath == "/repos/project-b")
+        #expect(all[1].totalTokens == 220)
+        #expect(all[1].sessionCount == 1)
+        #expect(all[1].costUSD > 0)
 
-    // All agents — project-a merges across Claude and Codex (regression for off-by-one column index crash)
-    let all = cache.projectUsage(agent: nil, dateRange: nil)
-    #expect(all.count == 2)
-    #expect(all[0].projectPath == "/repos/project-a")
-    #expect(all[0].inputTokens == 450)
-    #expect(all[0].outputTokens == 45)
-    #expect(all[0].totalTokens == 495)
-    #expect(all[0].sessionCount == 3)
-    #expect(all[0].costUSD > 0)
-    #expect(all[1].projectPath == "/repos/project-b")
-    #expect(all[1].totalTokens == 220)
-    #expect(all[1].sessionCount == 1)
-    #expect(all[1].costUSD > 0)
-
-    // Single agent — Claude only
-    let claude = cache.projectUsage(agent: .claudeCode, dateRange: nil)
-    #expect(claude.count == 2)
-    #expect(claude[0].projectPath == "/repos/project-b")
-    #expect(claude[0].totalTokens == 220)
-    #expect(claude[0].sessionCount == 1)
-    #expect(claude[1].projectPath == "/repos/project-a")
-    #expect(claude[1].inputTokens == 150)
-    #expect(claude[1].outputTokens == 15)
-    #expect(claude[1].totalTokens == 165)
-    #expect(claude[1].sessionCount == 2)
-    #expect(claude[1].costUSD > 0)
+        // Single agent — Claude only
+        let claude = cache.projectUsage(agent: .claudeCode, dateRange: nil)
+        #expect(claude.count == 2)
+        #expect(claude[0].projectPath == "/repos/project-b")
+        #expect(claude[0].totalTokens == 220)
+        #expect(claude[0].sessionCount == 1)
+        #expect(claude[1].projectPath == "/repos/project-a")
+        #expect(claude[1].inputTokens == 150)
+        #expect(claude[1].outputTokens == 15)
+        #expect(claude[1].totalTokens == 165)
+        #expect(claude[1].sessionCount == 2)
+        #expect(claude[1].costUSD > 0)
+    }
 }
 
-@Test func testProjectUsageDateRange() throws {
-    let cache = CacheStore(dbPath: ":memory:")
+@Test func testProjectUsageDateRange() async throws {
+    try await withBundledPricing {
+        let cache = CacheStore(dbPath: ":memory:")
 
-    // Three dates, two projects, two models
-    let msgs = [
-        AssistantMessage(
-            agent: .claudeCode, date: "2026-06-01", hour: 10, sessionId: "s1", projectPath: "/p1", model: "claude-sonnet-4-20250514",
-            inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
-            dedupKey: "pdr-d1", filePath: "/f1", timestamp: 0
-        ),
-        AssistantMessage(
-            agent: .claudeCode, date: "2026-06-05", hour: 11, sessionId: "s2", projectPath: "/p1", model: "claude-opus-4-20250514",
-            inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0,
-            dedupKey: "pdr-d2", filePath: "/f2", timestamp: 0
-        ),
-        AssistantMessage(
-            agent: .claudeCode, date: "2026-06-10", hour: 12, sessionId: "s3", projectPath: "/p2", model: "claude-sonnet-4-20250514",
-            inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0,
-            dedupKey: "pdr-d3", filePath: "/f3", timestamp: 0
-        )
-    ]
-    try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
+        // Three dates, two projects, two models
+        let msgs = [
+            AssistantMessage(
+                agent: .claudeCode, date: "2026-06-01", hour: 10, sessionId: "s1", projectPath: "/p1", model: "claude-sonnet-4-20250514",
+                inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
+                dedupKey: "pdr-d1", filePath: "/f1", timestamp: 0
+            ),
+            AssistantMessage(
+                agent: .claudeCode, date: "2026-06-05", hour: 11, sessionId: "s2", projectPath: "/p1", model: "claude-opus-4-20250514",
+                inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0,
+                dedupKey: "pdr-d2", filePath: "/f2", timestamp: 0
+            ),
+            AssistantMessage(
+                agent: .claudeCode, date: "2026-06-10", hour: 12, sessionId: "s3", projectPath: "/p2", model: "claude-sonnet-4-20250514",
+                inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0,
+                dedupKey: "pdr-d3", filePath: "/f3", timestamp: 0
+            )
+        ]
+        try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
 
-    // Narrow window covering only 2026-06-05
-    let narrow = cache.projectUsage(agent: nil, dateRange: (start: "2026-06-05", end: "2026-06-05"))
-    #expect(narrow.count == 1)
-    #expect(narrow[0].projectPath == "/p1")
-    #expect(narrow[0].inputTokens == 200)
-    #expect(narrow[0].totalTokens == 220)
-    #expect(narrow[0].sessionCount == 1)
-    #expect(narrow[0].costUSD > 0)
+        // Narrow window covering only 2026-06-05
+        let narrow = cache.projectUsage(agent: nil, dateRange: (start: "2026-06-05", end: "2026-06-05"))
+        #expect(narrow.count == 1)
+        #expect(narrow[0].projectPath == "/p1")
+        #expect(narrow[0].inputTokens == 200)
+        #expect(narrow[0].totalTokens == 220)
+        #expect(narrow[0].sessionCount == 1)
+        #expect(narrow[0].costUSD > 0)
 
-    // Wider window 06-01..06-05 — p1 only (sums sonnet from 06-01 and opus from 06-05)
-    let wide = cache.projectUsage(agent: nil, dateRange: (start: "2026-06-01", end: "2026-06-05"))
-    #expect(wide.count == 1)
-    #expect(wide[0].projectPath == "/p1")
-    #expect(wide[0].inputTokens == 300)   // 100 + 200
-    #expect(wide[0].totalTokens == 330)   // 110 + 220
-    #expect(wide[0].sessionCount == 2)
+        // Wider window 06-01..06-05 — p1 only (sums sonnet from 06-01 and opus from 06-05)
+        let wide = cache.projectUsage(agent: nil, dateRange: (start: "2026-06-01", end: "2026-06-05"))
+        #expect(wide.count == 1)
+        #expect(wide[0].projectPath == "/p1")
+        #expect(wide[0].inputTokens == 300)   // 100 + 200
+        #expect(wide[0].totalTokens == 330)   // 110 + 220
+        #expect(wide[0].sessionCount == 2)
 
-    // Full range via nil — regression guard for the aggregate removal
-    let allTime = cache.projectUsage(agent: nil, dateRange: nil)
-    #expect(allTime.count == 2)
-    let p1All = allTime.first { $0.projectPath == "/p1" }!
-    #expect(p1All.totalTokens == 330) // 110 + 220
-    let p2All = allTime.first { $0.projectPath == "/p2" }!
-    #expect(p2All.totalTokens == 330)
+        // Full range via nil — regression guard for the aggregate removal
+        let allTime = cache.projectUsage(agent: nil, dateRange: nil)
+        #expect(allTime.count == 2)
+        let p1All = allTime.first { $0.projectPath == "/p1" }!
+        #expect(p1All.totalTokens == 330) // 110 + 220
+        let p2All = allTime.first { $0.projectPath == "/p2" }!
+        #expect(p2All.totalTokens == 330)
+    }
 }
 
 @Test func testModelUsageDateRange() throws {
