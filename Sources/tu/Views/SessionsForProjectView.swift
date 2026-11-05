@@ -126,7 +126,14 @@ struct SessionsForProjectView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) { copySessionId(session) }
         .help(tooltip)
+    }
+
+    private func copySessionId(_ session: SessionSummary) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(session.sessionId, forType: .string)
     }
 
     private func modelSummaryText(_ session: SessionSummary) -> String {
