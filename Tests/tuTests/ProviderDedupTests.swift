@@ -32,6 +32,60 @@ private func nonExistentSibling(of dir: URL) -> URL {
     #expect(totalInput == 6500)
 }
 
+@Test func testClaudeCodeSubagentModelFallbackUsesParentTimeline() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    let projectDir = dir.appendingPathComponent("project", isDirectory: true)
+    let subagentDir = projectDir
+        .appendingPathComponent("s1", isDirectory: true)
+        .appendingPathComponent("subagents", isDirectory: true)
+    let orphanDir = projectDir
+        .appendingPathComponent("s2", isDirectory: true)
+        .appendingPathComponent("subagents", isDirectory: true)
+    try FileManager.default.createDirectory(at: subagentDir, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: orphanDir, withIntermediateDirectories: true)
+
+    let parentJSONL = """
+    {"type":"assistant","timestamp":"2026-06-05T12:00:00.000Z","sessionId":"s1","message":{"id":"p1","model":"k3.1-pro","stop_reason":"end_turn","usage":{"input_tokens":100,"output_tokens":10}}}
+    {"type":"assistant","timestamp":"2026-06-05T12:06:00.000Z","sessionId":"s1","isSidechain":true,"message":{"id":"p-side","model":"claude-opus-5","stop_reason":"end_turn","usage":{"input_tokens":100,"output_tokens":10}}}
+    {"type":"assistant","timestamp":"2026-06-05T12:10:00.000Z","sessionId":"s1","message":{"id":"p2","model":"deepseek-flash","stop_reason":"end_turn","usage":{"input_tokens":100,"output_tokens":10}}}
+    """
+    _ = try writeFile(projectDir, name: "s1.jsonl", content: parentJSONL)
+
+    let subagentJSONL = """
+    {"type":"assistant","timestamp":"2026-06-05T11:59:00.000Z","sessionId":"s1","isSidechain":true,"message":{"id":"s0","model":"unknown","stop_reason":"end_turn","usage":{"input_tokens":100,"output_tokens":10}}}
+    {"type":"assistant","timestamp":"2026-06-05T12:05:00.000Z","sessionId":"s1","isSidechain":true,"message":{"id":"s1","stop_reason":"end_turn","usage":{"input_tokens":100,"output_tokens":10}}}
+    {"type":"assistant","timestamp":"2026-06-05T12:06:00.000Z","sessionId":"s1","isSidechain":true,"message":{"id":"s-explicit","model":"claude-opus-5","stop_reason":"end_turn","usage":{"input_tokens":100,"output_tokens":10}}}
+    {"type":"assistant","timestamp":"2026-06-05T12:07:00.000Z","sessionId":"s1","isSidechain":true,"message":{"id":"s-sidechain-parent","model":"unknown","stop_reason":"end_turn","usage":{"input_tokens":100,"output_tokens":10}}}
+    {"type":"assistant","timestamp":"2026-06-05T12:11:00.000Z","sessionId":"s1","isSidechain":true,"message":{"id":"s3","model":"unknown","stop_reason":"end_turn","usage":{"input_tokens":100,"output_tokens":10}}}
+    """
+    let subagentURL = try writeFile(subagentDir, name: "agent.jsonl", content: subagentJSONL)
+    let orphanJSONL = """
+    {"type":"assistant","timestamp":"2026-06-05T12:05:00.000Z","sessionId":"s2","isSidechain":true,"message":{"id":"orphan","model":"unknown","stop_reason":"end_turn","usage":{"input_tokens":100,"output_tokens":10}}}
+    """
+    let orphanURL = try writeFile(orphanDir, name: "agent.jsonl", content: orphanJSONL)
+
+    let provider = ClaudeCodeProvider(projectsBaseURL: projectDir)
+    // Only subagent files are scanned, matching an incremental update.
+    let files = [(path: subagentURL.path, mtime: 100), (path: orphanURL.path, mtime: 100)]
+    let messages = try await provider.parseFiles(files)
+    let byID = Dictionary(uniqueKeysWithValues: messages.map { ($0.dedupKey, $0) })
+
+    #expect(messages.count == 6)
+    #expect(byID["s0"]?.model == "k3.1-pro")
+    #expect(byID["s1"]?.model == "k3.1-pro")
+    #expect(byID["s-explicit"]?.model == "claude-opus-5")
+    #expect(byID["s-sidechain-parent"]?.model == "k3.1-pro")
+    #expect(byID["s3"]?.model == "deepseek-flash")
+    #expect(byID["orphan"]?.model == "unknown")
+
+    let combined = try await provider.parseFilesAndMeta(
+        messageFiles: [(path: subagentURL.path, mtime: 100)], metadataFiles: []
+    )
+    #expect(combined.messages.first { $0.dedupKey == "s3" }?.model == "deepseek-flash")
+}
+
 @Test func testClaudeCodeStrictStopReasonFilter() async throws {
     let dir = makeTempDir()
     defer { try? FileManager.default.removeItem(at: dir) }

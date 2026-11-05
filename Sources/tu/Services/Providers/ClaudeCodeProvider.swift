@@ -38,7 +38,7 @@ struct ClaudeCodeProvider: AgentProvider {
                 results.append(contentsOf: messages)
             }
         }
-        return results
+        return ParentModelResolver.apply(to: results)
     }
 
     func parseSessionMeta(_ files: [(path: String, mtime: Int)]) async throws -> [SessionMeta] {
@@ -98,7 +98,85 @@ struct ClaudeCodeProvider: AgentProvider {
                 }
             }
         }
-        return (messages, Array(latest.values))
+        return (ParentModelResolver.apply(to: messages), Array(latest.values))
+    }
+}
+
+private struct ParentModelResolver {
+    private var timelines: [String: [(timestamp: Double, model: String)]] = [:]
+
+    static func apply(to messages: [AssistantMessage]) -> [AssistantMessage] {
+        var resolver = ParentModelResolver()
+        return messages.map { resolver.resolve($0) }
+    }
+
+    private mutating func resolve(_ message: AssistantMessage) -> AssistantMessage {
+        guard !Self.isKnownModel(message.model) else { return message }
+
+        let fileURL = URL(fileURLWithPath: message.filePath)
+        let subagentDir = fileURL.deletingLastPathComponent()
+        guard subagentDir.lastPathComponent == "subagents" else { return message }
+
+        // Incremental scans can contain only the subagent file, so the parent
+        // timeline must be readable on demand rather than depend on the batch.
+        let sessionDir = subagentDir.deletingLastPathComponent()
+        let parentURL = sessionDir.deletingLastPathComponent()
+            .appendingPathComponent("\(sessionDir.lastPathComponent).jsonl")
+        let cacheKey = parentURL.path
+        if timelines[cacheKey] == nil {
+            timelines[cacheKey] = Self.loadTimeline(parentURL)
+        }
+        guard let timeline = timelines[cacheKey],
+              let model = Self.model(at: message.timestamp, in: timeline) else { return message }
+
+        return AssistantMessage(
+            agent: message.agent,
+            date: message.date,
+            hour: message.hour,
+            sessionId: message.sessionId,
+            projectPath: message.projectPath,
+            model: model,
+            inputTokens: message.inputTokens,
+            outputTokens: message.outputTokens,
+            cacheCreationTokens: message.cacheCreationTokens,
+            cacheReadTokens: message.cacheReadTokens,
+            dedupKey: message.dedupKey,
+            filePath: message.filePath,
+            timestamp: message.timestamp
+        )
+    }
+
+    private static func isKnownModel(_ model: String) -> Bool {
+        let value = model.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return !value.isEmpty && value != "unknown" && value != "<synthetic>"
+    }
+
+    private static func loadTimeline(_ fileURL: URL) -> [(timestamp: Double, model: String)] {
+        let fmtFull = TimestampFormatters.full
+        let fmtBasic = TimestampFormatters.basic
+        var timeline: [(timestamp: Double, model: String)] = []
+
+        JSONLEnumeration.forEachLine(in: fileURL) { lineData in
+            guard lineData.count > 30,
+                  let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
+                  json["type"] as? String == "assistant",
+                  json["isSidechain"] as? Bool != true,
+                  let message = json["message"] as? [String: Any],
+                  let model = message["model"] as? String,
+                  isKnownModel(model),
+                  let parsed = parseTimestamp(json["timestamp"], formatterFull: fmtFull, formatterBasic: fmtBasic)
+            else { return true }
+            timeline.append((parsed.timestamp, model))
+            return true
+        }
+        return timeline.sorted { $0.timestamp < $1.timestamp }
+    }
+
+    private static func model(
+        at timestamp: Double,
+        in timeline: [(timestamp: Double, model: String)]
+    ) -> String? {
+        timeline.last(where: { $0.timestamp <= timestamp })?.model ?? timeline.first?.model
     }
 }
 
