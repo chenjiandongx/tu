@@ -21,7 +21,7 @@ final class CacheStore: @unchecked Sendable {
     //   idx_parsed_messages_file       → deleteMessages by file_path on full-replace
     //   idx_parsed_messages_hourly     → hourlyUsage + fetchUnionActiveHours
     //   idx_parsed_messages_project    → projectUsage (date included for range scan)
-    //   idx_parsed_messages_norm_model → modelUsage + availableModels
+    //   idx_parsed_messages_norm_model → modelUsage
     //   idx_cost_date_agent_model      → perAgentDayCost (covers GROUP BY exactly)
     private static let schemaSQL = """
 CREATE TABLE IF NOT EXISTS daily_usage (
