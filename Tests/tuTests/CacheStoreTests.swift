@@ -5,19 +5,6 @@ import SQLite3
 
 // swiftlint:disable file_length
 
-// Pins PricingEngine.shared to the repo-bundled table under the cross-suite
-// gate — the engine otherwise prefers the machine's App Support override,
-// making costUSD assertions host-dependent.
-private func withBundledPricing<T>(_ body: () throws -> T) async rethrows -> T {
-    try await withTestSerializer {
-        let engine = PricingEngine.shared
-        let original = engine.snapshot()
-        defer { engine.reload(original) }
-        engine.reload(PricingEngine.loadBundled())
-        return try body()
-    }
-}
-
 @Test func testCacheStoreMergeAndGet() throws {
     let cache = CacheStore(dbPath: ":memory:")
 
@@ -158,7 +145,7 @@ private func withBundledPricing<T>(_ body: () throws -> T) async rethrows -> T {
     #expect(claude[1].requestCount == 2)
 }
 
-@Test func testModelUsageByAgentForDate() throws {
+@Test func testModelUsageByAgentForDate() async throws {
     let cache = CacheStore(dbPath: ":memory:")
     let messages = [
         AssistantMessage(
@@ -189,29 +176,33 @@ private func withBundledPricing<T>(_ body: () throws -> T) async rethrows -> T {
     ]
     cache.insertMessages(messages)
 
-    let all = cache.modelUsageByAgent(date: "2026-06-05", agent: nil)
-    #expect(all.count == 2)
-    let claude = try #require(all[.claudeCode])
-    #expect(claude.count == 2)
-    #expect(claude[0].model == "claude-opus-4")
-    #expect(claude[0].totalTokens == 220)
-    #expect(claude[0].requestCount == 1)
-    #expect(claude[1].model == "claude-sonnet-4")
-    #expect(claude[1].totalTokens == 165)
-    #expect(claude[1].requestCount == 2)
+    // Query and expected-value snapshot must observe the same engine table;
+    // gate + pin so a parallel suite's reload can't swap it between the two.
+    try await withBundledPricing {
+        let all = cache.modelUsageByAgent(date: "2026-06-05", agent: nil)
+        #expect(all.count == 2)
+        let claude = try #require(all[.claudeCode])
+        #expect(claude.count == 2)
+        #expect(claude[0].model == "claude-opus-4")
+        #expect(claude[0].totalTokens == 220)
+        #expect(claude[0].requestCount == 1)
+        #expect(claude[1].model == "claude-sonnet-4")
+        #expect(claude[1].totalTokens == 165)
+        #expect(claude[1].requestCount == 2)
 
-    let prices = PricingEngine.shared.snapshot()
-    let expectedOpusCost = prices["claude-opus-4"]?.cost(input: 200, output: 20, cacheCreation: 0, cacheRead: 0) ?? 0
-    let expectedSonnetCost = prices["claude-sonnet-4"]?.cost(input: 150, output: 15, cacheCreation: 0, cacheRead: 0) ?? 0
-    #expect(claude[0].costUSD == expectedOpusCost)
-    #expect(claude[1].costUSD == expectedSonnetCost)
+        let prices = PricingEngine.shared.snapshot()
+        let expectedOpusCost = prices["claude-opus-4"]?.cost(input: 200, output: 20, cacheCreation: 0, cacheRead: 0) ?? 0
+        let expectedSonnetCost = prices["claude-sonnet-4"]?.cost(input: 150, output: 15, cacheCreation: 0, cacheRead: 0) ?? 0
+        #expect(claude[0].costUSD == expectedOpusCost)
+        #expect(claude[1].costUSD == expectedSonnetCost)
 
-    // The same normalized model stays separate under each agent.
-    let codex = try #require(all[.codex])
-    #expect(codex.count == 1)
-    #expect(codex[0].model == "claude-sonnet-4")
-    #expect(codex[0].totalTokens == 330)
-    #expect(codex[0].requestCount == 1)
+        // The same normalized model stays separate under each agent.
+        let codex = try #require(all[.codex])
+        #expect(codex.count == 1)
+        #expect(codex[0].model == "claude-sonnet-4")
+        #expect(codex[0].totalTokens == 330)
+        #expect(codex[0].requestCount == 1)
+    }
 
     let codexOnly = cache.modelUsageByAgent(date: "2026-06-05", agent: .codex)
     #expect(codexOnly.count == 1)
