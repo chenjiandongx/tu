@@ -28,6 +28,7 @@ final class WallViewModel {
     var drilledProjectPath: String?
     private(set) var sessionsForProject: [SessionSummary] = []
     var hourlyData: [HourlyUsage] = []
+    var selectedDayModelUsage: [Agent: [ModelUsage]] = [:]
 
     // Quota state — separate from token/project/model which derive from cache.db.
     var quotaByAgent: [QuotaAgent: SubscriptionQuota] = [:]
@@ -241,7 +242,7 @@ final class WallViewModel {
 
     func selectDate(_ date: String?) {
         selectedDate = date
-        loadHourlyData()
+        loadSelectedDayData()
     }
 
     func changeTab(_ tab: DisplayTab) {
@@ -352,16 +353,18 @@ final class WallViewModel {
         if selectedDate == nil {
             selectedDate = wallData?.days.last(where: { $0.value > 0 })?.date
         }
-        loadHourlyData()
+        loadSelectedDayData()
     }
 
-    private func loadHourlyData() {
+    private func loadSelectedDayData() {
         guard let date = selectedDate else {
             hourlyData = []
+            selectedDayModelUsage = [:]
             return
         }
         let agent: Agent? = if case .agent(let a) = selectedAgent { a } else { nil }
         hourlyData = cache.hourlyUsage(date: date, agent: agent)
+        selectedDayModelUsage = cache.modelUsageByAgent(date: date, agent: agent)
     }
 
     private func rebuildTabData() {

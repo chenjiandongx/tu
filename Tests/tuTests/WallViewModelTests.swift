@@ -10,6 +10,7 @@ private func makeMessage(
     sessionId: String,
     inputTokens: Int,
     outputTokens: Int = 0,
+    model: String = "m1",
     dedupKey: String
 ) -> AssistantMessage {
     AssistantMessage(
@@ -18,7 +19,7 @@ private func makeMessage(
         hour: hour,
         sessionId: sessionId,
         projectPath: "/a",
-        model: "m1",
+        model: model,
         inputTokens: inputTokens,
         outputTokens: outputTokens,
         cacheCreationTokens: 0,
@@ -83,6 +84,65 @@ private func makeMessage(
     let dayCodex = vm.wallData?.days.first { $0.date == d5 }
     #expect(dayCodex?.usage.perAgentBreakdown.isEmpty == true)
     #expect(dayCodex?.usage.inputTokens == 50)
+}
+
+@Test @MainActor func testSelectedDayModelUsageFollowsDateAndAgent() async throws {
+    let cache = CacheStore(dbPath: ":memory:")
+    let d4 = daysAgo(4), d5 = daysAgo(5)
+    let claudeMessages = [
+        makeMessage(
+            agent: .claudeCode, date: d5, hour: 9, sessionId: "sdm-s1",
+            inputTokens: 100, model: "sonnet", dedupKey: "sdm-1"
+        ),
+        makeMessage(
+            agent: .claudeCode, date: d5, hour: 10, sessionId: "sdm-s2",
+            inputTokens: 200, model: "opus", dedupKey: "sdm-2"
+        ),
+        makeMessage(
+            agent: .claudeCode, date: d4, hour: 11, sessionId: "sdm-s3",
+            inputTokens: 20, model: "opus", dedupKey: "sdm-3"
+        )
+    ]
+    try cache.applyIncrementalUpdate(
+        changedFiles: [], deletedFiles: [], newMessages: claudeMessages,
+        agent: .claudeCode, fullReplace: true
+    )
+    let codexMessages = [
+        makeMessage(
+            agent: .codex, date: d5, hour: 12, sessionId: "sdm-s4",
+            inputTokens: 300, model: "sonnet", dedupKey: "sdm-4"
+        )
+    ]
+    try cache.applyIncrementalUpdate(
+        changedFiles: [], deletedFiles: [], newMessages: codexMessages,
+        agent: .codex, fullReplace: true
+    )
+
+    let vm = WallViewModel(providers: [], cache: cache, fetchers: [])
+    await vm.refreshLocal()
+    vm.selectDate(d5)
+    #expect(vm.selectedDate == d5)
+    #expect(vm.selectedDayModelUsage.count == 2)
+    #expect(vm.selectedDayModelUsage[.claudeCode]?.map(\.model) == ["opus", "sonnet"])
+    #expect(vm.selectedDayModelUsage[.claudeCode]?.first?.totalTokens == 200)
+    #expect(vm.selectedDayModelUsage[.codex]?.first?.model == "sonnet")
+    #expect(vm.selectedDayModelUsage[.codex]?.first?.totalTokens == 300)
+    #expect(vm.selectedDayModelUsage[.codex]?.first?.requestCount == 1)
+
+    vm.selectDate(d4)
+    #expect(vm.selectedDayModelUsage.count == 1)
+    #expect(vm.selectedDayModelUsage[.claudeCode]?.first?.model == "opus")
+    #expect(vm.selectedDayModelUsage[.claudeCode]?.first?.totalTokens == 20)
+    #expect(vm.selectedDayModelUsage[.codex] == nil)
+
+    vm.selectDate(d5)
+    vm.changeAgent(.agent(.codex))
+    #expect(vm.selectedDayModelUsage.count == 1)
+    #expect(vm.selectedDayModelUsage[.codex]?.first?.totalTokens == 300)
+    #expect(vm.selectedDayModelUsage[.claudeCode] == nil)
+
+    vm.selectDate(nil)
+    #expect(vm.selectedDayModelUsage.isEmpty)
 }
 
 private final class CountingMockProvider: AgentProvider, @unchecked Sendable {

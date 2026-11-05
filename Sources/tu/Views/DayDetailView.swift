@@ -17,13 +17,27 @@ enum DayDetailLayout {
 
     static let columnExtraTrailingPadding: CGFloat = 32
     static let columnSpacing: CGFloat = 10
+    static let breakdownRowHeight: CGFloat = 18
+    static let breakdownSpacing: CGFloat = 2
+    static let agentIconSize: CGFloat = 11
+    static let breakdownIndent: CGFloat = 18
+    static let treeRailColor = Color.secondary.opacity(0.4)
+    // Bound expanded model groups so Hourly and Quota remain visible.
+    static let maxVisibleBreakdownRows = 7
+
+    static func breakdownHeight(rowCount: Int) -> CGFloat {
+        let visibleRows = min(max(rowCount, 1), maxVisibleBreakdownRows)
+        return breakdownRowHeight * CGFloat(visibleRows)
+            + breakdownSpacing * CGFloat(max(visibleRows - 1, 0))
+    }
 }
 
-// Detail panel for the selected heatmap day. Shows totals + per-agent
-// breakdown when filter is .all, otherwise a token-type breakdown.
+// Detail panel for the selected heatmap day. Shows per-agent subtotals with
+// expanded model rows, plus a token-type breakdown for a single agent.
 struct DayDetailView: View {
     let day: WallDay
     let selectedAgent: AgentFilter
+    let modelUsage: [Agent: [ModelUsage]]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -46,26 +60,111 @@ struct DayDetailView: View {
 
             Divider()
 
-            if case .all = selectedAgent, !day.usage.perAgentBreakdown.isEmpty {
-                ForEach(Array(day.usage.perAgentBreakdown.keys.sorted(by: { $0.rawValue < $1.rawValue })), id: \.rawValue) { agent in
-                    if let agentUsage = day.usage.perAgentBreakdown[agent] {
-                        HStack(spacing: 4) {
-                            AgentIconImage(image: AgentIcon.images[agent], sfFallback: agent.icon, size: 11)
-                            Text(agent.displayName)
-                                .font(.system(size: 11))
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .overlay(alignment: .trailing) {
-                            detailColumns(tokens: agentUsage.totalTokens, requests: agentUsage.requestCount, cost: agentUsage.costUSD)
-                        }
-                    }
-                }
-            } else {
+            breakdownScroll
+
+            if case .agent = selectedAgent {
                 tokenBreakdown(day.usage)
+                    .padding(.top, 4)
             }
         }
         .padding(.horizontal, 10).padding(.vertical, 8)
         .background(RoundedRectangle(cornerRadius: 6).fill(.quaternary.opacity(0.5)))
+    }
+
+    private var breakdownRowCount: Int {
+        switch selectedAgent {
+        case .all:
+            day.usage.perAgentBreakdown.keys.reduce(0) { count, agent in
+                count + 1 + (modelUsage[agent]?.count ?? 0)
+            }
+        case .agent(let agent):
+            1 + (modelUsage[agent]?.count ?? 0)
+        }
+    }
+
+    @ViewBuilder
+    private var breakdownScroll: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: DayDetailLayout.breakdownSpacing) {
+                if case .all = selectedAgent {
+                    ForEach(Array(day.usage.perAgentBreakdown.keys.sorted(by: { $0.rawValue < $1.rawValue })), id: \.rawValue) { agent in
+                        if let usage = day.usage.perAgentBreakdown[agent] {
+                            agentGroup(
+                                agent: agent, tokens: usage.totalTokens,
+                                requests: usage.requestCount, cost: usage.costUSD
+                            )
+                        }
+                    }
+                } else if case .agent(let agent) = selectedAgent {
+                    agentGroup(
+                        agent: agent, tokens: day.usage.totalTokens,
+                        requests: day.usage.requestCount, cost: day.usage.costUSD
+                    )
+                }
+            }
+        }
+        .frame(height: DayDetailLayout.breakdownHeight(rowCount: breakdownRowCount))
+    }
+
+    private func agentGroup(agent: Agent, tokens: Int, requests: Int, cost: Double) -> some View {
+        let models = modelUsage[agent] ?? []
+        return VStack(alignment: .leading, spacing: DayDetailLayout.breakdownSpacing) {
+            agentRow(agent: agent, tokens: tokens, requests: requests, cost: cost)
+            ForEach(models, id: \.model) { model in
+                modelRow(model)
+            }
+        }
+        .background(alignment: .topLeading) {
+            if !models.isEmpty {
+                let rowStride = DayDetailLayout.breakdownRowHeight + DayDetailLayout.breakdownSpacing
+                let finalBranchY = DayDetailLayout.breakdownRowHeight + DayDetailLayout.breakdownSpacing
+                    + CGFloat(models.count - 1) * rowStride + DayDetailLayout.breakdownRowHeight / 2
+                let railX = DayDetailLayout.agentIconSize / 2
+                Path { path in
+                    path.move(to: CGPoint(
+                        x: railX,
+                        y: (DayDetailLayout.breakdownRowHeight + DayDetailLayout.agentIconSize) / 2
+                    ))
+                    path.addLine(to: CGPoint(x: railX, y: finalBranchY))
+                }
+                .stroke(DayDetailLayout.treeRailColor, lineWidth: 1)
+            }
+        }
+    }
+
+    private func agentRow(agent: Agent, tokens: Int, requests: Int, cost: Double) -> some View {
+        HStack(spacing: 4) {
+            AgentIconImage(image: AgentIcon.images[agent], sfFallback: agent.icon, size: DayDetailLayout.agentIconSize)
+            Text(agent.displayName)
+                .font(.system(size: 11))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: DayDetailLayout.breakdownRowHeight)
+        .overlay(alignment: .trailing) {
+            detailColumns(tokens: tokens, requests: requests, cost: cost)
+        }
+    }
+
+    private func modelRow(_ model: ModelUsage) -> some View {
+        HStack(spacing: 0) {
+            Path { path in
+                let branchY = DayDetailLayout.breakdownRowHeight / 2
+                path.move(to: CGPoint(x: DayDetailLayout.agentIconSize / 2, y: branchY))
+                path.addLine(to: CGPoint(x: DayDetailLayout.breakdownIndent - 5, y: branchY))
+            }
+            .stroke(DayDetailLayout.treeRailColor, lineWidth: 1)
+            .frame(width: DayDetailLayout.breakdownIndent, height: DayDetailLayout.breakdownRowHeight)
+
+            Text(model.friendlyName)
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: DayDetailLayout.breakdownRowHeight)
+        .overlay(alignment: .trailing) {
+            detailColumns(tokens: model.totalTokens, requests: model.requestCount, cost: model.costUSD)
+        }
     }
 
     private func detailColumnHeaders() -> some View {

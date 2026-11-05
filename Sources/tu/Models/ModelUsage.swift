@@ -8,6 +8,7 @@ struct ModelUsage: Sendable {
     var cacheCreationTokens: Int = 0
     var cacheReadTokens: Int = 0
     var costUSD: Double = 0
+    var requestCount: Int = 0
 
     var friendlyName: String { ModelUsage.friendlyName(model) }
 
