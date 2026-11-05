@@ -7,6 +7,11 @@ struct SessionsForProjectView: View {
     let projectRowCount: Int
     let onBack: () -> Void
 
+    // Session ID of the row whose ID was just copied; drives the transient
+    // "Copied" swap on that row's trailing metrics.
+    @State private var copiedSessionID: String?
+    private static let copiedIndicatorDuration = Duration.seconds(1.2)
+
     // Tooltip date-time uses full year + time; user's local tz since these are
     // session moments, not date-only ISO strings.
     private static let tooltipDateFormatter: DateFormatter = {
@@ -112,16 +117,28 @@ struct SessionsForProjectView: View {
 
             Spacer()
 
-            HStack(spacing: 2) {
-                Text(WallColors.formatCost(session.costUSD))
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 50, alignment: .trailing)
+            if copiedSessionID == session.id {
+                // Same trailing footprint as the cost/tokens pair (50 + 2 + 68)
+                // so the row doesn't shift while the indicator shows.
+                HStack(spacing: 2) {
+                    Image(systemName: "checkmark")
+                    Text("Copied")
+                }
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .frame(width: 120, alignment: .trailing)
+            } else {
+                HStack(spacing: 2) {
+                    Text(WallColors.formatCost(session.costUSD))
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 50, alignment: .trailing)
 
-                Text(WallColors.formatCount(session.totalTokens))
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 68, alignment: .trailing)
+                    Text(WallColors.formatCount(session.totalTokens))
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 68, alignment: .trailing)
+                }
             }
         }
         .padding(.horizontal, 8)
@@ -134,6 +151,13 @@ struct SessionsForProjectView: View {
     private func copySessionId(_ session: SessionSummary) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(session.sessionId, forType: .string)
+
+        copiedSessionID = session.id
+        Task {
+            try? await Task.sleep(for: Self.copiedIndicatorDuration)
+            // Guard against clearing a newer row's indicator.
+            if copiedSessionID == session.id { copiedSessionID = nil }
+        }
     }
 
     private func modelSummaryText(_ session: SessionSummary) -> String {
@@ -156,7 +180,7 @@ struct SessionsForProjectView: View {
         let when = Self.tooltipDateFormatter.string(from: startedDate)
         let title = session.title ?? "Untitled"
         let models = session.models.map(ModelUsage.friendlyName).joined(separator: ", ")
-        return "\(when) · \(title) · \(models) · \(session.projectPath)"
+        return "\(when) · \(title) · \(models) · \(session.projectPath)\nDouble-click to copy session ID"
     }
 
     private static func formatDuration(_ seconds: TimeInterval) -> String {
