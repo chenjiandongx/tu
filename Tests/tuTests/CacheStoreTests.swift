@@ -139,18 +139,90 @@ private func withBundledPricing<T>(_ body: () throws -> T) async rethrows -> T {
     #expect(all.count == 3)
     #expect(all[0].model == "gpt-4.1")
     #expect(all[0].totalTokens == 330)
+    #expect(all[0].requestCount == 1)
     #expect(all[1].model == "claude-opus-4")
     #expect(all[1].totalTokens == 220)
+    #expect(all[1].requestCount == 1)
     #expect(all[2].model == "claude-sonnet-4")
     #expect(all[2].totalTokens == 165)
+    #expect(all[2].requestCount == 2)
 
     // Single agent
     let claude = cache.modelUsage(agent: .claudeCode, dateRange: nil)
     #expect(claude.count == 2)
     #expect(claude[0].model == "claude-opus-4")
     #expect(claude[0].totalTokens == 220)
+    #expect(claude[0].requestCount == 1)
     #expect(claude[1].model == "claude-sonnet-4")
     #expect(claude[1].totalTokens == 165)
+    #expect(claude[1].requestCount == 2)
+}
+
+@Test func testModelUsageByAgentForDate() throws {
+    let cache = CacheStore(dbPath: ":memory:")
+    let messages = [
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-05", hour: 9, sessionId: "s1", projectPath: "/a", model: "claude-sonnet-4",
+            inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "am-d1", filePath: "/f1", timestamp: 0
+        ),
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s2", projectPath: "/a", model: "claude-sonnet-4",
+            inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "am-d2", filePath: "/f1", timestamp: 0
+        ),
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-05", hour: 11, sessionId: "s3", projectPath: "/a", model: "claude-opus-4",
+            inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "am-d3", filePath: "/f1", timestamp: 0
+        ),
+        AssistantMessage(
+            agent: .codex, date: "2026-06-05", hour: 12, sessionId: "s4", projectPath: "/a", model: "claude-sonnet-4",
+            inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "am-d4", filePath: "/f2", timestamp: 0
+        ),
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-06", hour: 9, sessionId: "s5", projectPath: "/a", model: "claude-opus-4",
+            inputTokens: 20, outputTokens: 2, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "am-d5", filePath: "/f3", timestamp: 0
+        )
+    ]
+    cache.insertMessages(messages)
+
+    let all = cache.modelUsageByAgent(date: "2026-06-05", agent: nil)
+    #expect(all.count == 2)
+    let claude = try #require(all[.claudeCode])
+    #expect(claude.count == 2)
+    #expect(claude[0].model == "claude-opus-4")
+    #expect(claude[0].totalTokens == 220)
+    #expect(claude[0].requestCount == 1)
+    #expect(claude[1].model == "claude-sonnet-4")
+    #expect(claude[1].totalTokens == 165)
+    #expect(claude[1].requestCount == 2)
+
+    let prices = PricingEngine.shared.snapshot()
+    let expectedOpusCost = prices["claude-opus-4"]?.cost(input: 200, output: 20, cacheCreation: 0, cacheRead: 0) ?? 0
+    let expectedSonnetCost = prices["claude-sonnet-4"]?.cost(input: 150, output: 15, cacheCreation: 0, cacheRead: 0) ?? 0
+    #expect(claude[0].costUSD == expectedOpusCost)
+    #expect(claude[1].costUSD == expectedSonnetCost)
+
+    // The same normalized model stays separate under each agent.
+    let codex = try #require(all[.codex])
+    #expect(codex.count == 1)
+    #expect(codex[0].model == "claude-sonnet-4")
+    #expect(codex[0].totalTokens == 330)
+    #expect(codex[0].requestCount == 1)
+
+    let codexOnly = cache.modelUsageByAgent(date: "2026-06-05", agent: .codex)
+    #expect(codexOnly.count == 1)
+    #expect(codexOnly[.codex]?.first?.totalTokens == 330)
+    #expect(codexOnly[.claudeCode] == nil)
+
+    let nextDay = cache.modelUsageByAgent(date: "2026-06-06", agent: nil)
+    #expect(nextDay.count == 1)
+    #expect(nextDay[.claudeCode]?.first?.model == "claude-opus-4")
+    #expect(nextDay[.claudeCode]?.first?.totalTokens == 22)
+    #expect(nextDay[.claudeCode]?.first?.requestCount == 1)
 }
 
 @Test func testProjectUsageQuery() async throws {

@@ -277,7 +277,8 @@ extension CacheStore {
             var sql = """
                 SELECT normalized_model,
                        SUM(input_tokens), SUM(output_tokens),
-                       SUM(cache_creation_tokens), SUM(cache_read_tokens)
+                       SUM(cache_creation_tokens), SUM(cache_read_tokens),
+                       COUNT(*)
                 FROM parsed_messages WHERE normalized_model != ''
                 """
             let filter = agentDateRangeFilter(agent: agent, dateRange: dateRange)
@@ -298,6 +299,7 @@ extension CacheStore {
                 let outputTokens = Int(sqlite3_column_int64(stmt, 2))
                 let cacheCreate = Int(sqlite3_column_int64(stmt, 3))
                 let cacheRead = Int(sqlite3_column_int64(stmt, 4))
+                let requestCount = Int(sqlite3_column_int64(stmt, 5))
                 let cost = prices[normalizedModel]?.cost(
                     input: inputTokens, output: outputTokens,
                     cacheCreation: cacheCreate, cacheRead: cacheRead
@@ -309,7 +311,62 @@ extension CacheStore {
                     outputTokens: outputTokens,
                     cacheCreationTokens: cacheCreate,
                     cacheReadTokens: cacheRead,
-                    costUSD: cost
+                    costUSD: cost,
+                    requestCount: requestCount
+                ))
+            }
+            return result
+        }
+    }
+
+    func modelUsageByAgent(date: String, agent: Agent?) -> [Agent: [ModelUsage]] {
+        queue.sync {
+            guard let db else { return [:] }
+
+            var sql = """
+                SELECT agent, normalized_model,
+                       SUM(input_tokens), SUM(output_tokens),
+                       SUM(cache_creation_tokens), SUM(cache_read_tokens),
+                       COUNT(*)
+                FROM parsed_messages WHERE normalized_model != ''
+                """
+            let filter = agentDateRangeFilter(agent: agent, dateRange: (start: date, end: date))
+            sql += filter.fragment
+            sql += """
+                 GROUP BY agent, normalized_model
+                 ORDER BY agent, SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) DESC
+                """
+
+            var stmt: OpaquePointer?
+            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [:] }
+            defer { sqlite3_finalize(stmt) }
+
+            filter.bind(to: stmt)
+
+            let prices = PricingEngine.shared.snapshot()
+            var result: [Agent: [ModelUsage]] = [:]
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                let agentName = String(cString: sqlite3_column_text(stmt, 0))
+                guard let rowAgent = Agent(rawValue: agentName) else { continue }
+                let normalizedModel = String(cString: sqlite3_column_text(stmt, 1))
+                let inputTokens = Int(sqlite3_column_int64(stmt, 2))
+                let outputTokens = Int(sqlite3_column_int64(stmt, 3))
+                let cacheCreate = Int(sqlite3_column_int64(stmt, 4))
+                let cacheRead = Int(sqlite3_column_int64(stmt, 5))
+                let requestCount = Int(sqlite3_column_int64(stmt, 6))
+                let cost = prices[normalizedModel]?.cost(
+                    input: inputTokens, output: outputTokens,
+                    cacheCreation: cacheCreate, cacheRead: cacheRead
+                ) ?? 0
+                result[rowAgent, default: []].append(ModelUsage(
+                    model: normalizedModel,
+                    totalTokens: inputTokens + outputTokens + cacheCreate + cacheRead,
+                    inputTokens: inputTokens,
+                    outputTokens: outputTokens,
+                    cacheCreationTokens: cacheCreate,
+                    cacheReadTokens: cacheRead,
+                    costUSD: cost,
+                    requestCount: requestCount
                 ))
             }
             return result
