@@ -19,6 +19,9 @@ enum DayDetailLayout {
     static let columnSpacing: CGFloat = 10
     static let breakdownRowHeight: CGFloat = 18
     static let breakdownSpacing: CGFloat = 2
+    static let agentIconSize: CGFloat = 11
+    static let breakdownIndent: CGFloat = 18
+    static let treeRailColor = Color.secondary.opacity(0.4)
     // Bound expanded model groups so Hourly and Quota remain visible.
     static let maxVisibleBreakdownRows = 7
 
@@ -104,17 +107,34 @@ struct DayDetailView: View {
     }
 
     private func agentGroup(agent: Agent, tokens: Int, requests: Int, cost: Double) -> some View {
-        VStack(alignment: .leading, spacing: DayDetailLayout.breakdownSpacing) {
+        let models = modelUsage[agent] ?? []
+        return VStack(alignment: .leading, spacing: DayDetailLayout.breakdownSpacing) {
             agentRow(agent: agent, tokens: tokens, requests: requests, cost: cost)
-            ForEach(modelUsage[agent] ?? [], id: \.model) { model in
+            ForEach(models, id: \.model) { model in
                 modelRow(model)
+            }
+        }
+        .background(alignment: .topLeading) {
+            if !models.isEmpty {
+                let rowStride = DayDetailLayout.breakdownRowHeight + DayDetailLayout.breakdownSpacing
+                let finalBranchY = DayDetailLayout.breakdownRowHeight + DayDetailLayout.breakdownSpacing
+                    + CGFloat(models.count - 1) * rowStride + DayDetailLayout.breakdownRowHeight / 2
+                let railX = DayDetailLayout.agentIconSize / 2
+                Path { path in
+                    path.move(to: CGPoint(
+                        x: railX,
+                        y: (DayDetailLayout.breakdownRowHeight + DayDetailLayout.agentIconSize) / 2
+                    ))
+                    path.addLine(to: CGPoint(x: railX, y: finalBranchY))
+                }
+                .stroke(DayDetailLayout.treeRailColor, lineWidth: 1)
             }
         }
     }
 
     private func agentRow(agent: Agent, tokens: Int, requests: Int, cost: Double) -> some View {
         HStack(spacing: 4) {
-            AgentIconImage(image: AgentIcon.images[agent], sfFallback: agent.icon, size: 11)
+            AgentIconImage(image: AgentIcon.images[agent], sfFallback: agent.icon, size: DayDetailLayout.agentIconSize)
             Text(agent.displayName)
                 .font(.system(size: 11))
         }
@@ -126,12 +146,19 @@ struct DayDetailView: View {
     }
 
     private func modelRow(_ model: ModelUsage) -> some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 0) {
+            Path { path in
+                let branchY = DayDetailLayout.breakdownRowHeight / 2
+                path.move(to: CGPoint(x: DayDetailLayout.agentIconSize / 2, y: branchY))
+                path.addLine(to: CGPoint(x: DayDetailLayout.breakdownIndent - 5, y: branchY))
+            }
+            .stroke(DayDetailLayout.treeRailColor, lineWidth: 1)
+            .frame(width: DayDetailLayout.breakdownIndent, height: DayDetailLayout.breakdownRowHeight)
+
             Text(model.friendlyName)
                 .font(.system(size: 10))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-                .padding(.leading, 18)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             detailColumns(tokens: model.totalTokens, requests: model.requestCount, cost: model.costUSD)
