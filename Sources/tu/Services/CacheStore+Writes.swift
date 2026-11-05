@@ -142,7 +142,8 @@ extension CacheStore {
                 if !committed { exec("ROLLBACK") }
             }
 
-            deleteMessages(files: deletedFiles, agent: agent)
+            // Source logs have independent retention policies; forget only their scan
+            // bookkeeping so expired files never erase previously parsed usage.
             deleteFrom(table: "file_scan_log", column: "path", values: deletedFiles, agent: agent)
 
             if fullReplace {
