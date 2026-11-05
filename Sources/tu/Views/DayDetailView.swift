@@ -159,11 +159,12 @@ struct DayDetailView: View {
                 .font(.system(size: 10))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: DayDetailLayout.breakdownRowHeight)
+        .overlay(alignment: .trailing) {
             detailColumns(tokens: model.totalTokens, requests: model.requestCount, cost: model.costUSD)
         }
-        .frame(height: DayDetailLayout.breakdownRowHeight)
     }
 
     private func detailColumnHeaders() -> some View {
