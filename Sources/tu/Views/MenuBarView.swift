@@ -104,7 +104,7 @@ struct MenuBarView: View {
                         set: { vm.changeMetric($0) }
                     )
                 )
-            } else if vm.selectedTab == .project || vm.selectedTab == .model {
+            } else {
                 Text("Time:")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)

@@ -36,9 +36,7 @@ struct GeneralSettings: View {
                 }
             }
         }
-        .onAppear {
-            refreshStatus()
-        }
+        .onAppear(perform: refreshStatus)
     }
 
     private var startupDetail: String {
