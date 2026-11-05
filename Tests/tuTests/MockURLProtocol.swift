@@ -81,3 +81,18 @@ func withTestSerializer<T>(_ body: () async throws -> T) async rethrows -> T {
         throw error
     }
 }
+
+// Pins PricingEngine.shared to the repo-bundled table under the cross-suite
+// gate — the engine otherwise prefers the machine's App Support override,
+// making costUSD assertions host-dependent. Without the gate, parallel suites
+// that reload the shared engine (PricingSyncerTests, PricingEngineTests)
+// can swap the table mid-query and price models at 0.
+func withBundledPricing<T>(_ body: () throws -> T) async rethrows -> T {
+    try await withTestSerializer {
+        let engine = PricingEngine.shared
+        let original = engine.snapshot()
+        defer { engine.reload(original) }
+        engine.reload(PricingEngine.loadBundled())
+        return try body()
+    }
+}

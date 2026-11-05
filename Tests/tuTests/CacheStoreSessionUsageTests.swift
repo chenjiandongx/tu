@@ -158,18 +158,20 @@ private func makeMessage(
     #expect(sessions[0].inputTokens == 200)
 }
 
-@Test func testSessionUsageCostComputedPerRowThenSummed() {
-    let cache = CacheStore(dbPath: ":memory:")
-    cache.insertMessages([
-        makeMessage(sessionId: "cost-1", projectPath: "/alpha", dedupKey: "c1",
-                    inputTokens: 1000, outputTokens: 100, timestamp: 1000)
-    ])
+@Test func testSessionUsageCostComputedPerRowThenSummed() async {
+    await withBundledPricing {
+        let cache = CacheStore(dbPath: ":memory:")
+        cache.insertMessages([
+            makeMessage(sessionId: "cost-1", projectPath: "/alpha", dedupKey: "c1",
+                        inputTokens: 1000, outputTokens: 100, timestamp: 1000)
+        ])
 
-    let sessions = cache.sessionUsage(agent: nil, dateRange: nil, projectPath: "/alpha")
-    #expect(sessions.count == 1)
-    // claude-sonnet-4 rates (Pricing.json): input=3e-6, output=1.5e-5.
-    // expected = 1000 * 3e-6 + 100 * 1.5e-5 = 0.003 + 0.0015 = 0.0045 USD.
-    #expect(abs(sessions[0].costUSD - 0.0045) < 1e-9)
+        let sessions = cache.sessionUsage(agent: nil, dateRange: nil, projectPath: "/alpha")
+        #expect(sessions.count == 1)
+        // claude-sonnet-4 rates (Pricing.json): input=3e-6, output=1.5e-5.
+        // expected = 1000 * 3e-6 + 100 * 1.5e-5 = 0.003 + 0.0015 = 0.0045 USD.
+        #expect(abs(sessions[0].costUSD - 0.0045) < 1e-9)
+    }
 }
 
 @Test func testSessionUsageEmptyTitleStringTreatedAsNil() {

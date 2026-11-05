@@ -25,17 +25,19 @@ private func makeMessage(
     )
 }
 
-@Test func testComputeCostsMatchesExpectedForKnownModel() {
-    let cache = CacheStore(dbPath: ":memory:")
-    cache.insertMessages([makeMessage(
-        date: "2026-06-05", hour: 10, sessionId: "s1", dedupKey: "c1",
-        inputTokens: 1000, outputTokens: 100
-    )])
-    cache.rebuildAggregates(agent: .claudeCode)
+@Test func testComputeCostsMatchesExpectedForKnownModel() async {
+    await withBundledPricing {
+        let cache = CacheStore(dbPath: ":memory:")
+        cache.insertMessages([makeMessage(
+            date: "2026-06-05", hour: 10, sessionId: "s1", dedupKey: "c1",
+            inputTokens: 1000, outputTokens: 100
+        )])
+        cache.rebuildAggregates(agent: .claudeCode)
 
-    // expected = 1000 * 3e-6 + 100 * 1.5e-5 = 0.003 + 0.0015 = 0.0045 USD
-    let cost = cache.dailyUsageWithBreakdown()["2026-06-05"]?.costUSD ?? -1
-    #expect(abs(cost - 0.0045) < 1e-9)
+        // expected = 1000 * 3e-6 + 100 * 1.5e-5 = 0.003 + 0.0015 = 0.0045 USD
+        let cost = cache.dailyUsageWithBreakdown()["2026-06-05"]?.costUSD ?? -1
+        #expect(abs(cost - 0.0045) < 1e-9)
+    }
 }
 
 @Test func testComputeCostsZeroForUnknownModel() {
@@ -51,38 +53,42 @@ private func makeMessage(
     #expect(cost == 0)
 }
 
-@Test func testComputeCostsAggregatesAcrossRows() {
-    let cache = CacheStore(dbPath: ":memory:")
-    cache.insertMessages([
-        makeMessage(date: "2026-06-05", hour: 9, sessionId: "s1", dedupKey: "a1",
-                    inputTokens: 1000),
-        makeMessage(date: "2026-06-05", hour: 10, sessionId: "s2", dedupKey: "a2",
-                    inputTokens: 1000)
-    ])
-    cache.rebuildAggregates(agent: .claudeCode)
+@Test func testComputeCostsAggregatesAcrossRows() async {
+    await withBundledPricing {
+        let cache = CacheStore(dbPath: ":memory:")
+        cache.insertMessages([
+            makeMessage(date: "2026-06-05", hour: 9, sessionId: "s1", dedupKey: "a1",
+                        inputTokens: 1000),
+            makeMessage(date: "2026-06-05", hour: 10, sessionId: "s2", dedupKey: "a2",
+                        inputTokens: 1000)
+        ])
+        cache.rebuildAggregates(agent: .claudeCode)
 
-    // expected = 2000 * 3e-6 = 0.006 USD
-    let cost = cache.dailyUsageWithBreakdown()["2026-06-05"]?.costUSD ?? -1
-    #expect(abs(cost - 0.006) < 1e-9)
+        // expected = 2000 * 3e-6 = 0.006 USD
+        let cost = cache.dailyUsageWithBreakdown()["2026-06-05"]?.costUSD ?? -1
+        #expect(abs(cost - 0.006) < 1e-9)
+    }
 }
 
-@Test func testComputeCostsUsesNormalizedModel() {
-    let cache = CacheStore(dbPath: ":memory:")
-    // All three variants normalize to claude-sonnet-4 (strip date suffix + -latest).
-    cache.insertMessages([
-        makeMessage(date: "2026-06-05", hour: 9, sessionId: "s1", dedupKey: "n1",
-                    inputTokens: 1000),
-        makeMessage(date: "2026-06-05", hour: 10, sessionId: "s2", dedupKey: "n2",
-                    inputTokens: 1000,
-                    model: "claude-sonnet-4-20250514"),
-        makeMessage(date: "2026-06-05", hour: 11, sessionId: "s3", dedupKey: "n3",
-                    inputTokens: 1000,
-                    model: "claude-sonnet-4-latest")
-    ])
-    cache.rebuildAggregates(agent: .claudeCode)
+@Test func testComputeCostsUsesNormalizedModel() async {
+    await withBundledPricing {
+        let cache = CacheStore(dbPath: ":memory:")
+        // All three variants normalize to claude-sonnet-4 (strip date suffix + -latest).
+        cache.insertMessages([
+            makeMessage(date: "2026-06-05", hour: 9, sessionId: "s1", dedupKey: "n1",
+                        inputTokens: 1000),
+            makeMessage(date: "2026-06-05", hour: 10, sessionId: "s2", dedupKey: "n2",
+                        inputTokens: 1000,
+                        model: "claude-sonnet-4-20250514"),
+            makeMessage(date: "2026-06-05", hour: 11, sessionId: "s3", dedupKey: "n3",
+                        inputTokens: 1000,
+                        model: "claude-sonnet-4-latest")
+        ])
+        cache.rebuildAggregates(agent: .claudeCode)
 
-    // Each row contributes 1000 * sonnet4Input = 0.003; three rows → 0.009.
-    // If normalization failed on any row, that row would price at 0.
-    let cost = cache.dailyUsageWithBreakdown()["2026-06-05"]?.costUSD ?? -1
-    #expect(abs(cost - (3000 * sonnet4Input)) < 1e-9)
+        // Each row contributes 1000 * sonnet4Input = 0.003; three rows → 0.009.
+        // If normalization failed on any row, that row would price at 0.
+        let cost = cache.dailyUsageWithBreakdown()["2026-06-05"]?.costUSD ?? -1
+        #expect(abs(cost - (3000 * sonnet4Input)) < 1e-9)
+    }
 }
