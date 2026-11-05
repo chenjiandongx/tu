@@ -41,8 +41,6 @@ struct MenuBarView: View {
                 }
             case .model:
                 ModelListView(stats: vm.modelStats)
-            case .receipt:
-                ReceiptTabContent()
             }
         }
         .padding(16)
@@ -81,18 +79,7 @@ struct MenuBarView: View {
         .labelsHidden()
 
         HStack {
-            if vm.selectedTab == .receipt && vm.availableModels.count > 1 {
-                Text("Models:")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                ModelPicker(
-                    models: vm.availableModels,
-                    selection: Binding(
-                        get: { vm.selectedModels },
-                        set: { vm.changeModels($0) }
-                    )
-                )
-            } else if vm.availableAgents.count > 1 {
+            if vm.availableAgents.count > 1 {
                 Text("Agents:")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
@@ -117,7 +104,7 @@ struct MenuBarView: View {
                         set: { vm.changeMetric($0) }
                     )
                 )
-            } else if vm.selectedTab == .project || vm.selectedTab == .model || vm.selectedTab == .receipt {
+            } else {
                 Text("Time:")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)

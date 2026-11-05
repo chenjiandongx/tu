@@ -108,14 +108,14 @@ private final class EmptyFileProvider: AgentProvider, @unchecked Sendable {
     #expect(codexDay?.usage.inputTokens == 100)
 }
 
-// Pins the invariant: a previously-scanned file that no longer exists on disk
-// must have its parsed_messages and file_scan_log rows removed on refresh.
-@Test @MainActor func testRefreshLocalRemovesRowsForDeletedFiles() async throws {
+// Pins the invariant: upstream session retention must not erase historical usage
+// already parsed into tu's cache.
+@Test @MainActor func testRefreshLocalRetainsUsageForDeletedFiles() async throws {
     let cache = CacheStore(dbPath: ":memory:")
-    let today = daysAgo(0)
+    let historicalDate = daysAgo(90)
     let msg = AssistantMessage(
         agent: .claudeCode,
-        date: today,
+        date: historicalDate,
         hour: 9,
         sessionId: "s1",
         projectPath: "/p",
@@ -139,6 +139,7 @@ private final class EmptyFileProvider: AgentProvider, @unchecked Sendable {
     let vm = WallViewModel(providers: [EmptyFileProvider(agent: .claudeCode)], cache: cache)
     await vm.refreshLocal()
 
-    let day = vm.wallData?.days.first { $0.date == today }
-    #expect(day?.value == nil || day?.value == 0)
+    let day = vm.wallData?.days.first { $0.date == historicalDate }
+    #expect(day?.usage.inputTokens == 100)
+    #expect(cache.modelUsage(agent: .claudeCode, dateRange: nil).first?.inputTokens == 100)
 }

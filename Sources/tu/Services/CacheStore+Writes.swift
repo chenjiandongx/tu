@@ -142,7 +142,8 @@ extension CacheStore {
                 if !committed { exec("ROLLBACK") }
             }
 
-            deleteMessages(files: deletedFiles, agent: agent)
+            // Source logs have independent retention policies; forget only their scan
+            // bookkeeping so expired files never erase previously parsed usage.
             deleteFrom(table: "file_scan_log", column: "path", values: deletedFiles, agent: agent)
 
             if fullReplace {
@@ -153,7 +154,9 @@ extension CacheStore {
                 upsertMessages(newMessages)
             }
 
-            rebuildAggregates(agent: agent)
+            if !changedFiles.isEmpty || !newMessages.isEmpty {
+                rebuildAggregates(agent: agent)
+            }
             markFilesScannedUnlocked(changedFiles, agent: agent)
             try execThrowing("COMMIT")
             committed = true

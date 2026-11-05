@@ -316,30 +316,6 @@ extension CacheStore {
         }
     }
 
-    // MARK: - Available models
-
-    func availableModels() -> [(normalized: String, friendly: String)] {
-        queue.sync {
-            guard self.db != nil else { return [] }
-            let sql = """
-                SELECT normalized_model,
-                       SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens)
-                FROM parsed_messages
-                WHERE normalized_model != ''
-                GROUP BY normalized_model
-                ORDER BY SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) DESC
-                """
-            guard let stmt = prepare(sql) else { return [] }
-            defer { sqlite3_finalize(stmt) }
-            var result: [(String, String)] = []
-            while sqlite3_step(stmt) == SQLITE_ROW {
-                let n = String(cString: sqlite3_column_text(stmt, 0))
-                result.append((n, ModelUsage.friendlyName(n)))
-            }
-            return result
-        }
-    }
-
     // MARK: - Hourly usage read
 
     func hourlyUsage(date: String, agent: Agent?) -> [HourlyUsage] {

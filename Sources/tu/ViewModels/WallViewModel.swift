@@ -28,10 +28,6 @@ final class WallViewModel {
     var drilledProjectPath: String?
     private(set) var sessionsForProject: [SessionSummary] = []
     var hourlyData: [HourlyUsage] = []
-    var receipt: UsageReceipt?
-    // Receipt-tab filters. selectedModels = empty set means "all models".
-    var availableModels: [(normalized: String, friendly: String)] = []
-    var selectedModels: Set<String> = []
 
     // Quota state — separate from token/project/model which derive from cache.db.
     var quotaByAgent: [QuotaAgent: SubscriptionQuota] = [:]
@@ -129,7 +125,6 @@ final class WallViewModel {
 
         cachedDailyRows = nil
         cachedDayCosts = nil
-        availableModels = cache.availableModels()
         rebuildWallData()
         rebuildTabData()
 
@@ -241,11 +236,6 @@ final class WallViewModel {
     func changeTimeRange(_ range: TimeRange) {
         guard range != selectedTimeRange else { return }
         selectedTimeRange = range
-        rebuildTabData()
-    }
-
-    func changeModels(_ models: Set<String>) {
-        selectedModels = models
         rebuildTabData()
     }
 
@@ -390,26 +380,6 @@ final class WallViewModel {
         }
         if selectedTab == .model {
             modelStats = cache.modelUsage(agent: agent, dateRange: bounds)
-        }
-        if selectedTab == .receipt {
-            // Receipt tab scopes by Model picker only — agent filter intentionally
-            // absent so the receipt always spans all CLIs.
-            let modelFilter = selectedModels.isEmpty ? nil : selectedModels
-            receipt = cache.receiptData(dateRange: bounds, models: modelFilter)
-
-            // Drop selected models that have no rows in the current bounds. If
-            // every pick is stale, fall back to "all models" so the receipt
-            // isn't blank.
-            if let filter = modelFilter {
-                let scoped = Set(receipt?.models.map(\.normalizedModel) ?? [])
-                let pruned = filter.intersection(scoped)
-                if pruned != filter {
-                    selectedModels = pruned
-                    if pruned.isEmpty {
-                        receipt = cache.receiptData(dateRange: bounds, models: nil)
-                    }
-                }
-            }
         }
     }
 }

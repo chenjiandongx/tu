@@ -153,46 +153,6 @@ private func withBundledPricing<T>(_ body: () throws -> T) async rethrows -> T {
     #expect(claude[1].totalTokens == 165)
 }
 
-@Test func testReceiptDataKeepsSelectedDateRange() throws {
-    let cache = CacheStore(dbPath: ":memory:")
-    let msg = AssistantMessage(
-        agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "m1",
-        inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
-        dedupKey: "receipt-range-d1", filePath: "/f1", timestamp: 0
-    )
-    try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [msg], agent: .claudeCode, fullReplace: true)
-
-    let receipt = cache.receiptData(dateRange: (start: "2026-06-05", end: "2026-06-06"), models: nil)
-
-    #expect(receipt?.dateRange?.start == "2026-06-05")
-    #expect(receipt?.dateRange?.end == "2026-06-06")
-}
-
-@Test func testReceiptDataCarriesNormalizedModelName() throws {
-    let cache = CacheStore(dbPath: ":memory:")
-    let msgs = [
-        AssistantMessage(
-            agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/a", model: "claude-sonnet-4-20250514",
-            inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
-            dedupKey: "receipt-norm-d1", filePath: "/f1", timestamp: 0
-        ),
-        AssistantMessage(
-            agent: .claudeCode, date: "2026-06-05", hour: 11, sessionId: "s2", projectPath: "/a", model: "claude-sonnet-4-20250514",
-            inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0,
-            dedupKey: "receipt-norm-d2", filePath: "/f1", timestamp: 0
-        )
-    ]
-    try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: msgs, agent: .claudeCode, fullReplace: true)
-
-    let receipt = cache.receiptData(dateRange: (start: "2026-06-05", end: "2026-06-06"), models: nil)
-
-    #expect(receipt?.models.count == 1)
-    // Friendly name and normalized name both carried so the view-model can
-    // prune multi-select picks against the picker's normalized keys.
-    #expect(receipt?.models.first?.modelName == "Sonnet-4")
-    #expect(receipt?.models.first?.normalizedModel == "claude-sonnet-4")
-}
-
 @Test func testProjectUsageQuery() async throws {
     try await withBundledPricing {
         let cache = CacheStore(dbPath: ":memory:")
