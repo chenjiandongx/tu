@@ -192,7 +192,7 @@ struct MenuBarView: View {
             .scrollClipDisabled()
             if let selected = vm.selectedDate,
                let day = data.days.first(where: { $0.date == selected }) {
-                DayDetailView(day: day, selectedAgent: vm.selectedAgent)
+                DayDetailView(day: day, selectedAgent: vm.selectedAgent, modelUsage: vm.selectedDayModelUsage)
                 if !vm.hourlyData.isEmpty {
                     HourlyChartView(data: vm.hourlyData, metric: vm.selectedMetric)
                         .id(vm.selectedDate)
