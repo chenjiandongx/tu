@@ -99,7 +99,7 @@ The badge lives on the Activity tab, above the heatmap.
     </td>
     <td width="50%" align="left" valign="middle">
       <h3>Session</h3>
-      <p>Per-session cost and wall-clock duration. The receipt view your agent CLI never gave you.</p>
+      <p>Per-session cost and wall-clock duration, with drill-down into each project's sessions.</p>
     </td>
   </tr>
   <tr>
@@ -109,50 +109,6 @@ The badge lives on the Activity tab, above the heatmap.
     </td>
     <td width="50%" align="center">
       <a href="docs/images/model.png"><img src="docs/images/model.png" width="400" alt="Model tab" /></a>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <a href="docs/images/receipt.png"><img src="docs/images/receipt.png" width="400" alt="Receipt tab" /></a>
-    </td>
-    <td width="50%" align="left" valign="middle">
-      <h3>Receipt</h3>
-      <p>Your usage rendered as an ASCII receipt with totals, per-model tokens, and cost split for the active window. Export it as a themed PNG for sharing.</p>
-    </td>
-  </tr>
-</table>
-
-## Shareable receipts
-
-The Receipt tab renders the active window as a printable receipt with totals, per-model token attribution, and cost split across input / output / cache. One click turns it into a themed PNG for sharing.
-
-<table>
-  <tr>
-    <td width="33%" align="center">
-      <a href="docs/images/receipts/classic.png"><img src="docs/images/receipts/classic.png" alt="Classic theme" /></a>
-      <br/><sub><b>Classic</b></sub>
-    </td>
-    <td width="33%" align="center">
-      <a href="docs/images/receipts/thermal.png"><img src="docs/images/receipts/thermal.png" alt="Thermal theme" /></a>
-      <br/><sub><b>Thermal</b></sub>
-    </td>
-    <td width="33%" align="center">
-      <a href="docs/images/receipts/trattoria.png"><img src="docs/images/receipts/trattoria.png" alt="Trattoria theme" /></a>
-      <br/><sub><b>Trattoria</b></sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="33%" align="center">
-      <a href="docs/images/receipts/ledger.png"><img src="docs/images/receipts/ledger.png" alt="Ledger theme" /></a>
-      <br/><sub><b>Ledger</b></sub>
-    </td>
-    <td width="33%" align="center">
-      <a href="docs/images/receipts/cyber.png"><img src="docs/images/receipts/cyber.png" alt="Terminal theme" /></a>
-      <br/><sub><b>Terminal</b></sub>
-    </td>
-    <td width="33%" align="center">
-      <a href="docs/images/receipts/telegram.png"><img src="docs/images/receipts/telegram.png" alt="Telegram theme" /></a>
-      <br/><sub><b>Telegram</b></sub>
     </td>
   </tr>
 </table>
