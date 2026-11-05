@@ -141,4 +141,5 @@ private final class EmptyFileProvider: AgentProvider, @unchecked Sendable {
 
     let day = vm.wallData?.days.first { $0.date == historicalDate }
     #expect(day?.usage.inputTokens == 100)
+    #expect(cache.modelUsage(agent: .claudeCode, dateRange: nil).first?.inputTokens == 100)
 }

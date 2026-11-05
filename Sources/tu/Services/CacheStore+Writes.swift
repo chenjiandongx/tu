@@ -154,7 +154,9 @@ extension CacheStore {
                 upsertMessages(newMessages)
             }
 
-            rebuildAggregates(agent: agent)
+            if !changedFiles.isEmpty || !newMessages.isEmpty {
+                rebuildAggregates(agent: agent)
+            }
             markFilesScannedUnlocked(changedFiles, agent: agent)
             try execThrowing("COMMIT")
             committed = true
