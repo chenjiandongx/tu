@@ -133,7 +133,7 @@ struct PricingEngineTests {
         }
     }
 
-    @Test func testAliasResolvesBareNameToVendorKey() async {
+    @Test func testDerivedSuffixResolvesBareNameToVendorKey() async {
         try? await withTestSerializer {
             let engine = PricingEngine.shared
             let original = PricingEngine.loadBundled()
@@ -147,19 +147,32 @@ struct PricingEngineTests {
         }
     }
 
-    @Test func testAliasK2p5ResolvesToKimiK25() async {
+    @Test func testDerivedSuffixResolvesMultiSegmentBareName() async {
         try? await withTestSerializer {
             let engine = PricingEngine.shared
             let original = PricingEngine.loadBundled()
             defer { engine.reload(original) }
 
-            let kimi = ModelPricing(input: 1, output: 2, cacheCreation: 0, cacheRead: 0)
-            engine.reload(["kimi-k2.5": kimi])
-            #expect(engine.pricing(for: "k2p5") == kimi)
+            let pro = ModelPricing(input: 2, output: 10, cacheCreation: 0, cacheRead: 0)
+            engine.reload(["kimi-k3.1-pro": pro, "claude-sonnet-4": ModelPricing(input: 1, output: 1, cacheCreation: 0, cacheRead: 0)])
+            #expect(engine.pricing(for: "k3.1-pro") == pro)
         }
     }
 
-    @Test func testAliasYieldsToRealEntry() async {
+    @Test func testDerivedSuffixAmbiguousStaysUnpriced() async {
+        try? await withTestSerializer {
+            let engine = PricingEngine.shared
+            let original = PricingEngine.loadBundled()
+            defer { engine.reload(original) }
+
+            let a = ModelPricing(input: 1, output: 2, cacheCreation: 0, cacheRead: 0)
+            let b = ModelPricing(input: 3, output: 4, cacheCreation: 0, cacheRead: 0)
+            engine.reload(["kimi-k3": a, "other-k3": b])
+            #expect(engine.pricing(for: "k3") == nil)
+        }
+    }
+
+    @Test func testDerivedSuffixYieldsToRealEntry() async {
         try? await withTestSerializer {
             let engine = PricingEngine.shared
             let original = PricingEngine.loadBundled()
@@ -169,6 +182,31 @@ struct PricingEngineTests {
             let real = ModelPricing(input: 9, output: 9, cacheCreation: 9, cacheRead: 9)
             engine.reload(["kimi-k3": kimi, "k3": real])
             #expect(engine.pricing(for: "k3") == real)
+        }
+    }
+
+    @Test func testExplicitAliasBeatsDerivedSuffix() async {
+        try? await withTestSerializer {
+            let engine = PricingEngine.shared
+            let original = PricingEngine.loadBundled()
+            defer { engine.reload(original) }
+
+            let aliased = ModelPricing(input: 1, output: 2, cacheCreation: 0, cacheRead: 0)
+            let derived = ModelPricing(input: 9, output: 9, cacheCreation: 0, cacheRead: 0)
+            engine.reload(["kimi-k2.5": aliased, "vendor-k2p5": derived])
+            #expect(engine.pricing(for: "k2p5") == aliased)
+        }
+    }
+
+    @Test func testAliasK2p5ResolvesToKimiK25() async {
+        try? await withTestSerializer {
+            let engine = PricingEngine.shared
+            let original = PricingEngine.loadBundled()
+            defer { engine.reload(original) }
+
+            let kimi = ModelPricing(input: 1, output: 2, cacheCreation: 0, cacheRead: 0)
+            engine.reload(["kimi-k2.5": kimi])
+            #expect(engine.pricing(for: "k2p5") == kimi)
         }
     }
 
