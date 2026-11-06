@@ -300,7 +300,8 @@ extension CacheStore {
                 let cacheCreate = Int(sqlite3_column_int64(stmt, 3))
                 let cacheRead = Int(sqlite3_column_int64(stmt, 4))
                 let requestCount = Int(sqlite3_column_int64(stmt, 5))
-                let cost = prices[normalizedModel]?.cost(
+                let price = prices[normalizedModel]
+                let cost = price?.cost(
                     input: inputTokens, output: outputTokens,
                     cacheCreation: cacheCreate, cacheRead: cacheRead
                 ) ?? 0
@@ -312,6 +313,7 @@ extension CacheStore {
                     cacheCreationTokens: cacheCreate,
                     cacheReadTokens: cacheRead,
                     costUSD: cost,
+                    isPriced: price != nil,
                     requestCount: requestCount
                 ))
             }
@@ -354,7 +356,8 @@ extension CacheStore {
                 let cacheCreate = Int(sqlite3_column_int64(stmt, 4))
                 let cacheRead = Int(sqlite3_column_int64(stmt, 5))
                 let requestCount = Int(sqlite3_column_int64(stmt, 6))
-                let cost = prices[normalizedModel]?.cost(
+                let price = prices[normalizedModel]
+                let cost = price?.cost(
                     input: inputTokens, output: outputTokens,
                     cacheCreation: cacheCreate, cacheRead: cacheRead
                 ) ?? 0
@@ -366,6 +369,7 @@ extension CacheStore {
                     cacheCreationTokens: cacheCreate,
                     cacheReadTokens: cacheRead,
                     costUSD: cost,
+                    isPriced: price != nil,
                     requestCount: requestCount
                 ))
             }

@@ -163,7 +163,7 @@ struct DayDetailView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: DayDetailLayout.breakdownRowHeight)
         .overlay(alignment: .trailing) {
-            detailColumns(tokens: model.totalTokens, requests: model.requestCount, cost: model.costUSD)
+            detailColumns(tokens: model.totalTokens, requests: model.requestCount, cost: model.costUSD, unpriced: !model.isPriced)
         }
     }
 
@@ -177,7 +177,7 @@ struct DayDetailView: View {
         .foregroundStyle(.secondary)
     }
 
-    private func detailColumns(tokens: Int, requests: Int, cost: Double) -> some View {
+    private func detailColumns(tokens: Int, requests: Int, cost: Double, unpriced: Bool = false) -> some View {
         HStack(spacing: DayDetailLayout.columnSpacing) {
             colSlot(.tokens) {
                 HStack(spacing: 3) {
@@ -194,7 +194,12 @@ struct DayDetailView: View {
             colSlot(.cost) {
                 HStack(spacing: 3) {
                     Circle().fill(.purple).frame(width: 4, height: 4)
-                    Text(WallColors.formatCost(cost))
+                    if unpriced {
+                        Text("—")
+                            .help("No pricing data for this model")
+                    } else {
+                        Text(WallColors.formatCost(cost))
+                    }
                 }
             }
         }

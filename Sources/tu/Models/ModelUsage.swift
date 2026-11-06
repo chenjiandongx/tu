@@ -8,6 +8,9 @@ struct ModelUsage: Sendable {
     var cacheCreationTokens: Int = 0
     var cacheReadTokens: Int = 0
     var costUSD: Double = 0
+    // False when no pricing could be resolved — the UI shows a marker
+    // instead of a misleading $0.00.
+    var isPriced: Bool = true
     var requestCount: Int = 0
 
     var friendlyName: String { ModelUsage.friendlyName(model) }

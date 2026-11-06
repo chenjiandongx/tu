@@ -113,6 +113,30 @@ final class PricingEngine: Sendable {
             guard result[key] == nil, let pricing = result[normalize(target)] else { continue }
             result[key] = pricing
         }
+        mergeDerivedSuffixes(into: &result)
         return result
+    }
+
+    // Some CLIs log bare names with the vendor prefix elided (Kimi logs
+    // `k3.1-pro`; the catalog key is `kimi-k3.1-pro`). A first-hyphen suffix
+    // of a catalog key inherits its pricing when exactly one key derives it,
+    // so future model releases resolve without new mappings. Ambiguity stays
+    // unpriced rather than risking a wrong match — money must never be wrong,
+    // only visibly missing.
+    private static func mergeDerivedSuffixes(into result: inout [String: ModelPricing]) {
+        var counts = [String: Int]()
+        for key in result.keys {
+            guard let idx = key.firstIndex(of: "-") else { continue }
+            let suffix = String(key[key.index(after: idx)...])
+            guard !suffix.isEmpty else { continue }
+            counts[suffix, default: 0] += 1
+        }
+        // Snapshot keys: the loop inserts entries, mutating iteration in place.
+        for key in Array(result.keys) {
+            guard let idx = key.firstIndex(of: "-") else { continue }
+            let suffix = String(key[key.index(after: idx)...])
+            guard counts[suffix] == 1, result[suffix] == nil else { continue }
+            result[suffix] = result[key]
+        }
     }
 }

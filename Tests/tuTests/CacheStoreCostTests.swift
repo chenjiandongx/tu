@@ -92,3 +92,20 @@ private func makeMessage(
         #expect(abs(cost - (3000 * sonnet4Input)) < 1e-9)
     }
 }
+
+@Test func testModelUsageFlagsUnpricedModels() async {
+    await withBundledPricing {
+        let cache = CacheStore(dbPath: ":memory:")
+        cache.insertMessages([
+            makeMessage(date: "2026-06-05", hour: 10, sessionId: "s1", dedupKey: "p1",
+                        inputTokens: 1000, model: "claude-sonnet-4"),
+            makeMessage(date: "2026-06-05", hour: 11, sessionId: "s1", dedupKey: "p2",
+                        inputTokens: 1000, model: "totally-fake-model-xyz")
+        ])
+        cache.rebuildAggregates(agent: .claudeCode)
+
+        let models = cache.modelUsage(agent: nil, dateRange: nil)
+        #expect(models.first(where: { $0.model == "claude-sonnet-4" })?.isPriced == true)
+        #expect(models.first(where: { $0.model == "totally-fake-model-xyz" })?.isPriced == false)
+    }
+}

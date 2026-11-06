@@ -75,10 +75,18 @@ struct ModelListView: View {
             Spacer()
 
             HStack(spacing: 2) {
-                Text(WallColors.formatCost(model.costUSD))
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 50, alignment: .trailing)
+                if model.isPriced {
+                    Text(WallColors.formatCost(model.costUSD))
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 50, alignment: .trailing)
+                } else {
+                    Text("—")
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.tertiary)
+                        .frame(width: 50, alignment: .trailing)
+                        .help("No pricing data for this model")
+                }
 
                 Text(WallColors.formatCount(model.totalTokens))
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
