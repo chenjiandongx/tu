@@ -17,7 +17,7 @@ enum DayDetailLayout {
         }
     }
 
-    static let columnExtraTrailingPadding: CGFloat = 32
+    static let columnExtraTrailingPadding: CGFloat = 30
     static let columnSpacing: CGFloat = 10
     static let breakdownRowHeight: CGFloat = 18
     static let breakdownSpacing: CGFloat = 2
