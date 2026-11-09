@@ -114,7 +114,7 @@ private func nonExistentCodexArchive() -> URL {
     // files; titles live in ~/.codex/session_index.jsonl as a flat index.
     let sessionId = "019da96f-9d23-7bc3-bbde-b3289f8697e6"
     let indexJSONL = """
-    {"id":"\(sessionId)","thread_name":"撰写项目设计动机与痛点解决方案文档","updated_at":"2026-04-20T05:49:51.854744Z"}
+    {"id":"\(sessionId)","thread_name":"Document the design motivations","updated_at":"2026-04-20T05:49:51.854744Z"}
     """
 
     _ = try writeFile(parent, name: "session_index.jsonl", content: indexJSONL)
@@ -128,7 +128,7 @@ private func nonExistentCodexArchive() -> URL {
     #expect(meta.count == 1)
     #expect(meta[0].sessionId == sessionId)
     #expect(meta[0].agent == .codex)
-    #expect(meta[0].title == "撰写项目设计动机与痛点解决方案文档")
+    #expect(meta[0].title == "Document the design motivations")
     // Microsecond precision (.854744) must parse via ISO8601DateFormatter.withFractionalSeconds.
     #expect(meta[0].capturedAt > 1_770_000_000)
 }
