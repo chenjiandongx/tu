@@ -1,12 +1,12 @@
 import Foundation
 
 enum WallWindow {
-    // 27 columns × 16pt stride + 25pt weekday gutter = 457pt, the widest run
+    // 27 columns × 16pt stride + 28pt weekday gutter = 460pt, the widest run
     // of weeks that fits the 496pt popover's content area.
     static let heatmapWeekCount = 27
 }
 
-/// Builds the 26-week heatmap window, quartile classification, and rolling 30-day summary from cached daily usage.
+/// Builds the 27-week heatmap window, quartile classification, and rolling 30-day summary from cached daily usage.
 struct WallDataBuilder {
     private static let formatter: DateFormatter = {
         let f = DateFormatter()
