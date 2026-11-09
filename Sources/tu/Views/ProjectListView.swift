@@ -77,6 +77,12 @@ struct ProjectListView: View {
 
             Spacer()
 
+            // Leading of the value block, not trailing: past the tokens
+            // column it shifted every row's values off the header alignment.
+            Image(systemName: "chevron.right")
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+
             HStack(spacing: 2) {
                 Text(WallColors.formatAmount(project.costUSD))
                     .font(.system(size: 11, design: .monospaced))
@@ -88,10 +94,6 @@ struct ProjectListView: View {
                     .foregroundStyle(.secondary)
                     .frame(width: 68, alignment: .trailing)
             }
-
-            Image(systemName: "chevron.right")
-                .font(.system(size: 10))
-                .foregroundStyle(.secondary)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
