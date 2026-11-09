@@ -201,7 +201,7 @@ struct DayDetailView: View {
             colSlot(.cacheRate) {
                 HStack(spacing: 3) {
                     Circle().fill(.orange).frame(width: 4, height: 4)
-                    Text(formatHitRate(cacheRate))
+                    Text(WallColors.formatHitRate(cacheRate))
                 }
             }
             colSlot(.requests) {
@@ -223,11 +223,6 @@ struct DayDetailView: View {
             }
         }
         .font(.system(size: 11, weight: .medium, design: .monospaced))
-    }
-
-    private func formatHitRate(_ rate: Double?) -> String {
-        guard let rate else { return "—" }
-        return String(format: "%.2f%%", rate * 100)
     }
 
     // Hidden header-sized slot keeps columns aligned with detailColumnHeaders

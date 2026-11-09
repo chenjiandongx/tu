@@ -88,6 +88,12 @@ struct ModelListView: View {
                         .help("No pricing data for this model")
                 }
 
+                Text(WallColors.formatHitRate(model.cacheHitRate))
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 50, alignment: .trailing)
+                    .help("Cache hit rate: cache reads over all prompt tokens")
+
                 Text(WallColors.formatCount(model.totalTokens))
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
                     .foregroundStyle(.secondary)
