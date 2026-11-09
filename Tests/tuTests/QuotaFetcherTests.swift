@@ -129,7 +129,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func claudeMissingCredentialsFileIsNotFound() async {
-        try await withTestSerializer {
+        await withTestSerializer {
             let fetcher = ClaudeQuotaFetcher(
                 credentialsPath: URL(fileURLWithPath: "/nonexistent/claude.json"),
                 apiClient: APIClient(session: makeStubbedSession()),
@@ -349,7 +349,7 @@ struct QuotaFetcherTests {
     // MARK: - GLM
 
     @Test func glmNoCredentialsReturnsNotFound() async {
-        try await withTestSerializer {
+        await withTestSerializer {
             unsetenv("ZHIPU_API_KEY")
             unsetenv("ZAI_API_KEY")
             let store = OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json"))
@@ -363,7 +363,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func glmSingleTierResponse() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             setenv("ZAI_API_KEY", "test-key", 1)
             defer { unsetenv("ZAI_API_KEY") }
 
@@ -391,7 +391,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func glmTwoTierResponseSortsByResetTime() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             setenv("ZAI_API_KEY", "test-key", 1)
             defer { unsetenv("ZAI_API_KEY") }
 
@@ -420,7 +420,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func glmBusinessErrorPopulatedFromMsg() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             setenv("ZAI_API_KEY", "test-key", 1)
             defer { unsetenv("ZAI_API_KEY") }
 
@@ -443,7 +443,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func glmHTTP401TriggersFallbackToSecondHost() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             setenv("ZAI_API_KEY", "test-key", 1)
             defer { unsetenv("ZAI_API_KEY") }
 
@@ -472,7 +472,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func glmBothHostsFailReturnsAuthErrorFirst() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             setenv("ZAI_API_KEY", "test-key", 1)
             defer { unsetenv("ZAI_API_KEY") }
 
@@ -495,7 +495,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func glmNonFallbackErrorReturnsImmediately() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             // 404 is NOT a fallback trigger per the plan — only 401/403, 5xx, network,
             // or auth-keyword business errors. So the second host isn't tried.
             setenv("ZAI_API_KEY", "test-key", 1)
@@ -526,7 +526,7 @@ struct QuotaFetcherTests {
     // decimal strings, the long window lives under `usages` with used_ratio,
     // and detail.resetTime carries fractional seconds.
     @Test func kimiParsesTwoTiers() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             setenv("KIMI_API_KEY", "test-key", 1)
             defer { unsetenv("KIMI_API_KEY") }
 
@@ -563,7 +563,7 @@ struct QuotaFetcherTests {
 
     // Pre-`usages` shape: limits[].detail + top-level `usage`, string counters.
     @Test func kimiLegacyShapeParsesViaFallback() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             setenv("KIMI_API_KEY", "test-key", 1)
             defer { unsetenv("KIMI_API_KEY") }
 
@@ -595,7 +595,7 @@ struct QuotaFetcherTests {
     // A fresh 5h window may come back as a limits row with only the window
     // descriptor; usages.limit_5h still carries the ratio.
     @Test func kimiFreshWindowWithoutDetail() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             setenv("KIMI_API_KEY", "test-key", 1)
             defer { unsetenv("KIMI_API_KEY") }
 
@@ -691,7 +691,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func kimiNoCredentialsReturnsNotFound() async {
-        try await withTestSerializer {
+        await withTestSerializer {
             unsetenv("MOONSHOT_API_KEY")
             unsetenv("KIMI_API_KEY")
             let store = OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json"))
@@ -707,7 +707,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func kimiHTTP401ReturnsExpired() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             setenv("KIMI_API_KEY", "test-key", 1)
             defer { unsetenv("KIMI_API_KEY") }
 
@@ -730,7 +730,7 @@ struct QuotaFetcherTests {
     // MARK: - MiniMax
 
     @Test func minimaxParsesGeneralModelAndSkipsVideo() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             let fetcher = MiniMaxQuotaFetcher(
                 apiClient: APIClient(session: makeStubbedSession()),
                 env: { "test-key" }
@@ -756,7 +756,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func minimaxNullModelRemainsReturnsEmpty() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             let fetcher = MiniMaxQuotaFetcher(
                 apiClient: APIClient(session: makeStubbedSession()),
                 env: { "test-key" }
@@ -775,7 +775,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func minimaxMissingModelRemainsKey() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             let fetcher = MiniMaxQuotaFetcher(
                 apiClient: APIClient(session: makeStubbedSession()),
                 env: { "test-key" }
@@ -794,7 +794,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func minimaxWeeklyStatusThreeSkipsWeeklyTier() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             let fetcher = MiniMaxQuotaFetcher(
                 apiClient: APIClient(session: makeStubbedSession()),
                 env: { "test-key" }
@@ -815,7 +815,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func minimaxWeeklyStatusOneButNullRemaining() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             let fetcher = MiniMaxQuotaFetcher(
                 apiClient: APIClient(session: makeStubbedSession()),
                 env: { "test-key" }
@@ -835,7 +835,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func minimaxWeeklyStatusTwoSkipsWeeklyTier() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             let fetcher = MiniMaxQuotaFetcher(
                 apiClient: APIClient(session: makeStubbedSession()),
                 env: { "test-key" }
@@ -855,7 +855,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func minimaxEmptyModelRemainsArray() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             let fetcher = MiniMaxQuotaFetcher(
                 apiClient: APIClient(session: makeStubbedSession()),
                 env: { "test-key" }
@@ -874,7 +874,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func minimaxNoAPIKeyReturnsNotFound() async {
-        try await withTestSerializer {
+        await withTestSerializer {
             let fetcher = MiniMaxQuotaFetcher(
                 apiClient: APIClient(session: makeStubbedSession()),
                 env: { nil }
@@ -885,7 +885,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func minimaxHTTP401ReturnsExpired() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             let fetcher = MiniMaxQuotaFetcher(
                 apiClient: APIClient(session: makeStubbedSession()),
                 env: { "test-key" }

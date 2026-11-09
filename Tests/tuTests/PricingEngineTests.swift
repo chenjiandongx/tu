@@ -31,7 +31,7 @@ struct PricingEngineTests {
     }
 
     @Test func testKnownModelPricing() async {
-        try? await withTestSerializer {
+        await withTestSerializer {
             let p = PricingEngine.shared.pricing(for: "claude-sonnet-4")
             #expect(p != nil)
             #expect(p!.input > 0)
@@ -40,14 +40,14 @@ struct PricingEngineTests {
     }
 
     @Test func testUnknownModelReturnsNil() async {
-        try? await withTestSerializer {
+        await withTestSerializer {
             let p = PricingEngine.shared.pricing(for: "totally-fake-model-xyz")
             #expect(p == nil)
         }
     }
 
     @Test func testCostCalculation() async {
-        try? await withTestSerializer {
+        await withTestSerializer {
             let cost = PricingEngine.shared.cost(
                 input: 1_000_000, output: 1_000_000,
                 cacheCreation: 0, cacheRead: 0,
@@ -61,7 +61,7 @@ struct PricingEngineTests {
     }
 
     @Test func testCostUnknownModel() async {
-        try? await withTestSerializer {
+        await withTestSerializer {
             let cost = PricingEngine.shared.cost(
                 input: 1_000_000, output: 1_000_000,
                 cacheCreation: 0, cacheRead: 0,
@@ -72,7 +72,7 @@ struct PricingEngineTests {
     }
 
     @Test func testReloadSwapsTableUnderLock() async {
-        try? await withTestSerializer {
+        await withTestSerializer {
             let engine = PricingEngine.shared
             let original = PricingEngine.loadBundled()
             defer { engine.reload(original) }
@@ -85,7 +85,7 @@ struct PricingEngineTests {
     }
 
     @Test func testReloadNormalizesKeys() async {
-        try? await withTestSerializer {
+        await withTestSerializer {
             let engine = PricingEngine.shared
             let original = PricingEngine.loadBundled()
             defer { engine.reload(original) }
@@ -96,7 +96,7 @@ struct PricingEngineTests {
     }
 
     @Test func testMatchesReturnsTrueForIdenticalTable() async {
-        try? await withTestSerializer {
+        await withTestSerializer {
             let engine = PricingEngine.shared
             let original = PricingEngine.loadBundled()
             defer { engine.reload(original) }
@@ -108,7 +108,7 @@ struct PricingEngineTests {
     }
 
     @Test func testMatchesReturnsFalseForDifferentTable() async {
-        try? await withTestSerializer {
+        await withTestSerializer {
             let engine = PricingEngine.shared
             let original = PricingEngine.loadBundled()
             defer { engine.reload(original) }
@@ -120,7 +120,7 @@ struct PricingEngineTests {
     }
 
     @Test func testMatchesNormalizesKeysBeforeComparing() async {
-        try? await withTestSerializer {
+        await withTestSerializer {
             let engine = PricingEngine.shared
             let original = PricingEngine.loadBundled()
             defer { engine.reload(original) }
@@ -134,7 +134,7 @@ struct PricingEngineTests {
     }
 
     @Test func testDerivedSuffixResolvesBareNameToVendorKey() async {
-        try? await withTestSerializer {
+        await withTestSerializer {
             let engine = PricingEngine.shared
             let original = PricingEngine.loadBundled()
             defer { engine.reload(original) }
@@ -148,7 +148,7 @@ struct PricingEngineTests {
     }
 
     @Test func testDerivedSuffixResolvesMultiSegmentBareName() async {
-        try? await withTestSerializer {
+        await withTestSerializer {
             let engine = PricingEngine.shared
             let original = PricingEngine.loadBundled()
             defer { engine.reload(original) }
@@ -160,7 +160,7 @@ struct PricingEngineTests {
     }
 
     @Test func testDerivedSuffixAmbiguousStaysUnpriced() async {
-        try? await withTestSerializer {
+        await withTestSerializer {
             let engine = PricingEngine.shared
             let original = PricingEngine.loadBundled()
             defer { engine.reload(original) }
@@ -173,7 +173,7 @@ struct PricingEngineTests {
     }
 
     @Test func testDerivedSuffixYieldsToRealEntry() async {
-        try? await withTestSerializer {
+        await withTestSerializer {
             let engine = PricingEngine.shared
             let original = PricingEngine.loadBundled()
             defer { engine.reload(original) }
@@ -186,7 +186,7 @@ struct PricingEngineTests {
     }
 
     @Test func testExplicitAliasBeatsDerivedSuffix() async {
-        try? await withTestSerializer {
+        await withTestSerializer {
             let engine = PricingEngine.shared
             let original = PricingEngine.loadBundled()
             defer { engine.reload(original) }
@@ -199,7 +199,7 @@ struct PricingEngineTests {
     }
 
     @Test func testAliasK2p5ResolvesToKimiK25() async {
-        try? await withTestSerializer {
+        await withTestSerializer {
             let engine = PricingEngine.shared
             let original = PricingEngine.loadBundled()
             defer { engine.reload(original) }
@@ -211,7 +211,7 @@ struct PricingEngineTests {
     }
 
     @Test func testAliasAbsentWhenTargetMissing() async {
-        try? await withTestSerializer {
+        await withTestSerializer {
             let engine = PricingEngine.shared
             let original = PricingEngine.loadBundled()
             defer { engine.reload(original) }
@@ -222,7 +222,7 @@ struct PricingEngineTests {
     }
 
     @Test func testConcurrentReadsAreSafe() async {
-        try? await withTestSerializer {
+        await withTestSerializer {
             let engine = PricingEngine.shared
             await withTaskGroup(of: Void.self) { group in
                 for _ in 0..<200 {
