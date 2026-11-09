@@ -42,9 +42,8 @@ struct ListColumnHeader: View {
                     .foregroundStyle(.secondary)
                     .frame(width: 68, alignment: .trailing)
 
-                if trailingSlotWidth > 0 {
-                    Color.clear.frame(width: trailingSlotWidth)
-                }
+                // Zero-width no-op when unset.
+                Color.clear.frame(width: trailingSlotWidth)
             }
         }
         .padding(.horizontal, 8)

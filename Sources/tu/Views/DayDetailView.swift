@@ -2,10 +2,10 @@ import SwiftUI
 
 enum DayDetailLayout {
     // Fixed right-aligned columns (the ModelListView pattern): each width
-    // covers the widest realistic value plus its dot at monospaced 11pt, so
-    // gaps stay a uniform `columnSpacing` and the last column hugs the row
-    // edge. Header-width-driven slot sizing replaced — it ragged the gaps
-    // once "Cache(%)" outgrew its values.
+    // covers the widest realistic value at monospaced 11pt, so gaps stay a
+    // uniform `columnSpacing` and the last column hugs the row edge.
+    // Header-width-driven slot sizing replaced — it ragged the gaps once
+    // "Cache(%)" outgrew its values.
     enum Column {
         case tokens
         case cacheRate
@@ -23,10 +23,10 @@ enum DayDetailLayout {
 
         var width: CGFloat {
             switch self {
-            case .tokens: 60  // "9.99M" + dot
+            case .tokens: 60  // "9.99M"
             case .cacheRate: 58  // "Cache(%)" header is the widest occupant
-            case .requests: 44  // "9999" + dot
-            case .cost: 58  // "$999.99" + dot
+            case .requests: 44  // "9999"
+            case .cost: 58  // "1234.56"
             }
         }
     }
