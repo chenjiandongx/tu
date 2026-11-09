@@ -1005,7 +1005,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func openCodeNoCredentialsReturnsNotFound() async {
-        try await withTestSerializer {
+        await withTestSerializer {
             unsetenv("OPENCODE_API_KEY")
             let quota = await makeOpenCodeFetcher().fetch()
             #expect(quota.credentialStatus == .notFound)
