@@ -10,7 +10,7 @@ enum DayDetailLayout {
         var title: String {
             switch self {
             case .tokens: "Tokens"
-            case .cacheRate: "Cache"
+            case .cacheRate: "Cache(%)"
             case .requests: "Reqs"
             case .cost: "Cost"
             }

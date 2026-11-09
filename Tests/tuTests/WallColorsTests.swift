@@ -40,9 +40,9 @@ import Testing
 }
 
 @Test func testFormatHitRate() {
-    #expect(WallColors.formatHitRate(0.9498) == "94.98%")
-    #expect(WallColors.formatHitRate(1.0) == "100.00%")
-    #expect(WallColors.formatHitRate(0) == "0.00%")
+    #expect(WallColors.formatHitRate(0.9498) == "94.98")
+    #expect(WallColors.formatHitRate(1.0) == "100.00")
+    #expect(WallColors.formatHitRate(0) == "0.00")
 }
 
 @Test func testFormatHitRateNilRendersEmDash() {

@@ -40,10 +40,11 @@ enum WallColors {
         String(format: "$%.2f", usd)
     }
 
-    // Nil (no prompt tokens) renders as an em dash.
+    // Nil (no prompt tokens) renders as an em dash. Bare percentage points —
+    // the column headers carry the (%) unit.
     static func formatHitRate(_ rate: Double?) -> String {
         guard let rate else { return "—" }
-        return String(format: "%.2f%%", rate * 100)
+        return String(format: "%.2f", rate * 100)
     }
 
     static func formatTooltipDate(_ isoDate: String) -> String {

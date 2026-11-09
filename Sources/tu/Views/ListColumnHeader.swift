@@ -24,7 +24,7 @@ struct ListColumnHeader: View {
                     .frame(width: 50, alignment: .trailing)
 
                 if showsCacheRate {
-                    Text("Cache")
+                    Text("Cache(%)")
                         .font(.system(size: 11, weight: .regular))
                         .foregroundStyle(.secondary)
                         .frame(width: 50, alignment: .trailing)
