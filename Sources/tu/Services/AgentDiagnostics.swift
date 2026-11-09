@@ -370,6 +370,14 @@ struct AgentDiagnosticsService: Sendable {
                 executableName: "opencode",
                 sessionsLocation: OpenCodeProvider.dataBaseURL(environment: env, homeDirectory: home)
                     .appendingPathComponent("opencode.db")
+            ),
+            // The kimi binary installs to ~/.kimi-code/bin/kimi and is often
+            // not on PATH, so the version probe may report "CLI not found"
+            // while session parsing works.
+            Definition(
+                agent: .kimiCode,
+                executableName: "kimi",
+                sessionsLocation: home.appendingPathComponent(".kimi-code/sessions")
             )
         ]
     }
