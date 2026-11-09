@@ -3,12 +3,14 @@ import SwiftUI
 enum DayDetailLayout {
     enum Column {
         case tokens
+        case cacheRate
         case requests
         case cost
 
         var title: String {
             switch self {
             case .tokens: "Tokens"
+            case .cacheRate: "Cache"
             case .requests: "Reqs"
             case .cost: "Cost"
             }
@@ -55,7 +57,10 @@ struct DayDetailView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .trailing) {
-                detailColumns(tokens: day.usage.totalTokens, requests: day.usage.requestCount, cost: day.usage.costUSD)
+                detailColumns(
+                    tokens: day.usage.totalTokens, cacheRate: day.usage.cacheHitRate,
+                    requests: day.usage.requestCount, cost: day.usage.costUSD
+                )
             }
 
             Divider()
@@ -91,6 +96,7 @@ struct DayDetailView: View {
                         if let usage = day.usage.perAgentBreakdown[agent] {
                             agentGroup(
                                 agent: agent, tokens: usage.totalTokens,
+                                cacheRate: usage.cacheHitRate,
                                 requests: usage.requestCount, cost: usage.costUSD
                             )
                         }
@@ -98,6 +104,7 @@ struct DayDetailView: View {
                 } else if case .agent(let agent) = selectedAgent {
                     agentGroup(
                         agent: agent, tokens: day.usage.totalTokens,
+                        cacheRate: day.usage.cacheHitRate,
                         requests: day.usage.requestCount, cost: day.usage.costUSD
                     )
                 }
@@ -106,10 +113,10 @@ struct DayDetailView: View {
         .frame(height: DayDetailLayout.breakdownHeight(rowCount: breakdownRowCount))
     }
 
-    private func agentGroup(agent: Agent, tokens: Int, requests: Int, cost: Double) -> some View {
+    private func agentGroup(agent: Agent, tokens: Int, cacheRate: Double?, requests: Int, cost: Double) -> some View {
         let models = modelUsage[agent] ?? []
         return VStack(alignment: .leading, spacing: DayDetailLayout.breakdownSpacing) {
-            agentRow(agent: agent, tokens: tokens, requests: requests, cost: cost)
+            agentRow(agent: agent, tokens: tokens, cacheRate: cacheRate, requests: requests, cost: cost)
             ForEach(models, id: \.model) { model in
                 modelRow(model)
             }
@@ -132,7 +139,7 @@ struct DayDetailView: View {
         }
     }
 
-    private func agentRow(agent: Agent, tokens: Int, requests: Int, cost: Double) -> some View {
+    private func agentRow(agent: Agent, tokens: Int, cacheRate: Double?, requests: Int, cost: Double) -> some View {
         HStack(spacing: 4) {
             AgentIconImage(image: AgentIcon.images[agent], sfFallback: agent.icon, size: DayDetailLayout.agentIconSize)
             Text(agent.displayName)
@@ -141,7 +148,7 @@ struct DayDetailView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: DayDetailLayout.breakdownRowHeight)
         .overlay(alignment: .trailing) {
-            detailColumns(tokens: tokens, requests: requests, cost: cost)
+            detailColumns(tokens: tokens, cacheRate: cacheRate, requests: requests, cost: cost)
         }
     }
 
@@ -163,13 +170,17 @@ struct DayDetailView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: DayDetailLayout.breakdownRowHeight)
         .overlay(alignment: .trailing) {
-            detailColumns(tokens: model.totalTokens, requests: model.requestCount, cost: model.costUSD, unpriced: !model.isPriced)
+            detailColumns(
+                tokens: model.totalTokens, cacheRate: model.cacheHitRate,
+                requests: model.requestCount, cost: model.costUSD, unpriced: !model.isPriced
+            )
         }
     }
 
     private func detailColumnHeaders() -> some View {
         HStack(spacing: DayDetailLayout.columnSpacing) {
             colSlot(.tokens) { Text(DayDetailLayout.Column.tokens.title) }
+            colSlot(.cacheRate) { Text(DayDetailLayout.Column.cacheRate.title) }
             colSlot(.requests) { Text(DayDetailLayout.Column.requests.title) }
             colSlot(.cost) { Text(DayDetailLayout.Column.cost.title) }
         }
@@ -177,12 +188,20 @@ struct DayDetailView: View {
         .foregroundStyle(.secondary)
     }
 
-    private func detailColumns(tokens: Int, requests: Int, cost: Double, unpriced: Bool = false) -> some View {
+    private func detailColumns(
+        tokens: Int, cacheRate: Double?, requests: Int, cost: Double, unpriced: Bool = false
+    ) -> some View {
         HStack(spacing: DayDetailLayout.columnSpacing) {
             colSlot(.tokens) {
                 HStack(spacing: 3) {
                     Circle().fill(.teal).frame(width: 4, height: 4)
                     Text(WallColors.formatCount(tokens))
+                }
+            }
+            colSlot(.cacheRate) {
+                HStack(spacing: 3) {
+                    Circle().fill(.orange).frame(width: 4, height: 4)
+                    Text(formatHitRate(cacheRate))
                 }
             }
             colSlot(.requests) {
@@ -204,6 +223,11 @@ struct DayDetailView: View {
             }
         }
         .font(.system(size: 11, weight: .medium, design: .monospaced))
+    }
+
+    private func formatHitRate(_ rate: Double?) -> String {
+        guard let rate else { return "—" }
+        return "\(Int((rate * 100).rounded()))%"
     }
 
     // Hidden header-sized slot keeps columns aligned with detailColumnHeaders
