@@ -48,6 +48,41 @@ struct KimiCodeProvider: AgentProvider {
         }
         return results
     }
+
+    func enumerateSessionMetaFiles() -> [(path: String, mtime: Int)] {
+        let fm = FileManager.default
+        guard let workspaceDirs = try? fm.contentsOfDirectory(at: sessionsBaseURL, includingPropertiesForKeys: nil) else { return [] }
+        var results: [(path: String, mtime: Int)] = []
+        for workspace in workspaceDirs where workspace.hasDirectoryPath {
+            guard let sessionDirs = try? fm.contentsOfDirectory(at: workspace, includingPropertiesForKeys: nil) else { continue }
+            for session in sessionDirs where session.hasDirectoryPath {
+                let stateURL = session.appendingPathComponent("state.json")
+                if fm.fileExists(atPath: stateURL.path) {
+                    results.append((path: stateURL.path, mtime: stateURL.fileMtime))
+                }
+            }
+        }
+        return results
+    }
+
+    // The default parseFilesAndMeta passes messageFiles + metadataFiles here;
+    // the extension filter keeps the interleaved wire.jsonl paths out.
+    func parseSessionMeta(_ files: [(path: String, mtime: Int)]) async throws -> [SessionMeta] {
+        var results: [SessionMeta] = []
+        await withTaskGroup(of: SessionMeta?.self) { group in
+            for file in files where URL(fileURLWithPath: file.path).pathExtension == "json" {
+                let path = file.path
+                let mtime = TimeInterval(file.mtime)
+                group.addTask {
+                    SessionMetaScanner.scan(URL(fileURLWithPath: path), fileMtime: mtime)
+                }
+            }
+            for await meta in group {
+                if let meta { results.append(meta) }
+            }
+        }
+        return results
+    }
 }
 
 private enum FileParser {
@@ -128,5 +163,21 @@ private enum FileParser {
         if let ts = value as? Int { return String(ts) }
         if let ts = value as? String { return ts }
         return ""
+    }
+}
+
+private enum SessionMetaScanner {
+    static func scan(_ url: URL, fileMtime: TimeInterval) -> SessionMeta? {
+        guard let data = try? Data(contentsOf: url),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let title = json["title"] as? String, !title.isEmpty
+        else { return nil }
+        // Strip the session_ prefix the same way FileParser does so titles
+        // join against message rows on the bare session id.
+        let rawId = json["id"] as? String ?? url.deletingLastPathComponent().lastPathComponent
+        let sessionId = rawId.hasPrefix("session_") ? String(rawId.dropFirst("session_".count)) : rawId
+        // updatedAt is epoch ms; file mtime (seconds) is the fallback when absent.
+        let capturedAt = (json["updatedAt"] as? Double).map { $0 / 1000 } ?? fileMtime
+        return SessionMeta(sessionId: sessionId, agent: .kimiCode, title: title, capturedAt: capturedAt)
     }
 }

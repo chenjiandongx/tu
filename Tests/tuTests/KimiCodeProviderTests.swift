@@ -136,3 +136,66 @@ private func usageLine(model: String, input: Int, output: Int, cacheRead: Int? =
     #expect(!provider.isAvailable)
     #expect(provider.enumerateFiles().isEmpty)
 }
+
+@Test func testKimiCodeParsesSessionTitles() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    try makeKimiSession(
+        at: dir, sessionId: "session_titled",
+        stateJSON: #"{"id":"session_titled","cwd":"/repos/a","title":"Refactor the parser loop","updatedAt":1793454123897}"#,
+        wireLines: []
+    )
+    try makeKimiSession(
+        at: dir, sessionId: "session_untitled",
+        stateJSON: #"{"id":"session_untitled","cwd":"/repos/a","updatedAt":1793454123897}"#,
+        wireLines: []
+    )
+
+    let provider = KimiCodeProvider(sessionsBaseURL: dir)
+    let metas = try await provider.parseSessionMeta(provider.enumerateSessionMetaFiles())
+
+    #expect(metas.count == 1)
+    let meta = metas[0]
+    #expect(meta.sessionId == "titled")
+    #expect(meta.agent == .kimiCode)
+    #expect(meta.title == "Refactor the parser loop")
+    #expect(meta.capturedAt == 1_793_454_123.897)
+}
+
+@Test func testKimiCodeSessionTitleFallsBackToMtime() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    try makeKimiSession(
+        at: dir, sessionId: "session_noUpdatedAt",
+        stateJSON: #"{"id":"session_noUpdatedAt","cwd":"/repos/a","title":"old session"}"#,
+        wireLines: []
+    )
+
+    let provider = KimiCodeProvider(sessionsBaseURL: dir)
+    let files = provider.enumerateSessionMetaFiles()
+    #expect(files.count == 1)
+    let metas = try await provider.parseSessionMeta(files)
+    #expect(metas.count == 1)
+    #expect(metas[0].capturedAt == TimeInterval(files[0].mtime))
+}
+
+@Test func testKimiCodeSessionMetaIgnoresWireFiles() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    try makeKimiSession(
+        at: dir, sessionId: "session_aaaa",
+        stateJSON: #"{"id":"session_aaaa","title":"t"}"#,
+        wireLines: [usageLine(model: "kimi-code/k3", input: 10, output: 1, time: 1_780_651_200_000)]
+    )
+
+    let provider = KimiCodeProvider(sessionsBaseURL: dir)
+    // Mirror the default parseFilesAndMeta call shape: wire paths + meta paths mixed.
+    let mixed = provider.enumerateFiles() + provider.enumerateSessionMetaFiles()
+    let metas = try await provider.parseSessionMeta(mixed)
+
+    #expect(metas.count == 1)
+    #expect(metas[0].title == "t")
+}
