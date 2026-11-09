@@ -129,7 +129,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func claudeMissingCredentialsFileIsNotFound() async {
-        try await withTestSerializer {
+        await withTestSerializer {
             let fetcher = ClaudeQuotaFetcher(
                 credentialsPath: URL(fileURLWithPath: "/nonexistent/claude.json"),
                 apiClient: APIClient(session: makeStubbedSession()),
@@ -349,7 +349,7 @@ struct QuotaFetcherTests {
     // MARK: - GLM
 
     @Test func glmNoCredentialsReturnsNotFound() async {
-        try await withTestSerializer {
+        await withTestSerializer {
             unsetenv("ZHIPU_API_KEY")
             unsetenv("ZAI_API_KEY")
             let store = OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json"))
@@ -363,7 +363,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func glmSingleTierResponse() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             setenv("ZAI_API_KEY", "test-key", 1)
             defer { unsetenv("ZAI_API_KEY") }
 
@@ -391,7 +391,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func glmTwoTierResponseSortsByResetTime() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             setenv("ZAI_API_KEY", "test-key", 1)
             defer { unsetenv("ZAI_API_KEY") }
 
@@ -420,7 +420,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func glmBusinessErrorPopulatedFromMsg() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             setenv("ZAI_API_KEY", "test-key", 1)
             defer { unsetenv("ZAI_API_KEY") }
 
@@ -443,7 +443,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func glmHTTP401TriggersFallbackToSecondHost() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             setenv("ZAI_API_KEY", "test-key", 1)
             defer { unsetenv("ZAI_API_KEY") }
 
@@ -472,7 +472,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func glmBothHostsFailReturnsAuthErrorFirst() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             setenv("ZAI_API_KEY", "test-key", 1)
             defer { unsetenv("ZAI_API_KEY") }
 
@@ -495,7 +495,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func glmNonFallbackErrorReturnsImmediately() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             // 404 is NOT a fallback trigger per the plan — only 401/403, 5xx, network,
             // or auth-keyword business errors. So the second host isn't tried.
             setenv("ZAI_API_KEY", "test-key", 1)
@@ -526,7 +526,7 @@ struct QuotaFetcherTests {
     // decimal strings, the long window lives under `usages` with used_ratio,
     // and detail.resetTime carries fractional seconds.
     @Test func kimiParsesTwoTiers() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             setenv("KIMI_API_KEY", "test-key", 1)
             defer { unsetenv("KIMI_API_KEY") }
 
@@ -563,7 +563,7 @@ struct QuotaFetcherTests {
 
     // Pre-`usages` shape: limits[].detail + top-level `usage`, string counters.
     @Test func kimiLegacyShapeParsesViaFallback() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             setenv("KIMI_API_KEY", "test-key", 1)
             defer { unsetenv("KIMI_API_KEY") }
 
@@ -595,7 +595,7 @@ struct QuotaFetcherTests {
     // A fresh 5h window may come back as a limits row with only the window
     // descriptor; usages.limit_5h still carries the ratio.
     @Test func kimiFreshWindowWithoutDetail() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             setenv("KIMI_API_KEY", "test-key", 1)
             defer { unsetenv("KIMI_API_KEY") }
 
@@ -691,7 +691,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func kimiNoCredentialsReturnsNotFound() async {
-        try await withTestSerializer {
+        await withTestSerializer {
             unsetenv("MOONSHOT_API_KEY")
             unsetenv("KIMI_API_KEY")
             let store = OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json"))
@@ -707,7 +707,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func kimiHTTP401ReturnsExpired() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             setenv("KIMI_API_KEY", "test-key", 1)
             defer { unsetenv("KIMI_API_KEY") }
 
@@ -730,7 +730,7 @@ struct QuotaFetcherTests {
     // MARK: - MiniMax
 
     @Test func minimaxParsesGeneralModelAndSkipsVideo() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             let fetcher = MiniMaxQuotaFetcher(
                 apiClient: APIClient(session: makeStubbedSession()),
                 env: { "test-key" }
@@ -756,7 +756,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func minimaxNullModelRemainsReturnsEmpty() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             let fetcher = MiniMaxQuotaFetcher(
                 apiClient: APIClient(session: makeStubbedSession()),
                 env: { "test-key" }
@@ -775,7 +775,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func minimaxMissingModelRemainsKey() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             let fetcher = MiniMaxQuotaFetcher(
                 apiClient: APIClient(session: makeStubbedSession()),
                 env: { "test-key" }
@@ -794,7 +794,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func minimaxWeeklyStatusThreeSkipsWeeklyTier() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             let fetcher = MiniMaxQuotaFetcher(
                 apiClient: APIClient(session: makeStubbedSession()),
                 env: { "test-key" }
@@ -815,7 +815,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func minimaxWeeklyStatusOneButNullRemaining() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             let fetcher = MiniMaxQuotaFetcher(
                 apiClient: APIClient(session: makeStubbedSession()),
                 env: { "test-key" }
@@ -835,7 +835,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func minimaxWeeklyStatusTwoSkipsWeeklyTier() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             let fetcher = MiniMaxQuotaFetcher(
                 apiClient: APIClient(session: makeStubbedSession()),
                 env: { "test-key" }
@@ -855,7 +855,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func minimaxEmptyModelRemainsArray() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             let fetcher = MiniMaxQuotaFetcher(
                 apiClient: APIClient(session: makeStubbedSession()),
                 env: { "test-key" }
@@ -874,7 +874,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func minimaxNoAPIKeyReturnsNotFound() async {
-        try await withTestSerializer {
+        await withTestSerializer {
             let fetcher = MiniMaxQuotaFetcher(
                 apiClient: APIClient(session: makeStubbedSession()),
                 env: { nil }
@@ -885,7 +885,7 @@ struct QuotaFetcherTests {
     }
 
     @Test func minimaxHTTP401ReturnsExpired() async throws {
-        try await withTestSerializer {
+        await withTestSerializer {
             let fetcher = MiniMaxQuotaFetcher(
                 apiClient: APIClient(session: makeStubbedSession()),
                 env: { "test-key" }
@@ -896,6 +896,226 @@ struct QuotaFetcherTests {
             }
             let quota = await fetcher.fetch()
             #expect(quota.credentialStatus == .expired)
+        }
+    }
+
+    // MARK: - OpenCode
+
+    // All OpenCode tests run against isolated credential stores — the default
+    // CCSwitchStore/ClaudeCodeSettingsStore would read the real user config.
+    private func makeOpenCodeFetcher(
+        auth: URL = URL(fileURLWithPath: "/nonexistent/opencode/auth.json"),
+        ccSwitch: URL = URL(fileURLWithPath: "/nonexistent/cc-switch/cc-switch.db"),
+        settings: URL = URL(fileURLWithPath: "/nonexistent/claude/settings.json")
+    ) -> OpenCodeQuotaFetcher {
+        OpenCodeQuotaFetcher(
+            openCode: OpenCodeAuthStore(path: auth),
+            ccSwitch: CCSwitchStore(path: ccSwitch),
+            claudeSettings: ClaudeCodeSettingsStore(path: settings),
+            apiClient: APIClient(session: makeStubbedSession())
+        )
+    }
+
+    private static let threeWindowBody = """
+    {"usage":{"rolling":{"status":"ok","percent":25,"resetsAt":"2026-11-09T18:00:00.000Z"},
+               "weekly":{"status":"ok","percent":40,"resetsAt":"2026-11-12T00:00:00.000Z"},
+               "monthly":{"status":"ok","percent":15,"resetsAt":"2026-11-30T00:00:00.000Z"}}}
+    """
+
+    private static func okResponse(_ body: String, for req: URLRequest) -> (Data, HTTPURLResponse) {
+        (Data(body.utf8), HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+    }
+
+    // Fixture mirrors the live /zen/go/v1/usage response: per-window percent
+    // integers and toISOString() resetsAt (fractional seconds always present).
+    // The auth.json key must win over a set OPENCODE_API_KEY.
+    @Test func openCodeParsesThreeWindows() async throws {
+        try await withTestSerializer {
+            setenv("OPENCODE_API_KEY", "env-key", 1)
+            defer { unsetenv("OPENCODE_API_KEY") }
+
+            let auth = try tempFile(containing: """
+            {"opencode":{"type":"api","key":"file-key"}}
+            """, prefix: "opencode-auth")
+            let fetcher = makeOpenCodeFetcher(auth: auth)
+            MockURLProtocol.handler = { req in
+                #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer file-key")
+                return Self.okResponse(Self.threeWindowBody, for: req)
+            }
+            let quota = await fetcher.fetch()
+            #expect(quota.success)
+            #expect(quota.tiers.count == 3)
+            #expect(quota.tiers[0].name == QuotaTier.fiveHour)
+            #expect(quota.tiers[0].utilization == 25.0)
+            #expect(quota.tiers[0].resetsAt != nil)
+            #expect(quota.tiers[1].name == QuotaTier.weeklyLimit)
+            #expect(quota.tiers[1].utilization == 40.0)
+            #expect(quota.tiers[1].resetsAt != nil)
+            #expect(quota.tiers[2].name == QuotaTier.monthlyLimit)
+            #expect(quota.tiers[2].utilization == 15.0)
+            #expect(quota.tiers[2].resetsAt != nil)
+        }
+    }
+
+    // The common cc-switch setup: the Go key lives in cc-switch's provider DB,
+    // never in OpenCode's own auth.json.
+    @Test func openCodeReadsCCSwitchDBKey() async throws {
+        try await withTestSerializer {
+            unsetenv("OPENCODE_API_KEY")
+            let db = try makeCCSwitchDB(rows: [
+                ("{\"env\":{\"ANTHROPIC_BASE_URL\":\"https://open.bigmodel.cn/api/anthropic\",\"ANTHROPIC_AUTH_TOKEN\":\"glm-key\"}}", 1),
+                ("{\"env\":{\"ANTHROPIC_BASE_URL\":\"https://opencode.ai/zen/go\",\"ANTHROPIC_API_KEY\":\"cc-key\"}}", 0)
+            ])
+            let fetcher = makeOpenCodeFetcher(ccSwitch: db)
+            MockURLProtocol.handler = { req in
+                #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer cc-key")
+                return Self.okResponse(Self.threeWindowBody, for: req)
+            }
+            let quota = await fetcher.fetch()
+            #expect(quota.success)
+        }
+    }
+
+    // A stale entry in an earlier source must not mask a valid key further down.
+    @Test func openCodeStaleKeyFallsThroughOn401() async throws {
+        try await withTestSerializer {
+            unsetenv("OPENCODE_API_KEY")
+            let auth = try tempFile(containing: """
+            {"opencode":{"type":"api","key":"stale-key"}}
+            """, prefix: "opencode-auth")
+            let db = try makeCCSwitchDB(rows: [
+                ("{\"env\":{\"ANTHROPIC_BASE_URL\":\"https://opencode.ai/zen/go\",\"ANTHROPIC_API_KEY\":\"fresh-key\"}}", 0)
+            ])
+            let fetcher = makeOpenCodeFetcher(auth: auth, ccSwitch: db)
+            var callCount = 0
+            MockURLProtocol.handler = { req in
+                callCount += 1
+                if callCount == 1 {
+                    #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer stale-key")
+                    let resp = HTTPURLResponse(url: req.url!, statusCode: 401, httpVersion: nil, headerFields: nil)!
+                    return (Data(), resp)
+                }
+                #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer fresh-key")
+                return Self.okResponse(Self.threeWindowBody, for: req)
+            }
+            let quota = await fetcher.fetch()
+            #expect(quota.success)
+            #expect(callCount == 2)
+        }
+    }
+
+    @Test func openCodeNoCredentialsReturnsNotFound() async {
+        await withTestSerializer {
+            unsetenv("OPENCODE_API_KEY")
+            let quota = await makeOpenCodeFetcher().fetch()
+            #expect(quota.credentialStatus == .notFound)
+        }
+    }
+
+    @Test func openCodeHTTP401IsExpired() async throws {
+        try await withTestSerializer {
+            unsetenv("OPENCODE_API_KEY")
+            let auth = try tempFile(containing: """
+            {"opencode":{"type":"api","key":"revoked-key"}}
+            """, prefix: "opencode-auth")
+            let fetcher = makeOpenCodeFetcher(auth: auth)
+            MockURLProtocol.handler = { req in
+                let resp = HTTPURLResponse(url: req.url!, statusCode: 401, httpVersion: nil, headerFields: nil)!
+                return (Data(), resp)
+            }
+            let quota = await fetcher.fetch()
+            #expect(quota.credentialStatus == .expired)
+            #expect(!quota.success)
+        }
+    }
+
+    // 403 = valid key on a workspace without a Go subscription (e.g. a Zen
+    // pay-as-you-go key) — must not read as an auth failure.
+    @Test func openCodeHTTP403ReportsNoSubscription() async throws {
+        try await withTestSerializer {
+            unsetenv("OPENCODE_API_KEY")
+            let auth = try tempFile(containing: """
+            {"opencode":{"type":"api","key":"zen-only-key"}}
+            """, prefix: "opencode-auth")
+            let fetcher = makeOpenCodeFetcher(auth: auth)
+            MockURLProtocol.handler = { req in
+                let resp = HTTPURLResponse(url: req.url!, statusCode: 403, httpVersion: nil, headerFields: nil)!
+                return (Data(), resp)
+            }
+            let quota = await fetcher.fetch()
+            #expect(quota.credentialStatus == .valid)
+            #expect(!quota.success)
+            #expect(quota.credentialMessage?.contains("no OpenCode Go subscription") == true)
+        }
+    }
+
+    // At percent 0 the upstream resetsAt is a now+window placeholder — the
+    // tier survives but the countdown anchor is dropped.
+    @Test func openCodeZeroPercentDropsPlaceholderReset() async throws {
+        try await withTestSerializer {
+            unsetenv("OPENCODE_API_KEY")
+            let auth = try tempFile(containing: """
+            {"opencode":{"type":"api","key":"file-key"}}
+            """, prefix: "opencode-auth")
+            let fetcher = makeOpenCodeFetcher(auth: auth)
+            MockURLProtocol.handler = { req in
+                let body = """
+                {"usage":{"rolling":{"status":"ok","percent":0,"resetsAt":"2026-11-09T18:00:00.000Z"},
+                           "monthly":{"status":"ok","percent":15,"resetsAt":"2026-11-30T00:00:00.000Z"}}}
+                """
+                return Self.okResponse(body, for: req)
+            }
+            let quota = await fetcher.fetch()
+            #expect(quota.success)
+            #expect(quota.tiers.count == 2)
+            #expect(quota.tiers[0].utilization == 0.0)
+            #expect(quota.tiers[0].resetsAt == nil)
+            #expect(quota.tiers[1].resetsAt != nil)
+        }
+    }
+
+    // An unparsable window is skipped; the rest still surface.
+    @Test func openCodeSkipsUnparsableWindow() async throws {
+        try await withTestSerializer {
+            unsetenv("OPENCODE_API_KEY")
+            let auth = try tempFile(containing: """
+            {"opencode":{"type":"api","key":"file-key"}}
+            """, prefix: "opencode-auth")
+            let fetcher = makeOpenCodeFetcher(auth: auth)
+            MockURLProtocol.handler = { req in
+                let body = """
+                {"usage":{"rolling":{"status":"ok","percent":25,"resetsAt":"2026-11-09T18:00:00.000Z"},
+                           "weekly":{"status":"ok"},
+                           "monthly":{"status":"ok","percent":15,"resetsAt":"2026-11-30T00:00:00.000Z"}}}
+                """
+                return Self.okResponse(body, for: req)
+            }
+            let quota = await fetcher.fetch()
+            #expect(quota.success)
+            #expect(quota.tiers.count == 2)
+            #expect(quota.tiers[0].name == QuotaTier.fiveHour)
+            #expect(quota.tiers[1].name == QuotaTier.monthlyLimit)
+        }
+    }
+
+    // The endpoint is undocumented and already reshaped once — a body without
+    // recognizable windows must report an error, not an empty success.
+    @Test func openCodeUnknownShapeReportsError() async throws {
+        try await withTestSerializer {
+            unsetenv("OPENCODE_API_KEY")
+            let auth = try tempFile(containing: """
+            {"opencode":{"type":"api","key":"file-key"}}
+            """, prefix: "opencode-auth")
+            let fetcher = makeOpenCodeFetcher(auth: auth)
+            MockURLProtocol.handler = { req in
+                let body = """
+                {"rollingUsage":42,"usagePercent":13}
+                """
+                return Self.okResponse(body, for: req)
+            }
+            let quota = await fetcher.fetch()
+            #expect(!quota.success)
+            #expect(quota.credentialMessage == "Unexpected usage response shape")
         }
     }
 }

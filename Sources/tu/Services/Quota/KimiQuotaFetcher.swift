@@ -123,16 +123,4 @@ final class KimiQuotaFetcher: QuotaFetcher {
         if let string = value as? String { return Double(string) }
         return nil
     }
-
-    // detail.resetTime carries fractional seconds (".266966Z") while
-    // usages.*.reset_time has none; the default ISO8601 options reject
-    // fractions, so try both. Formatters are built per call — they are not
-    // Sendable, so shared statics would trip strict concurrency.
-    private static func isoDate(_ string: String?) -> Date? {
-        guard let string else { return nil }
-        if let date = ISO8601DateFormatter().date(from: string) { return date }
-        let fractional = ISO8601DateFormatter()
-        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return fractional.date(from: string)
-    }
 }

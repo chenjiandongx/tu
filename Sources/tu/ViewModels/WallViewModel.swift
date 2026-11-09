@@ -76,7 +76,8 @@ final class WallViewModel {
             CodexQuotaFetcher(),
             GLMQuotaFetcher(),
             KimiQuotaFetcher(),
-            MiniMaxQuotaFetcher()
+            MiniMaxQuotaFetcher(),
+            OpenCodeQuotaFetcher()
         ]
         self.availableAgents = self.providers.filter { $0.isAvailable }.map(\.agent).sorted { $0.rawValue < $1.rawValue }
         Task { await refreshQuotas() }
