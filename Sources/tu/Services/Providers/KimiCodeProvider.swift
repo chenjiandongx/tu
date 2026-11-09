@@ -85,6 +85,12 @@ struct KimiCodeProvider: AgentProvider {
     }
 }
 
+// `session_<uuid>` directory names and state.json ids both carry the prefix;
+// message rows and title metas must join on the bare uuid.
+private func bareSessionId(_ raw: String) -> String {
+    raw.hasPrefix("session_") ? String(raw.dropFirst("session_".count)) : raw
+}
+
 private enum FileParser {
     static func parseFile(_ url: URL) -> [AssistantMessage] {
         // Session id from the enclosing `session_<uuid>` directory and agent id
@@ -94,10 +100,7 @@ private enum FileParser {
         let agentDir = url.deletingLastPathComponent()
         let agentId = agentDir.lastPathComponent
         let sessionDir = agentDir.deletingLastPathComponent().deletingLastPathComponent()
-        let sessionDirName = sessionDir.lastPathComponent
-        let sessionId = sessionDirName.hasPrefix("session_")
-            ? String(sessionDirName.dropFirst("session_".count))
-            : sessionDirName
+        let sessionId = bareSessionId(sessionDir.lastPathComponent)
         let projectPath = (try? sessionCWD(sessionDir)) ?? ""
 
         let fmtFull = TimestampFormatters.full
@@ -124,7 +127,7 @@ private enum FileParser {
 
             // Usage records carry no per-row id; this tuple uniquely identifies
             // an emission and stays stable across re-parses (Codex pattern).
-            let dedupKey = [sessionId, agentId, stringify(json["time"]), model,
+            let dedupKey = [sessionId, agentId, stringifyTimestamp(json["time"]), model,
                             String(input), String(output), String(cacheRead), String(cacheCreation)]
                 .joined(separator: "|")
 
@@ -155,15 +158,6 @@ private enum FileParser {
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         return (json?["cwd"] as? String) ?? ""
     }
-
-    // Kimi writes `time` as epoch-ms number; stringify for dedupKey stability
-    // across numeric JSON representations (same rationale as CodexProvider).
-    private static func stringify(_ value: Any?) -> String {
-        if let ts = value as? Double { return String(ts) }
-        if let ts = value as? Int { return String(ts) }
-        if let ts = value as? String { return ts }
-        return ""
-    }
 }
 
 private enum SessionMetaScanner {
@@ -172,12 +166,9 @@ private enum SessionMetaScanner {
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let title = json["title"] as? String, !title.isEmpty
         else { return nil }
-        // Strip the session_ prefix the same way FileParser does so titles
-        // join against message rows on the bare session id.
         let rawId = json["id"] as? String ?? url.deletingLastPathComponent().lastPathComponent
-        let sessionId = rawId.hasPrefix("session_") ? String(rawId.dropFirst("session_".count)) : rawId
         // updatedAt is epoch ms; file mtime (seconds) is the fallback when absent.
         let capturedAt = (json["updatedAt"] as? Double).map { $0 / 1000 } ?? fileMtime
-        return SessionMeta(sessionId: sessionId, agent: .kimiCode, title: title, capturedAt: capturedAt)
+        return SessionMeta(sessionId: bareSessionId(rawId), agent: .kimiCode, title: title, capturedAt: capturedAt)
     }
 }

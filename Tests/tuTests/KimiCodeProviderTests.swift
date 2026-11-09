@@ -10,24 +10,23 @@ private func makeKimiSession(at base: URL,
                              agentId: String = "main",
                              stateJSON: String? = nil,
                              wireLines: [String]) throws {
-    let agentDir = base.appendingPathComponent("wd_demo_abc123/\(sessionId)/agents/\(agentId)", isDirectory: true)
+    let sessionDir = base.appendingPathComponent("wd_demo_abc123/\(sessionId)", isDirectory: true)
+    let agentDir = sessionDir.appendingPathComponent("agents/\(agentId)", isDirectory: true)
     try FileManager.default.createDirectory(at: agentDir, withIntermediateDirectories: true)
-    try wireLines.joined(separator: "\n").data(using: .utf8)!
-        .write(to: agentDir.appendingPathComponent("wire.jsonl"))
+    _ = try writeFile(agentDir, name: "wire.jsonl", content: wireLines.joined(separator: "\n"))
     if let stateJSON {
-        let sessionDir = agentDir.deletingLastPathComponent().deletingLastPathComponent()
-        try Data(stateJSON.utf8).write(to: sessionDir.appendingPathComponent("state.json"))
+        _ = try writeFile(sessionDir, name: "state.json", content: stateJSON)
     }
 }
 
 // inputCacheRead omitted entirely when nil — upstream TokenUsage marks it
 // optional and older records omit the key.
 private func usageLine(model: String, input: Int, output: Int, cacheRead: Int? = nil,
-                       cacheCreation: Int = 0, time: Int, scope: String = "turn") -> String {
+                       cacheCreation: Int = 0, time: Int) -> String {
     let cacheReadJSON = cacheRead.map { ",\"inputCacheRead\":\($0)" } ?? ""
     let head = "{\"type\":\"usage.record\",\"agentId\":\"main\",\"model\":\"\(model)\",\"usage\":"
     let usage = "{\"inputOther\":\(input),\"output\":\(output)\(cacheReadJSON),\"inputCacheCreation\":\(cacheCreation)}"
-    let tail = ",\"usageScope\":\"\(scope)\",\"time\":\(time)}"
+    let tail = ",\"usageScope\":\"turn\",\"time\":\(time)}"
     return head + usage + tail
 }
 

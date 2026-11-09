@@ -54,3 +54,13 @@ func parseTimestamp(
     }
     return nil
 }
+
+// Stable string form of a raw JSON timestamp for provider dedup keys: Codex
+// emits ISO strings, Kimi epoch-ms numbers. String first so numeric-looking
+// ISO strings stay verbatim.
+func stringifyTimestamp(_ value: Any?) -> String {
+    if let ts = value as? String { return ts }
+    if let ts = value as? Double { return String(ts) }
+    if let ts = value as? Int { return String(ts) }
+    return ""
+}
