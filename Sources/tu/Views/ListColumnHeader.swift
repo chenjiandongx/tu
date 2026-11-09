@@ -21,13 +21,17 @@ struct ListColumnHeader: View {
                 Text("Cost($)")
                     .font(.system(size: 11, weight: .regular))
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
                     .frame(width: 50, alignment: .trailing)
 
                 if showsCacheRate {
+                    // Proportional "Cache(%)" measures past 50pt at 11pt; 56
+                    // is the matching row-value width in ModelListView.
                     Text("Cache(%)")
                         .font(.system(size: 11, weight: .regular))
                         .foregroundStyle(.secondary)
-                        .frame(width: 50, alignment: .trailing)
+                        .lineLimit(1)
+                        .frame(width: 56, alignment: .trailing)
                 }
 
                 Text("Tokens")

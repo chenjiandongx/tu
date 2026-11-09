@@ -91,7 +91,7 @@ struct ModelListView: View {
                 Text(WallColors.formatHitRate(model.cacheHitRate))
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(.secondary)
-                    .frame(width: 50, alignment: .trailing)
+                    .frame(width: 56, alignment: .trailing)
                     .help("Cache hit rate: cache reads over all prompt tokens")
 
                 Text(WallColors.formatCount(model.totalTokens))
