@@ -898,6 +898,185 @@ struct QuotaFetcherTests {
             #expect(quota.credentialStatus == .expired)
         }
     }
+
+    // MARK: - OpenCode
+
+    // Fixture mirrors the live /zen/go/v1/usage response: per-window percent
+    // integers and toISOString() resetsAt (fractional seconds always present).
+    // The auth.json key must win over a set OPENCODE_API_KEY.
+    @Test func openCodeParsesThreeWindows() async throws {
+        try await withTestSerializer {
+            setenv("OPENCODE_API_KEY", "env-key", 1)
+            defer { unsetenv("OPENCODE_API_KEY") }
+
+            let auth = try tempFile(containing: """
+            {"opencode":{"type":"api","key":"file-key"}}
+            """, prefix: "opencode-auth")
+            let fetcher = OpenCodeQuotaFetcher(
+                openCode: OpenCodeAuthStore(path: auth),
+                apiClient: APIClient(session: makeStubbedSession())
+            )
+            MockURLProtocol.handler = { req in
+                #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer file-key")
+                let body = """
+                {"usage":{"rolling":{"status":"ok","percent":25,"resetsAt":"2026-11-09T18:00:00.000Z"},
+                           "weekly":{"status":"ok","percent":40,"resetsAt":"2026-11-12T00:00:00.000Z"},
+                           "monthly":{"status":"ok","percent":15,"resetsAt":"2026-11-30T00:00:00.000Z"}}}
+                """
+                let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+                return (Data(body.utf8), resp)
+            }
+            let quota = await fetcher.fetch()
+            #expect(quota.success)
+            #expect(quota.tiers.count == 3)
+            #expect(quota.tiers[0].name == QuotaTier.fiveHour)
+            #expect(quota.tiers[0].utilization == 25.0)
+            #expect(quota.tiers[0].resetsAt != nil)
+            #expect(quota.tiers[1].name == QuotaTier.weeklyLimit)
+            #expect(quota.tiers[1].utilization == 40.0)
+            #expect(quota.tiers[1].resetsAt != nil)
+            #expect(quota.tiers[2].name == QuotaTier.monthlyLimit)
+            #expect(quota.tiers[2].utilization == 15.0)
+            #expect(quota.tiers[2].resetsAt != nil)
+        }
+    }
+
+    @Test func openCodeNoCredentialsReturnsNotFound() async {
+        try await withTestSerializer {
+            unsetenv("OPENCODE_API_KEY")
+            let fetcher = OpenCodeQuotaFetcher(
+                openCode: OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json")),
+                apiClient: APIClient(session: makeStubbedSession())
+            )
+            let quota = await fetcher.fetch()
+            #expect(quota.credentialStatus == .notFound)
+        }
+    }
+
+    @Test func openCodeHTTP401IsExpired() async throws {
+        try await withTestSerializer {
+            unsetenv("OPENCODE_API_KEY")
+            let auth = try tempFile(containing: """
+            {"opencode":{"type":"api","key":"revoked-key"}}
+            """, prefix: "opencode-auth")
+            let fetcher = OpenCodeQuotaFetcher(
+                openCode: OpenCodeAuthStore(path: auth),
+                apiClient: APIClient(session: makeStubbedSession())
+            )
+            MockURLProtocol.handler = { req in
+                let resp = HTTPURLResponse(url: req.url!, statusCode: 401, httpVersion: nil, headerFields: nil)!
+                return (Data(), resp)
+            }
+            let quota = await fetcher.fetch()
+            #expect(quota.credentialStatus == .expired)
+            #expect(!quota.success)
+        }
+    }
+
+    // 403 = valid key on a workspace without a Go subscription (e.g. a Zen
+    // pay-as-you-go key) — must not read as an auth failure.
+    @Test func openCodeHTTP403ReportsNoSubscription() async throws {
+        try await withTestSerializer {
+            unsetenv("OPENCODE_API_KEY")
+            let auth = try tempFile(containing: """
+            {"opencode":{"type":"api","key":"zen-only-key"}}
+            """, prefix: "opencode-auth")
+            let fetcher = OpenCodeQuotaFetcher(
+                openCode: OpenCodeAuthStore(path: auth),
+                apiClient: APIClient(session: makeStubbedSession())
+            )
+            MockURLProtocol.handler = { req in
+                let resp = HTTPURLResponse(url: req.url!, statusCode: 403, httpVersion: nil, headerFields: nil)!
+                return (Data(), resp)
+            }
+            let quota = await fetcher.fetch()
+            #expect(quota.credentialStatus == .valid)
+            #expect(!quota.success)
+            #expect(quota.credentialMessage?.contains("no OpenCode Go subscription") == true)
+        }
+    }
+
+    // At percent 0 the upstream resetsAt is a now+window placeholder — the
+    // tier survives but the countdown anchor is dropped.
+    @Test func openCodeZeroPercentDropsPlaceholderReset() async throws {
+        try await withTestSerializer {
+            unsetenv("OPENCODE_API_KEY")
+            let auth = try tempFile(containing: """
+            {"opencode":{"type":"api","key":"file-key"}}
+            """, prefix: "opencode-auth")
+            let fetcher = OpenCodeQuotaFetcher(
+                openCode: OpenCodeAuthStore(path: auth),
+                apiClient: APIClient(session: makeStubbedSession())
+            )
+            MockURLProtocol.handler = { req in
+                let body = """
+                {"usage":{"rolling":{"status":"ok","percent":0,"resetsAt":"2026-11-09T18:00:00.000Z"},
+                           "monthly":{"status":"ok","percent":15,"resetsAt":"2026-11-30T00:00:00.000Z"}}}
+                """
+                let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+                return (Data(body.utf8), resp)
+            }
+            let quota = await fetcher.fetch()
+            #expect(quota.success)
+            #expect(quota.tiers.count == 2)
+            #expect(quota.tiers[0].utilization == 0.0)
+            #expect(quota.tiers[0].resetsAt == nil)
+            #expect(quota.tiers[1].resetsAt != nil)
+        }
+    }
+
+    // An unparsable window is skipped; the rest still surface.
+    @Test func openCodeSkipsUnparsableWindow() async throws {
+        try await withTestSerializer {
+            unsetenv("OPENCODE_API_KEY")
+            let auth = try tempFile(containing: """
+            {"opencode":{"type":"api","key":"file-key"}}
+            """, prefix: "opencode-auth")
+            let fetcher = OpenCodeQuotaFetcher(
+                openCode: OpenCodeAuthStore(path: auth),
+                apiClient: APIClient(session: makeStubbedSession())
+            )
+            MockURLProtocol.handler = { req in
+                let body = """
+                {"usage":{"rolling":{"status":"ok","percent":25,"resetsAt":"2026-11-09T18:00:00.000Z"},
+                           "weekly":{"status":"ok"},
+                           "monthly":{"status":"ok","percent":15,"resetsAt":"2026-11-30T00:00:00.000Z"}}}
+                """
+                let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+                return (Data(body.utf8), resp)
+            }
+            let quota = await fetcher.fetch()
+            #expect(quota.success)
+            #expect(quota.tiers.count == 2)
+            #expect(quota.tiers[0].name == QuotaTier.fiveHour)
+            #expect(quota.tiers[1].name == QuotaTier.monthlyLimit)
+        }
+    }
+
+    // The endpoint is undocumented and already reshaped once — a body without
+    // recognizable windows must report an error, not an empty success.
+    @Test func openCodeUnknownShapeReportsError() async throws {
+        try await withTestSerializer {
+            unsetenv("OPENCODE_API_KEY")
+            let auth = try tempFile(containing: """
+            {"opencode":{"type":"api","key":"file-key"}}
+            """, prefix: "opencode-auth")
+            let fetcher = OpenCodeQuotaFetcher(
+                openCode: OpenCodeAuthStore(path: auth),
+                apiClient: APIClient(session: makeStubbedSession())
+            )
+            MockURLProtocol.handler = { req in
+                let body = """
+                {"rollingUsage":42,"usagePercent":13}
+                """
+                let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+                return (Data(body.utf8), resp)
+            }
+            let quota = await fetcher.fetch()
+            #expect(!quota.success)
+            #expect(quota.credentialMessage == "Unexpected usage response shape")
+        }
+    }
 }
 
 // Build a minimal unsigned JWT with base64URL-encoded payload. Signature is
