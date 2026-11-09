@@ -227,7 +227,7 @@ struct DayDetailView: View {
 
     private func formatHitRate(_ rate: Double?) -> String {
         guard let rate else { return "—" }
-        return "\(Int((rate * 100).rounded()))%"
+        return String(format: "%.2f%%", rate * 100)
     }
 
     // Hidden header-sized slot keeps columns aligned with detailColumnHeaders
