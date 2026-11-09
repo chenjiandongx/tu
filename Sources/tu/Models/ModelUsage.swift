@@ -15,6 +15,12 @@ struct ModelUsage: Sendable {
 
     var friendlyName: String { ModelUsage.friendlyName(model) }
 
+    var cacheHitRate: Double? {
+        CacheHitRate.compute(
+            input: inputTokens, cacheRead: cacheReadTokens, cacheCreation: cacheCreationTokens
+        )
+    }
+
     static func friendlyName(_ raw: String) -> String {
         if raw.isEmpty || raw == "unknown" { return "Unknown" }
         // Strips provider date suffix (e.g. -20250115) so model variants aggregate across days.

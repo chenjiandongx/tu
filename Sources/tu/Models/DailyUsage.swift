@@ -16,6 +16,12 @@ struct DailyUsage: Sendable {
     var perAgentBreakdown: [Agent: AgentDayUsage]
     var costUSD: Double = 0
 
+    var cacheHitRate: Double? {
+        CacheHitRate.compute(
+            input: inputTokens, cacheRead: cacheReadTokens, cacheCreation: cacheCreationTokens
+        )
+    }
+
     var isEmpty: Bool {
         totalTokens == 0 && sessionCount == 0
     }
@@ -49,5 +55,11 @@ struct DailyUsage: Sendable {
         var activeHours: Int
         var models: Set<String>
         var costUSD: Double = 0
+
+        var cacheHitRate: Double? {
+            CacheHitRate.compute(
+                input: inputTokens, cacheRead: cacheReadTokens, cacheCreation: cacheCreationTokens
+            )
+        }
     }
 }
