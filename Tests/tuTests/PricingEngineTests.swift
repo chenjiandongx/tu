@@ -159,6 +159,21 @@ struct PricingEngineTests {
         }
     }
 
+    @Test func testBundledPricingCoversKimiK31Pro() async {
+        await withTestSerializer {
+            let engine = PricingEngine.shared
+            let bundled = PricingEngine.loadBundled()
+            defer { engine.reload(bundled) }
+
+            // Official rates: $2/M in, $10/M out, $0.20/M cache-read.
+            // The bare k3.1-pro log name resolves via the derived-suffix path.
+            let rates = engine.pricing(for: "kimi-code/k3.1-pro")
+            #expect(rates?.input == 2e-06)
+            #expect(rates?.output == 1e-05)
+            #expect(rates?.cacheRead == 2e-07)
+        }
+    }
+
     @Test func testDerivedSuffixAmbiguousStaysUnpriced() async {
         await withTestSerializer {
             let engine = PricingEngine.shared

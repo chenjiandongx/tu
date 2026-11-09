@@ -414,6 +414,8 @@ import SQLite3
 
     // Kimi
     #expect(ModelUsage.friendlyName("kimi-k2.6") == "Kimi-K2.6")
+    #expect(ModelUsage.friendlyName("k3") == "Kimi-K3")
+    #expect(ModelUsage.friendlyName("k3.1-pro") == "Kimi-K3.1-Pro")
 
     // MiniMax (case-insensitive)
     #expect(ModelUsage.friendlyName("minimax-m2.7") == "MiniMax-M2.7")

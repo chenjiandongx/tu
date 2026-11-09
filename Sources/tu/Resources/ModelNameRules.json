@@ -8,6 +8,8 @@
   { "pattern": "^glm-(.+)$", "template": "GLM-{1}" },
   { "pattern": "^grok-(.+)$", "template": "Grok-{1}" },
   { "pattern": "^kimi-(.+)$", "template": "Kimi-{1}" },
+  { "pattern": "^k3\\.(.+)$", "template": "Kimi-K3.{1}" },
+  { "pattern": "^k3$", "template": "Kimi-K3" },
   { "pattern": "^minimax-(.+)$", "template": "MiniMax-{1}" },
   { "pattern": "^step-(.+)$", "template": "Step-{1}" },
   { "pattern": "^mimo-(.+)$", "template": "MiMo-{1}" },

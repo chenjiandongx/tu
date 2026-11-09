@@ -953,6 +953,12 @@
     "cacheCreation": 0.0,
     "cacheRead": 2.8e-07
   },
+  "kimi-k3.1-pro": {
+    "input": 2e-06,
+    "output": 1e-05,
+    "cacheCreation": 0.0,
+    "cacheRead": 2e-07
+  },
   "l3-lunaris-8b": {
     "input": 4e-08,
     "output": 5e-08,

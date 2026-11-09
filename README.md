@@ -5,7 +5,7 @@
 </h1>
 
 <p align="center">
-  <strong>T</strong>oken <strong>U</strong>sage analytics for Claude Code, Codex, and OpenCode.<br/>
+  <strong>T</strong>oken <strong>U</strong>sage analytics for Claude Code, Codex, OpenCode, and Kimi Code.<br/>
   Local-first, in your menu bar. No setup.
 </p>
 
@@ -140,6 +140,7 @@ The only outbound call is quota refresh, which hits the provider's usage API wit
 | Claude Code | `~/.claude/projects/**/*.jsonl` |
 | Codex | `~/.codex/sessions/**/*.jsonl`, `~/.codex/archived_sessions/**/*.jsonl`, `~/.codex/session_index.jsonl` |
 | OpenCode | `opencode.db` under `XDG_DATA_HOME`, `OPENCODE_DATA_DIR`, or `~/.local/share/opencode` |
+| Kimi Code | `~/.kimi-code/sessions/wd_*/session_*/agents/*/wire.jsonl` |
 
 ## Development
 

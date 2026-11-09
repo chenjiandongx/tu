@@ -31,9 +31,9 @@ import Testing
 
         let rows = diagnostics.initialRows()
 
-        #expect(rows.map(\.agent) == [.claudeCode, .codex, .openCode])
-        #expect(rows.map(\.name) == ["ClaudeCode", "Codex", "OpenCode"])
-        #expect(rows.map(\.versionText) == ["Checking...", "Checking...", "Checking..."])
+        #expect(rows.map(\.agent) == [.claudeCode, .codex, .openCode, .kimiCode])
+        #expect(rows.map(\.name) == ["ClaudeCode", "Codex", "OpenCode", "KimiCode"])
+        #expect(rows.map(\.versionText) == ["Checking...", "Checking...", "Checking...", "Checking..."])
     }
 
     @Test func settingsCategoriesIncludeAgentsBetweenGeneralAndPricing() {
@@ -50,14 +50,15 @@ import Testing
             commandRunner: StubCommandRunner(probes: [
                 "claude": .found("Version 1.0.43"),
                 "codex": .installedButBroken,
-                "opencode": .notFound
+                "opencode": .notFound,
+                "kimi": .notFound
             ])
         )
 
         let rows = await diagnostics.loadRows()
 
-        #expect(rows.map(\.versionText) == ["Version 1.0.43", "Version unavailable", "CLI not found"])
-        #expect(rows.map(\.sessionsExist) == [false, true, false])
+        #expect(rows.map(\.versionText) == ["Version 1.0.43", "Version unavailable", "CLI not found", "CLI not found"])
+        #expect(rows.map(\.sessionsExist) == [false, true, false, false])
     }
 
     @Test func openCodeLocationKeepsExistingEnvironmentPrecedence() {

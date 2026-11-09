@@ -413,23 +413,10 @@ private struct CodexFileParser {
             return nil
         }
 
-        // Codex emits timestamps as String / Double / Int depending on schema version;
-        // stringify for dedupKey stability across types.
-        let rawTimestamp: String
-        if let ts = rawTimestampValue as? String {
-            rawTimestamp = ts
-        } else if let ts = rawTimestampValue as? Double {
-            rawTimestamp = String(ts)
-        } else if let ts = rawTimestampValue as? Int {
-            rawTimestamp = String(ts)
-        } else {
-            rawTimestamp = ""
-        }
-
         // Codex has no per-message id; this tuple uniquely identifies a token-count emission.
         // cacheCreation is omitted from the key: Codex never reports cache-creation tokens, so
         // hardcoding it to 0 below keeps the key stable.
-        let dedupKey = [sessionId, rawTimestamp, model,
+        let dedupKey = [sessionId, stringifyTimestamp(rawTimestampValue), model,
                         String(inputTokens), String(outputTokens),
                         String(cacheRead)].joined(separator: "|")
 

@@ -17,7 +17,8 @@ final class AgentActivityMonitor {
         self.providers = providers ?? [
             ClaudeCodeProvider(),
             CodexProvider(),
-            OpenCodeProvider()
+            OpenCodeProvider(),
+            KimiCodeProvider()
         ]
         startPolling()
     }

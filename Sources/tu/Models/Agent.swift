@@ -1,11 +1,12 @@
 import Foundation
 import AppKit
 
-/// Three locally-parsed agent CLIs (Claude Code, Codex, OpenCode). `rawValue` is the SQLite storage key.
+/// Locally-parsed agent CLIs (Claude Code, Codex, OpenCode, Kimi Code). `rawValue` is the SQLite storage key.
 enum Agent: String, CaseIterable, Identifiable, Codable, Sendable {
     case claudeCode = "claude_code"
     case codex = "codex"
     case openCode = "opencode"
+    case kimiCode = "kimi_code"
 
     var id: String { rawValue }
 
@@ -14,6 +15,7 @@ enum Agent: String, CaseIterable, Identifiable, Codable, Sendable {
         case .claudeCode: "ClaudeCode"
         case .codex: "Codex"
         case .openCode: "OpenCode"
+        case .kimiCode: "KimiCode"
         }
     }
 
@@ -22,6 +24,7 @@ enum Agent: String, CaseIterable, Identifiable, Codable, Sendable {
         case .claudeCode: "claude"
         case .codex: "openai"
         case .openCode: "opencode-logo-light"
+        case .kimiCode: "kimi"
         }
     }
 
@@ -30,6 +33,7 @@ enum Agent: String, CaseIterable, Identifiable, Codable, Sendable {
         case .claudeCode: "sparkles"
         case .codex: "cube"
         case .openCode: "terminal"
+        case .kimiCode: "moon"
         }
     }
 }

@@ -133,6 +133,11 @@ struct AgentVersionCommandRunner: AgentCommandRunning {
         if toolName == "opencode" {
             appendOpenCodeSearchDirectories(to: &directories, home: home)
         }
+        if toolName == "kimi" {
+            // Kimi Code installs its CLI to ~/.kimi-code/bin, which the
+            // installer does not add to PATH.
+            appendUnique(&directories, home.appendingPathComponent(".kimi-code/bin"))
+        }
 
         let pathEntries = (ProcessInfo.processInfo.environment["PATH"] ?? "")
             .split(separator: ":")
@@ -370,6 +375,11 @@ struct AgentDiagnosticsService: Sendable {
                 executableName: "opencode",
                 sessionsLocation: OpenCodeProvider.dataBaseURL(environment: env, homeDirectory: home)
                     .appendingPathComponent("opencode.db")
+            ),
+            Definition(
+                agent: .kimiCode,
+                executableName: "kimi",
+                sessionsLocation: home.appendingPathComponent(".kimi-code/sessions")
             )
         ]
     }
