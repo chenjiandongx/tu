@@ -9,34 +9,66 @@ final class OpenCodeQuotaFetcher: QuotaFetcher {
     private static let endpoint = URL(string: "https://opencode.ai/zen/go/v1/usage")!
 
     private let openCode: OpenCodeAuthStore
+    private let ccSwitch: CCSwitchStore
+    private let claudeSettings: ClaudeCodeSettingsStore
     private let apiClient: APIClient
 
-    init(openCode: OpenCodeAuthStore = OpenCodeAuthStore(), apiClient: APIClient = APIClient()) {
+    init(
+        openCode: OpenCodeAuthStore = OpenCodeAuthStore(),
+        ccSwitch: CCSwitchStore = CCSwitchStore(),
+        claudeSettings: ClaudeCodeSettingsStore = ClaudeCodeSettingsStore(),
+        apiClient: APIClient = APIClient()
+    ) {
         self.openCode = openCode
+        self.ccSwitch = ccSwitch
+        self.claudeSettings = claudeSettings
         self.apiClient = apiClient
     }
 
     func fetch() async -> SubscriptionQuota {
-        guard let key = APIKeyResolver.resolve(
-            openCode: openCode,
-            providerID: OpenCodePlanID.openCode,
-            envVars: ["OPENCODE_API_KEY"]
-        ) else {
+        let keys = candidateKeys()
+        guard !keys.isEmpty else {
             return Self.notFound()
         }
 
-        // The usage endpoint only accepts Bearer auth — the inference side
-        // (/messages) only accepts x-api-key; the two are not interchangeable.
-        let headers = [
-            HTTPHeader.authorization: "Bearer \(key)",
-            HTTPHeader.accept: "application/json"
-        ]
-        do {
-            let (data, http) = try await apiClient.get(url: Self.endpoint, headers: headers)
-            return parseResponse(data: data, status: http.statusCode)
-        } catch {
-            return Self.networkError(error)
+        for (index, key) in keys.enumerated() {
+            // The usage endpoint only accepts Bearer auth — the inference side
+            // (/messages) only accepts x-api-key; the two are not interchangeable.
+            let headers = [
+                HTTPHeader.authorization: "Bearer \(key)",
+                HTTPHeader.accept: "application/json"
+            ]
+            do {
+                let (data, http) = try await apiClient.get(url: Self.endpoint, headers: headers)
+                // A stale entry in an earlier source (e.g. a retired cc-switch
+                // provider) must not mask a valid key further down.
+                let hasNext = index < keys.count - 1
+                if hasNext, http.statusCode == 401 || http.statusCode == 403 { continue }
+                return parseResponse(data: data, status: http.statusCode)
+            } catch {
+                return Self.networkError(error)
+            }
         }
+        // Unreachable: the last candidate always returns above.
+        return Self.notFound()
+    }
+
+    // auth.json → cc-switch DB → Claude Code settings → process env. Deduped:
+    // the same key often lives in several sources.
+    private func candidateKeys() -> [String] {
+        var keys: [String] = []
+        if let key = openCode.key(for: OpenCodePlanID.openCode), !key.isEmpty {
+            keys.append(key)
+        }
+        keys.append(contentsOf: ccSwitch.goAPIKeys())
+        if let key = claudeSettings.openCodeAPIKey(), !key.isEmpty {
+            keys.append(key)
+        }
+        if let value = ProcessInfo.processInfo.environment["OPENCODE_API_KEY"], !value.isEmpty {
+            keys.append(value)
+        }
+        var seen = Set<String>()
+        return keys.filter { seen.insert($0).inserted }
     }
 
     private func parseResponse(data: Data, status: Int) -> SubscriptionQuota {

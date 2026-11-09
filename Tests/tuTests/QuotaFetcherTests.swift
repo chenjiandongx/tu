@@ -901,6 +901,31 @@ struct QuotaFetcherTests {
 
     // MARK: - OpenCode
 
+    // All OpenCode tests run against isolated credential stores — the default
+    // CCSwitchStore/ClaudeCodeSettingsStore would read the real user config.
+    private func makeOpenCodeFetcher(
+        auth: URL = URL(fileURLWithPath: "/nonexistent/opencode/auth.json"),
+        ccSwitch: URL = URL(fileURLWithPath: "/nonexistent/cc-switch/cc-switch.db"),
+        settings: URL = URL(fileURLWithPath: "/nonexistent/claude/settings.json")
+    ) -> OpenCodeQuotaFetcher {
+        OpenCodeQuotaFetcher(
+            openCode: OpenCodeAuthStore(path: auth),
+            ccSwitch: CCSwitchStore(path: ccSwitch),
+            claudeSettings: ClaudeCodeSettingsStore(path: settings),
+            apiClient: APIClient(session: makeStubbedSession())
+        )
+    }
+
+    private static let threeWindowBody = """
+    {"usage":{"rolling":{"status":"ok","percent":25,"resetsAt":"2026-11-09T18:00:00.000Z"},
+               "weekly":{"status":"ok","percent":40,"resetsAt":"2026-11-12T00:00:00.000Z"},
+               "monthly":{"status":"ok","percent":15,"resetsAt":"2026-11-30T00:00:00.000Z"}}}
+    """
+
+    private static func okResponse(_ body: String, for req: URLRequest) -> (Data, HTTPURLResponse) {
+        (Data(body.utf8), HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+    }
+
     // Fixture mirrors the live /zen/go/v1/usage response: per-window percent
     // integers and toISOString() resetsAt (fractional seconds always present).
     // The auth.json key must win over a set OPENCODE_API_KEY.
@@ -912,19 +937,10 @@ struct QuotaFetcherTests {
             let auth = try tempFile(containing: """
             {"opencode":{"type":"api","key":"file-key"}}
             """, prefix: "opencode-auth")
-            let fetcher = OpenCodeQuotaFetcher(
-                openCode: OpenCodeAuthStore(path: auth),
-                apiClient: APIClient(session: makeStubbedSession())
-            )
+            let fetcher = makeOpenCodeFetcher(auth: auth)
             MockURLProtocol.handler = { req in
                 #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer file-key")
-                let body = """
-                {"usage":{"rolling":{"status":"ok","percent":25,"resetsAt":"2026-11-09T18:00:00.000Z"},
-                           "weekly":{"status":"ok","percent":40,"resetsAt":"2026-11-12T00:00:00.000Z"},
-                           "monthly":{"status":"ok","percent":15,"resetsAt":"2026-11-30T00:00:00.000Z"}}}
-                """
-                let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
-                return (Data(body.utf8), resp)
+                return Self.okResponse(Self.threeWindowBody, for: req)
             }
             let quota = await fetcher.fetch()
             #expect(quota.success)
@@ -941,14 +957,57 @@ struct QuotaFetcherTests {
         }
     }
 
+    // The common cc-switch setup: the Go key lives in cc-switch's provider DB,
+    // never in OpenCode's own auth.json.
+    @Test func openCodeReadsCCSwitchDBKey() async throws {
+        try await withTestSerializer {
+            unsetenv("OPENCODE_API_KEY")
+            let db = try makeCCSwitchDB(rows: [
+                ("{\"env\":{\"ANTHROPIC_BASE_URL\":\"https://open.bigmodel.cn/api/anthropic\",\"ANTHROPIC_AUTH_TOKEN\":\"glm-key\"}}", 1),
+                ("{\"env\":{\"ANTHROPIC_BASE_URL\":\"https://opencode.ai/zen/go\",\"ANTHROPIC_API_KEY\":\"cc-key\"}}", 0)
+            ])
+            let fetcher = makeOpenCodeFetcher(ccSwitch: db)
+            MockURLProtocol.handler = { req in
+                #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer cc-key")
+                return Self.okResponse(Self.threeWindowBody, for: req)
+            }
+            let quota = await fetcher.fetch()
+            #expect(quota.success)
+        }
+    }
+
+    // A stale entry in an earlier source must not mask a valid key further down.
+    @Test func openCodeStaleKeyFallsThroughOn401() async throws {
+        try await withTestSerializer {
+            unsetenv("OPENCODE_API_KEY")
+            let auth = try tempFile(containing: """
+            {"opencode":{"type":"api","key":"stale-key"}}
+            """, prefix: "opencode-auth")
+            let db = try makeCCSwitchDB(rows: [
+                ("{\"env\":{\"ANTHROPIC_BASE_URL\":\"https://opencode.ai/zen/go\",\"ANTHROPIC_API_KEY\":\"fresh-key\"}}", 0)
+            ])
+            let fetcher = makeOpenCodeFetcher(auth: auth, ccSwitch: db)
+            var callCount = 0
+            MockURLProtocol.handler = { req in
+                callCount += 1
+                if callCount == 1 {
+                    #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer stale-key")
+                    let resp = HTTPURLResponse(url: req.url!, statusCode: 401, httpVersion: nil, headerFields: nil)!
+                    return (Data(), resp)
+                }
+                #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer fresh-key")
+                return Self.okResponse(Self.threeWindowBody, for: req)
+            }
+            let quota = await fetcher.fetch()
+            #expect(quota.success)
+            #expect(callCount == 2)
+        }
+    }
+
     @Test func openCodeNoCredentialsReturnsNotFound() async {
         try await withTestSerializer {
             unsetenv("OPENCODE_API_KEY")
-            let fetcher = OpenCodeQuotaFetcher(
-                openCode: OpenCodeAuthStore(path: URL(fileURLWithPath: "/nonexistent/opencode/auth.json")),
-                apiClient: APIClient(session: makeStubbedSession())
-            )
-            let quota = await fetcher.fetch()
+            let quota = await makeOpenCodeFetcher().fetch()
             #expect(quota.credentialStatus == .notFound)
         }
     }
@@ -959,10 +1018,7 @@ struct QuotaFetcherTests {
             let auth = try tempFile(containing: """
             {"opencode":{"type":"api","key":"revoked-key"}}
             """, prefix: "opencode-auth")
-            let fetcher = OpenCodeQuotaFetcher(
-                openCode: OpenCodeAuthStore(path: auth),
-                apiClient: APIClient(session: makeStubbedSession())
-            )
+            let fetcher = makeOpenCodeFetcher(auth: auth)
             MockURLProtocol.handler = { req in
                 let resp = HTTPURLResponse(url: req.url!, statusCode: 401, httpVersion: nil, headerFields: nil)!
                 return (Data(), resp)
@@ -981,10 +1037,7 @@ struct QuotaFetcherTests {
             let auth = try tempFile(containing: """
             {"opencode":{"type":"api","key":"zen-only-key"}}
             """, prefix: "opencode-auth")
-            let fetcher = OpenCodeQuotaFetcher(
-                openCode: OpenCodeAuthStore(path: auth),
-                apiClient: APIClient(session: makeStubbedSession())
-            )
+            let fetcher = makeOpenCodeFetcher(auth: auth)
             MockURLProtocol.handler = { req in
                 let resp = HTTPURLResponse(url: req.url!, statusCode: 403, httpVersion: nil, headerFields: nil)!
                 return (Data(), resp)
@@ -1004,17 +1057,13 @@ struct QuotaFetcherTests {
             let auth = try tempFile(containing: """
             {"opencode":{"type":"api","key":"file-key"}}
             """, prefix: "opencode-auth")
-            let fetcher = OpenCodeQuotaFetcher(
-                openCode: OpenCodeAuthStore(path: auth),
-                apiClient: APIClient(session: makeStubbedSession())
-            )
+            let fetcher = makeOpenCodeFetcher(auth: auth)
             MockURLProtocol.handler = { req in
                 let body = """
                 {"usage":{"rolling":{"status":"ok","percent":0,"resetsAt":"2026-11-09T18:00:00.000Z"},
                            "monthly":{"status":"ok","percent":15,"resetsAt":"2026-11-30T00:00:00.000Z"}}}
                 """
-                let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
-                return (Data(body.utf8), resp)
+                return Self.okResponse(body, for: req)
             }
             let quota = await fetcher.fetch()
             #expect(quota.success)
@@ -1032,18 +1081,14 @@ struct QuotaFetcherTests {
             let auth = try tempFile(containing: """
             {"opencode":{"type":"api","key":"file-key"}}
             """, prefix: "opencode-auth")
-            let fetcher = OpenCodeQuotaFetcher(
-                openCode: OpenCodeAuthStore(path: auth),
-                apiClient: APIClient(session: makeStubbedSession())
-            )
+            let fetcher = makeOpenCodeFetcher(auth: auth)
             MockURLProtocol.handler = { req in
                 let body = """
                 {"usage":{"rolling":{"status":"ok","percent":25,"resetsAt":"2026-11-09T18:00:00.000Z"},
                            "weekly":{"status":"ok"},
                            "monthly":{"status":"ok","percent":15,"resetsAt":"2026-11-30T00:00:00.000Z"}}}
                 """
-                let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
-                return (Data(body.utf8), resp)
+                return Self.okResponse(body, for: req)
             }
             let quota = await fetcher.fetch()
             #expect(quota.success)
@@ -1061,16 +1106,12 @@ struct QuotaFetcherTests {
             let auth = try tempFile(containing: """
             {"opencode":{"type":"api","key":"file-key"}}
             """, prefix: "opencode-auth")
-            let fetcher = OpenCodeQuotaFetcher(
-                openCode: OpenCodeAuthStore(path: auth),
-                apiClient: APIClient(session: makeStubbedSession())
-            )
+            let fetcher = makeOpenCodeFetcher(auth: auth)
             MockURLProtocol.handler = { req in
                 let body = """
                 {"rollingUsage":42,"usagePercent":13}
                 """
-                let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
-                return (Data(body.utf8), resp)
+                return Self.okResponse(body, for: req)
             }
             let quota = await fetcher.fetch()
             #expect(!quota.success)
