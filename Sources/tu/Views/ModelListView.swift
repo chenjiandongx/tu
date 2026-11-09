@@ -30,7 +30,7 @@ struct ModelListView: View {
         } else {
             let total = stats.reduce(0) { $0 + $1.totalTokens }
             VStack(spacing: 2) {
-                ListColumnHeader(icon: "cpu", title: "Model")
+                ListColumnHeader(icon: "cpu", title: "Model", showsCacheRate: true)
                 ScrollView {
                     LazyVStack(spacing: 2) {
                         ForEach(stats, id: \.model) { model in
@@ -76,7 +76,7 @@ struct ModelListView: View {
 
             HStack(spacing: 2) {
                 if model.isPriced {
-                    Text(WallColors.formatCost(model.costUSD))
+                    Text(WallColors.formatAmount(model.costUSD))
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(.secondary)
                         .frame(width: 50, alignment: .trailing)
@@ -87,6 +87,12 @@ struct ModelListView: View {
                         .frame(width: 50, alignment: .trailing)
                         .help("No pricing data for this model")
                 }
+
+                Text(WallColors.formatHitRate(model.cacheHitRate))
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 56, alignment: .trailing)
+                    .help("Cache hit rate: cache reads over all prompt tokens")
 
                 Text(WallColors.formatCount(model.totalTokens))
                     .font(.system(size: 11, weight: .medium, design: .monospaced))

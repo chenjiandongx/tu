@@ -34,3 +34,23 @@ import Testing
     )
     #expect(agent.costUSD == 0)
 }
+
+@Test func testDailyUsageCacheHitRate() {
+    let usage = DailyUsage(
+        date: "2026-11-08",
+        inputTokens: 100, outputTokens: 1000, cacheCreationTokens: 200, cacheReadTokens: 700,
+        totalTokens: 2000,
+        sessionCount: 1, requestCount: 5, activeHours: 3,
+        sessions: [], models: [], projects: [], perAgentBreakdown: [:]
+    )
+    #expect(usage.cacheHitRate == 0.7)
+}
+
+@Test func testDailyUsageAgentDayUsageCacheHitRateNilWithoutPromptTokens() {
+    let agent = DailyUsage.AgentDayUsage(
+        inputTokens: 0, outputTokens: 2, cacheCreationTokens: 0, cacheReadTokens: 0,
+        totalTokens: 2, sessionCount: 1, requestCount: 1, activeHours: 1,
+        models: []
+    )
+    #expect(agent.cacheHitRate == nil)
+}

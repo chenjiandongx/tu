@@ -38,3 +38,18 @@ import Testing
     #expect(WallColors.formatMetricValue(42, metric: .requestCount) == "42 requests")
     #expect(WallColors.formatMetricValue(1_200_000, metric: .cost) == "$1.20")
 }
+
+@Test func testFormatHitRate() {
+    #expect(WallColors.formatHitRate(0.9498) == "94.98")
+    #expect(WallColors.formatHitRate(1.0) == "100.00")
+    #expect(WallColors.formatHitRate(0) == "0.00")
+}
+
+@Test func testFormatHitRateNilRendersEmDash() {
+    #expect(WallColors.formatHitRate(nil) == "—")
+}
+
+@Test func testFormatAmountBareDecimals() {
+    #expect(WallColors.formatAmount(8.42) == "8.42")
+    #expect(WallColors.formatAmount(0) == "0.00")
+}

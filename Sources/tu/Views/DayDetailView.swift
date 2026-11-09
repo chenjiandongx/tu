@@ -1,21 +1,36 @@
 import SwiftUI
 
 enum DayDetailLayout {
+    // Fixed right-aligned columns (the ModelListView pattern): each width
+    // covers the widest realistic value at monospaced 11pt, so gaps stay a
+    // uniform `columnSpacing` and the last column hugs the row edge.
+    // Header-width-driven slot sizing replaced — it ragged the gaps once
+    // "Cache(%)" outgrew its values.
     enum Column {
         case tokens
+        case cacheRate
         case requests
         case cost
 
         var title: String {
             switch self {
             case .tokens: "Tokens"
+            case .cacheRate: "Cache(%)"
             case .requests: "Reqs"
-            case .cost: "Cost"
+            case .cost: "Cost($)"
+            }
+        }
+
+        var width: CGFloat {
+            switch self {
+            case .tokens: 60  // "9.99M"
+            case .cacheRate: 58  // "Cache(%)" header is the widest occupant
+            case .requests: 44  // "9999"
+            case .cost: 58  // "1234.56"
             }
         }
     }
 
-    static let columnExtraTrailingPadding: CGFloat = 32
     static let columnSpacing: CGFloat = 10
     static let breakdownRowHeight: CGFloat = 18
     static let breakdownSpacing: CGFloat = 2
@@ -55,7 +70,10 @@ struct DayDetailView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .trailing) {
-                detailColumns(tokens: day.usage.totalTokens, requests: day.usage.requestCount, cost: day.usage.costUSD)
+                detailColumns(
+                    tokens: day.usage.totalTokens, cacheRate: day.usage.cacheHitRate,
+                    requests: day.usage.requestCount, cost: day.usage.costUSD
+                )
             }
 
             Divider()
@@ -91,6 +109,7 @@ struct DayDetailView: View {
                         if let usage = day.usage.perAgentBreakdown[agent] {
                             agentGroup(
                                 agent: agent, tokens: usage.totalTokens,
+                                cacheRate: usage.cacheHitRate,
                                 requests: usage.requestCount, cost: usage.costUSD
                             )
                         }
@@ -98,6 +117,7 @@ struct DayDetailView: View {
                 } else if case .agent(let agent) = selectedAgent {
                     agentGroup(
                         agent: agent, tokens: day.usage.totalTokens,
+                        cacheRate: day.usage.cacheHitRate,
                         requests: day.usage.requestCount, cost: day.usage.costUSD
                     )
                 }
@@ -106,10 +126,10 @@ struct DayDetailView: View {
         .frame(height: DayDetailLayout.breakdownHeight(rowCount: breakdownRowCount))
     }
 
-    private func agentGroup(agent: Agent, tokens: Int, requests: Int, cost: Double) -> some View {
+    private func agentGroup(agent: Agent, tokens: Int, cacheRate: Double?, requests: Int, cost: Double) -> some View {
         let models = modelUsage[agent] ?? []
         return VStack(alignment: .leading, spacing: DayDetailLayout.breakdownSpacing) {
-            agentRow(agent: agent, tokens: tokens, requests: requests, cost: cost)
+            agentRow(agent: agent, tokens: tokens, cacheRate: cacheRate, requests: requests, cost: cost)
             ForEach(models, id: \.model) { model in
                 modelRow(model)
             }
@@ -132,7 +152,7 @@ struct DayDetailView: View {
         }
     }
 
-    private func agentRow(agent: Agent, tokens: Int, requests: Int, cost: Double) -> some View {
+    private func agentRow(agent: Agent, tokens: Int, cacheRate: Double?, requests: Int, cost: Double) -> some View {
         HStack(spacing: 4) {
             AgentIconImage(image: AgentIcon.images[agent], sfFallback: agent.icon, size: DayDetailLayout.agentIconSize)
             Text(agent.displayName)
@@ -141,7 +161,7 @@ struct DayDetailView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: DayDetailLayout.breakdownRowHeight)
         .overlay(alignment: .trailing) {
-            detailColumns(tokens: tokens, requests: requests, cost: cost)
+            detailColumns(tokens: tokens, cacheRate: cacheRate, requests: requests, cost: cost)
         }
     }
 
@@ -163,57 +183,55 @@ struct DayDetailView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: DayDetailLayout.breakdownRowHeight)
         .overlay(alignment: .trailing) {
-            detailColumns(tokens: model.totalTokens, requests: model.requestCount, cost: model.costUSD, unpriced: !model.isPriced)
+            detailColumns(
+                tokens: model.totalTokens, cacheRate: model.cacheHitRate,
+                requests: model.requestCount, cost: model.costUSD, unpriced: !model.isPriced
+            )
         }
     }
 
+    // Mirrors the ModelListView pattern: dotless right-aligned values under
+    // right-aligned headers. The former metric dots broke header↔value
+    // association — a dot dangling left of the digits sat under no header in
+    // any alignment.
     private func detailColumnHeaders() -> some View {
         HStack(spacing: DayDetailLayout.columnSpacing) {
-            colSlot(.tokens) { Text(DayDetailLayout.Column.tokens.title) }
-            colSlot(.requests) { Text(DayDetailLayout.Column.requests.title) }
-            colSlot(.cost) { Text(DayDetailLayout.Column.cost.title) }
+            Text(DayDetailLayout.Column.tokens.title)
+                .frame(width: DayDetailLayout.Column.tokens.width, alignment: .trailing)
+            Text(DayDetailLayout.Column.cacheRate.title)
+                .frame(width: DayDetailLayout.Column.cacheRate.width, alignment: .trailing)
+            Text(DayDetailLayout.Column.requests.title)
+                .frame(width: DayDetailLayout.Column.requests.width, alignment: .trailing)
+            Text(DayDetailLayout.Column.cost.title)
+                .frame(width: DayDetailLayout.Column.cost.width, alignment: .trailing)
         }
         .font(.system(size: 11, weight: .regular, design: .monospaced))
         .foregroundStyle(.secondary)
     }
 
-    private func detailColumns(tokens: Int, requests: Int, cost: Double, unpriced: Bool = false) -> some View {
+    private func detailColumns(
+        tokens: Int, cacheRate: Double?, requests: Int, cost: Double, unpriced: Bool = false
+    ) -> some View {
         HStack(spacing: DayDetailLayout.columnSpacing) {
-            colSlot(.tokens) {
-                HStack(spacing: 3) {
-                    Circle().fill(.teal).frame(width: 4, height: 4)
-                    Text(WallColors.formatCount(tokens))
-                }
-            }
-            colSlot(.requests) {
-                HStack(spacing: 3) {
-                    Circle().fill(.indigo).frame(width: 4, height: 4)
-                    Text(WallColors.formatCount(requests))
-                }
-            }
-            colSlot(.cost) {
-                HStack(spacing: 3) {
-                    Circle().fill(.purple).frame(width: 4, height: 4)
-                    if unpriced {
-                        Text("—")
-                            .help("No pricing data for this model")
-                    } else {
-                        Text(WallColors.formatCost(cost))
-                    }
-                }
+            Text(WallColors.formatCount(tokens))
+                .frame(width: DayDetailLayout.Column.tokens.width, alignment: .trailing)
+
+            Text(WallColors.formatHitRate(cacheRate))
+                .frame(width: DayDetailLayout.Column.cacheRate.width, alignment: .trailing)
+
+            Text(WallColors.formatCount(requests))
+                .frame(width: DayDetailLayout.Column.requests.width, alignment: .trailing)
+
+            if unpriced {
+                Text("—")
+                    .frame(width: DayDetailLayout.Column.cost.width, alignment: .trailing)
+                    .help("No pricing data for this model")
+            } else {
+                Text(WallColors.formatAmount(cost))
+                    .frame(width: DayDetailLayout.Column.cost.width, alignment: .trailing)
             }
         }
         .font(.system(size: 11, weight: .medium, design: .monospaced))
-    }
-
-    // Hidden header-sized slot keeps columns aligned with detailColumnHeaders
-    // without a shared Grid — content overlays the padded invisible header.
-    // Extra trailing padding leaves room for currency values up to "$999.99".
-    private func colSlot(_ column: DayDetailLayout.Column, @ViewBuilder content: () -> some View) -> some View {
-        Text(column.title)
-            .hidden()
-            .padding(.trailing, DayDetailLayout.columnExtraTrailingPadding)
-            .overlay(alignment: .leading) { content() }
     }
 
     private func tokenBreakdown(_ usage: DailyUsage) -> some View {
