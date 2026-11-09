@@ -4,6 +4,9 @@ struct ListColumnHeader: View {
     let icon: String
     let title: String
     var showsCacheRate = false
+    // Invisible trailing column mirroring a row accessory (e.g. the project
+    // drill-down chevron) so value columns stay aligned.
+    var trailingSlotWidth: CGFloat = 0
 
     var body: some View {
         HStack(spacing: 6) {
@@ -38,6 +41,10 @@ struct ListColumnHeader: View {
                     .font(.system(size: 11, weight: .regular, design: .monospaced))
                     .foregroundStyle(.secondary)
                     .frame(width: 68, alignment: .trailing)
+
+                if trailingSlotWidth > 0 {
+                    Color.clear.frame(width: trailingSlotWidth)
+                }
             }
         }
         .padding(.horizontal, 8)

@@ -6,6 +6,9 @@ enum ProjectPaneLayout {
     // rows. The legacy 28 left ~30% slack and let 16 rows peek through.
     static let rowHeight: CGFloat = 25
     static let projectHeaderHeight: CGFloat = 24
+    // Fixed trailing slot for the drill-down chevron; the header mirrors the
+    // same width so value columns stay aligned despite the extra column.
+    static let chevronSlotWidth: CGFloat = 18
     static let sessionHeaderHeight: CGFloat = 22
     static let maxVisibleRows = 14
 
@@ -49,7 +52,10 @@ struct ProjectListView: View {
                 .padding(.vertical, 8)
         } else {
             VStack(spacing: 2) {
-                ListColumnHeader(icon: "folder.fill", title: "Project")
+                ListColumnHeader(
+                    icon: "folder.fill", title: "Project",
+                    trailingSlotWidth: ProjectPaneLayout.chevronSlotWidth
+                )
                 ScrollView {
                     LazyVStack(spacing: 2) {
                         ForEach(stats, id: \.projectPath) { project in
@@ -77,12 +83,6 @@ struct ProjectListView: View {
 
             Spacer()
 
-            // Leading of the value block, not trailing: past the tokens
-            // column it shifted every row's values off the header alignment.
-            Image(systemName: "chevron.right")
-                .font(.system(size: 10))
-                .foregroundStyle(.secondary)
-
             HStack(spacing: 2) {
                 Text(WallColors.formatAmount(project.costUSD))
                     .font(.system(size: 11, design: .monospaced))
@@ -93,6 +93,11 @@ struct ProjectListView: View {
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
                     .foregroundStyle(.secondary)
                     .frame(width: 68, alignment: .trailing)
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .frame(width: ProjectPaneLayout.chevronSlotWidth)
             }
         }
         .padding(.horizontal, 8)
