@@ -44,7 +44,7 @@ struct MenuBarView: View {
             }
         }
         .padding(16)
-        .frame(width: 480)
+        .frame(width: 496)
         .task {
             lastRefreshAt = Date()
             await vm.refresh()

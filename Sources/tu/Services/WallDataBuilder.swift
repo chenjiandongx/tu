@@ -1,7 +1,9 @@
 import Foundation
 
 enum WallWindow {
-    static let heatmapWeekCount = 26  // matches GitHub's default contribution-graph width (≈6 months)
+    // 27 columns × 16pt stride + 25pt weekday gutter = 457pt, the widest run
+    // of weeks that fits the 496pt popover's content area.
+    static let heatmapWeekCount = 27
 }
 
 /// Builds the 26-week heatmap window, quartile classification, and rolling 30-day summary from cached daily usage.
