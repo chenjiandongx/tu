@@ -190,16 +190,18 @@ struct DayDetailView: View {
         }
     }
 
+    // Headers lead (anchoring each column's start); values trail (digit
+    // alignment) — standard table style for mixed-width numeric columns.
     private func detailColumnHeaders() -> some View {
         HStack(spacing: DayDetailLayout.columnSpacing) {
             Text(DayDetailLayout.Column.tokens.title)
-                .frame(width: DayDetailLayout.Column.tokens.width, alignment: .trailing)
+                .frame(width: DayDetailLayout.Column.tokens.width, alignment: .leading)
             Text(DayDetailLayout.Column.cacheRate.title)
-                .frame(width: DayDetailLayout.Column.cacheRate.width, alignment: .trailing)
+                .frame(width: DayDetailLayout.Column.cacheRate.width, alignment: .leading)
             Text(DayDetailLayout.Column.requests.title)
-                .frame(width: DayDetailLayout.Column.requests.width, alignment: .trailing)
+                .frame(width: DayDetailLayout.Column.requests.width, alignment: .leading)
             Text(DayDetailLayout.Column.cost.title)
-                .frame(width: DayDetailLayout.Column.cost.width, alignment: .trailing)
+                .frame(width: DayDetailLayout.Column.cost.width, alignment: .leading)
         }
         .font(.system(size: 11, weight: .regular, design: .monospaced))
         .foregroundStyle(.secondary)
