@@ -3,6 +3,7 @@ import SwiftUI
 struct ListColumnHeader: View {
     let icon: String
     let title: String
+    var showsCacheRate = false
 
     var body: some View {
         HStack(spacing: 6) {
@@ -21,6 +22,13 @@ struct ListColumnHeader: View {
                     .font(.system(size: 11, weight: .regular))
                     .foregroundStyle(.secondary)
                     .frame(width: 50, alignment: .trailing)
+
+                if showsCacheRate {
+                    Text("Cache")
+                        .font(.system(size: 11, weight: .regular))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 50, alignment: .trailing)
+                }
 
                 Text("Tokens")
                     .font(.system(size: 11, weight: .regular, design: .monospaced))

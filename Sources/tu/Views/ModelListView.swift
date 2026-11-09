@@ -30,7 +30,7 @@ struct ModelListView: View {
         } else {
             let total = stats.reduce(0) { $0 + $1.totalTokens }
             VStack(spacing: 2) {
-                ListColumnHeader(icon: "cpu", title: "Model")
+                ListColumnHeader(icon: "cpu", title: "Model", showsCacheRate: true)
                 ScrollView {
                     LazyVStack(spacing: 2) {
                         ForEach(stats, id: \.model) { model in
