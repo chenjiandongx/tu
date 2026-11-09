@@ -115,16 +115,4 @@ final class OpenCodeQuotaFetcher: QuotaFetcher {
             )
         }
     }
-
-    // resetsAt comes from JS toISOString() — fractional seconds always present;
-    // the default ISO8601 options reject them, so try both. Formatters are
-    // built per call — they are not Sendable, so shared statics would trip
-    // strict concurrency.
-    private static func isoDate(_ string: String?) -> Date? {
-        guard let string else { return nil }
-        let fractional = ISO8601DateFormatter()
-        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = fractional.date(from: string) { return date }
-        return ISO8601DateFormatter().date(from: string)
-    }
 }

@@ -65,4 +65,18 @@ extension QuotaFetcher {
         }
         return shape(root)
     }
+
+    // Resets timestamps mix formats across providers: Kimi's detail.resetTime
+    // carries fractional seconds (".266966Z") while its usages.*.reset_time
+    // has none, and OpenCode's JS toISOString() always includes them — try
+    // both parse shapes. Formatters are built per call — ISO8601DateFormatter
+    // is not Sendable, so shared static instances would trip strict
+    // concurrency; a shared function has no such constraint.
+    static func isoDate(_ string: String?) -> Date? {
+        guard let string else { return nil }
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = fractional.date(from: string) { return date }
+        return ISO8601DateFormatter().date(from: string)
+    }
 }
