@@ -17,7 +17,7 @@ enum DayDetailLayout {
             case .tokens: "Tokens"
             case .cacheRate: "Cache(%)"
             case .requests: "Reqs"
-            case .cost: "Cost"
+            case .cost: "Cost($)"
             }
         }
 
@@ -227,7 +227,7 @@ struct DayDetailView: View {
                     .frame(width: DayDetailLayout.Column.cost.width, alignment: .trailing)
                     .help("No pricing data for this model")
             } else {
-                Text(WallColors.formatCost(cost))
+                Text(WallColors.formatAmount(cost))
                     .frame(width: DayDetailLayout.Column.cost.width, alignment: .trailing)
             }
         }

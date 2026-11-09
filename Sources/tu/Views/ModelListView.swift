@@ -76,7 +76,7 @@ struct ModelListView: View {
 
             HStack(spacing: 2) {
                 if model.isPriced {
-                    Text(WallColors.formatCost(model.costUSD))
+                    Text(WallColors.formatAmount(model.costUSD))
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(.secondary)
                         .frame(width: 50, alignment: .trailing)

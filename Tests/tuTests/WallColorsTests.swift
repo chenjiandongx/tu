@@ -48,3 +48,8 @@ import Testing
 @Test func testFormatHitRateNilRendersEmDash() {
     #expect(WallColors.formatHitRate(nil) == "—")
 }
+
+@Test func testFormatAmountBareDecimals() {
+    #expect(WallColors.formatAmount(8.42) == "8.42")
+    #expect(WallColors.formatAmount(0) == "0.00")
+}

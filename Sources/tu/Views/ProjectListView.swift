@@ -78,7 +78,7 @@ struct ProjectListView: View {
             Spacer()
 
             HStack(spacing: 2) {
-                Text(WallColors.formatCost(project.costUSD))
+                Text(WallColors.formatAmount(project.costUSD))
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(.secondary)
                     .frame(width: 50, alignment: .trailing)

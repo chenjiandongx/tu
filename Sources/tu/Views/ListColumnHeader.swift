@@ -18,7 +18,7 @@ struct ListColumnHeader: View {
             Spacer()
 
             HStack(spacing: 2) {
-                Text("Cost")
+                Text("Cost($)")
                     .font(.system(size: 11, weight: .regular))
                     .foregroundStyle(.secondary)
                     .frame(width: 50, alignment: .trailing)

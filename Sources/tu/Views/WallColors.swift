@@ -40,6 +40,11 @@ enum WallColors {
         String(format: "$%.2f", usd)
     }
 
+    // Bare amount for table columns whose header carries the ($) unit.
+    static func formatAmount(_ usd: Double) -> String {
+        String(format: "%.2f", usd)
+    }
+
     // Nil (no prompt tokens) renders as an em dash. Bare percentage points —
     // the column headers carry the (%) unit.
     static func formatHitRate(_ rate: Double?) -> String {
