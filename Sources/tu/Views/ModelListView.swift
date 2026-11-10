@@ -5,8 +5,10 @@ enum ModelPaneLayout {
     static let headerHeight: CGFloat = 24
     // Model rows are taller than project rows (28pt vs 25pt — two text lines
     // plus a 2pt progress bar), so the visible-count cap diverges from
-    // ProjectPaneLayout while keeping the pane footprint comparable.
-    static let maxVisibleRows = 13
+    // ProjectPaneLayout. Sized to fit the all-time per-(agent, model) spread
+    // without scrolling; the pane still scrolls past that instead of growing
+    // the popover without bound.
+    static let maxVisibleRows = 22
 
     static func listScrollHeight(rowCount: Int) -> CGFloat {
         rowHeight * CGFloat(min(max(rowCount, 1), maxVisibleRows))

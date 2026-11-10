@@ -29,13 +29,13 @@ import Testing
 
 @Test func testModelPaneLayoutCapsScrollHeightAtMax() {
     let capped = ModelPaneLayout.listScrollHeight(rowCount: 50)
-    #expect(ModelPaneLayout.maxVisibleRows == 13)
-    #expect(capped == ModelPaneLayout.rowHeight * 13)
+    #expect(ModelPaneLayout.maxVisibleRows == 22)
+    #expect(capped == ModelPaneLayout.rowHeight * 22)
     #expect(capped == ModelPaneLayout.listScrollHeight(rowCount: ModelPaneLayout.maxVisibleRows))
     #expect(capped > ModelPaneLayout.listScrollHeight(rowCount: 6))
 }
 
 @Test func testModelAndProjectPaneLayoutsDiverge() {
     #expect(ProjectPaneLayout.maxVisibleRows == 14)
-    #expect(ModelPaneLayout.maxVisibleRows == 13)
+    #expect(ModelPaneLayout.maxVisibleRows == 22)
 }
