@@ -32,13 +32,16 @@ enum DayDetailLayout {
     }
 
     static let columnSpacing: CGFloat = 10
+    // Keeps the right-aligned block (notably the cost column) from touching
+    // the popover's right edge.
+    static let columnTrailingInset: CGFloat = 4
     static let breakdownRowHeight: CGFloat = 18
     static let breakdownSpacing: CGFloat = 2
     static let agentIconSize: CGFloat = 11
     static let breakdownIndent: CGFloat = 18
     static let treeRailColor = Color.secondary.opacity(0.4)
     // Bound expanded model groups so Hourly and Quota remain visible.
-    static let maxVisibleBreakdownRows = 7
+    static let maxVisibleBreakdownRows = 10
 
     static func breakdownHeight(rowCount: Int) -> CGFloat {
         let visibleRows = min(max(rowCount, 1), maxVisibleBreakdownRows)
@@ -207,6 +210,7 @@ struct DayDetailView: View {
         }
         .font(.system(size: 11, weight: .regular, design: .monospaced))
         .foregroundStyle(.secondary)
+        .padding(.trailing, DayDetailLayout.columnTrailingInset)
     }
 
     private func detailColumns(
@@ -232,6 +236,7 @@ struct DayDetailView: View {
             }
         }
         .font(.system(size: 11, weight: .medium, design: .monospaced))
+        .padding(.trailing, DayDetailLayout.columnTrailingInset)
     }
 
     private func tokenBreakdown(_ usage: DailyUsage) -> some View {
