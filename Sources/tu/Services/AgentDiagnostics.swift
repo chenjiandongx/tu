@@ -380,6 +380,11 @@ struct AgentDiagnosticsService: Sendable {
                 agent: .kimiCode,
                 executableName: "kimi",
                 sessionsLocation: home.appendingPathComponent(".kimi-code/sessions")
+            ),
+            Definition(
+                agent: .zcode,
+                executableName: "zcode",
+                sessionsLocation: home.appendingPathComponent(".zcode/cli/db/db.sqlite")
             )
         ]
     }

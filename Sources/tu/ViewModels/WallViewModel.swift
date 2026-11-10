@@ -69,7 +69,8 @@ final class WallViewModel {
             ClaudeCodeProvider(),
             CodexProvider(),
             OpenCodeProvider(),
-            KimiCodeProvider()
+            KimiCodeProvider(),
+            ZCodeProvider()
         ]
         self.cache = cache ?? CacheStore()
         self.fetchers = fetchers ?? [
