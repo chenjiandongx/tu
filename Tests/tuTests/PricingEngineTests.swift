@@ -174,6 +174,20 @@ struct PricingEngineTests {
         }
     }
 
+    @Test func testBundledPricingCoversGLM53() async {
+        await withTestSerializer {
+            let engine = PricingEngine.shared
+            let bundled = PricingEngine.loadBundled()
+            defer { engine.reload(bundled) }
+
+            // OpenRouter z-ai/glm-5.3 rates; ZCode logs the bare GLM-5.3 name.
+            let rates = engine.pricing(for: "GLM-5.3")
+            #expect(rates?.input == 6.99e-08)
+            #expect(rates?.output == 1.4e-06)
+            #expect(rates?.cacheRead == 6.89e-08)
+        }
+    }
+
     @Test func testDerivedSuffixAmbiguousStaysUnpriced() async {
         await withTestSerializer {
             let engine = PricingEngine.shared

@@ -5,7 +5,7 @@
 </h1>
 
 <p align="center">
-  <strong>T</strong>oken <strong>U</strong>sage analytics for Claude Code, Codex, OpenCode, and Kimi Code.<br/>
+  <strong>T</strong>oken <strong>U</strong>sage analytics for Claude Code, Codex, OpenCode, Kimi Code, and ZCode.<br/>
   Local-first, in your menu bar. No setup.
 </p>
 
@@ -130,6 +130,7 @@ Launch the app and you're done. No API keys, no sign-in. tu finds the agent CLIs
 ## Privacy
 
 Logs are read from disk and stay on your machine. Nothing is uploaded. The SQLite cache is derived from those logs and is safe to wipe anytime.
+ZCode retains source usage for 30 days, so wiping the cache can only rebuild the ZCode history still present in its local database.
 
 The only outbound call is quota refresh, which hits the provider's usage API with credentials your CLI already stored.
 
@@ -141,6 +142,7 @@ The only outbound call is quota refresh, which hits the provider's usage API wit
 | Codex | `~/.codex/sessions/**/*.jsonl`, `~/.codex/archived_sessions/**/*.jsonl`, `~/.codex/session_index.jsonl` |
 | OpenCode | `opencode.db` under `XDG_DATA_HOME`, `OPENCODE_DATA_DIR`, or `~/.local/share/opencode` |
 | Kimi Code | `~/.kimi-code/sessions/wd_*/session_*/agents/*/wire.jsonl` |
+| ZCode | `~/.zcode/cli/db/db.sqlite` (including its WAL) |
 
 ## Development
 
