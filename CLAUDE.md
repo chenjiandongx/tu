@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-tu is a macOS menu bar app that surfaces token usage analytics for AI coding agent CLIs (Claude Code, Codex, OpenCode, Kimi Code, ZCode). The popover offers a GitHub-style contribution heatmap, hourly histogram, level badge, and per-project / per-model breakdowns, sliceable by tokens / requests / cost across arbitrary date ranges. Menu bar only (`LSUIElement = true`, no Dock icon).
+tu is a macOS menu bar app that surfaces token usage analytics for AI coding agent CLIs (Claude Code, Codex, OpenCode, Kimi Code, ZCode, DSH). The popover offers a GitHub-style contribution heatmap, hourly histogram, level badge, and per-project / per-model breakdowns, sliceable by tokens / requests / cost across arbitrary date ranges. Menu bar only (`LSUIElement = true`, no Dock icon).
 
 **Stack:** Swift 6.1 · SwiftUI · SQLite (C API) · zero external dependencies
 **Platform:** macOS 14 (Sonoma)+
