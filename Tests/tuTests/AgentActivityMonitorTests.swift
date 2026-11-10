@@ -66,3 +66,22 @@ private struct MockProvider: AgentProvider {
     await monitor.refresh()
     #expect(monitor.isActive == false)
 }
+
+@MainActor
+@Test func testMonitorUsesZCodeWALActivity() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let dbURL = try makeZCodeDB(at: dir, rows: [])
+    try FileManager.default.setAttributes(
+        [.modificationDate: Date.now.addingTimeInterval(-3_600)], ofItemAtPath: dbURL.path
+    )
+    let monitor = AgentActivityMonitor(providers: [ZCodeProvider(databaseURL: dbURL)])
+    defer { monitor.stopPolling() }
+
+    await monitor.refresh()
+    #expect(!monitor.isActive)
+
+    _ = try writeFile(dir, name: "db.sqlite-wal", content: "recent-activity")
+    await monitor.refresh()
+    #expect(monitor.isActive)
+}

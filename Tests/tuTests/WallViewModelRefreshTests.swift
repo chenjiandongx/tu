@@ -143,3 +143,110 @@ private final class EmptyFileProvider: AgentProvider, @unchecked Sendable {
     #expect(day?.usage.inputTokens == 100)
     #expect(cache.modelUsage(agent: .claudeCode, dateRange: nil).first?.inputTokens == 100)
 }
+
+@Test @MainActor func testZCodeRefreshPreservesHistoryAcrossIncrementalScans() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let nowMS = Int64(Date.now.timeIntervalSince1970 * 1000)
+    let oldStart = nowMS - 90 * 86_400_000
+    let rows = [
+        ZCodeFixtureRow(
+            id: "old", sessionId: "sess-1", startedAt: oldStart, completedAt: oldStart + 1_000,
+            inputTokens: 100, outputTokens: 10
+        ),
+        ZCodeFixtureRow(
+            id: "late", sessionId: "sess-1", status: "running",
+            startedAt: nowMS - 60_000, completedAt: nil, inputTokens: 200, outputTokens: 30
+        )
+    ]
+    let dbURL = try makeZCodeDB(
+        at: dir, sessions: [ZCodeFixtureSession(id: "sess-1")], rows: rows
+    )
+    let cache = CacheStore(dbPath: ":memory:")
+    let provider = ZCodeProvider(databaseURL: dbURL)
+    let initialMtime = provider.enumerateFiles().first?.mtime
+    let vm = WallViewModel(
+        providers: [provider], cache: cache, fetchers: []
+    )
+
+    await vm.refreshLocal()
+    #expect(vm.availableAgents == [.zcode])
+    #expect(cache.modelUsage(agent: .zcode, dateRange: nil).first?.requestCount == 1)
+    #expect(cache.modelUsage(agent: .zcode, dateRange: nil).first?.inputTokens == 100)
+
+    // A future cursor-boundary timestamp keeps this row eligible for the next
+    // incremental scan, exercising upsert rather than only insertion.
+    let completedAt = nowMS + 60_000
+    try executeZCodeSQL("""
+        UPDATE model_usage SET status = 'completed', completed_at = \(completedAt) WHERE id = 'late';
+        UPDATE session SET title = 'Renamed ZCode session', time_updated = \(completedAt) WHERE id = 'sess-1';
+        """, at: dbURL)
+    try FileManager.default.setAttributes(
+        [.modificationDate: Date.now.addingTimeInterval(5)], ofItemAtPath: dbURL.path
+    )
+    #expect(provider.enumerateFiles().first?.mtime != initialMtime)
+    let cursor = try #require(cache.lastScanTime(agent: .zcode))
+    #expect(try provider.parseIncremental(since: cursor).contains { $0.dedupKey == "late" })
+    let changes = cache.scanChanges(
+        messageFiles: provider.enumerateFiles(), metadataFiles: [], agent: .zcode
+    )
+    #expect(!changes.changedMessageFiles.isEmpty)
+    await vm.refreshLocal()
+
+    var usage = try #require(cache.modelUsage(agent: .zcode, dateRange: nil).first)
+    #expect(usage.requestCount == 2)
+    #expect(usage.inputTokens == 300)
+    #expect(usage.outputTokens == 40)
+    let sessions = cache.sessionUsage(
+        agent: .zcode, dateRange: nil, projectPath: "/repos/zcode-project"
+    )
+    #expect(sessions.first?.title == "Renamed ZCode session")
+
+    // Simulate ZCode's 30-day pruning. The late row is reselected and upserted;
+    // the cached historical row must survive even though its source is gone.
+    try executeZCodeSQL("DELETE FROM model_usage WHERE id = 'old'", at: dbURL)
+    try FileManager.default.setAttributes(
+        [.modificationDate: Date.now.addingTimeInterval(10)], ofItemAtPath: dbURL.path
+    )
+    await vm.refreshLocal()
+
+    usage = try #require(cache.modelUsage(agent: .zcode, dateRange: nil).first)
+    #expect(usage.requestCount == 2)
+    #expect(usage.inputTokens == 300)
+    #expect(usage.outputTokens == 40)
+    #expect(vm.errorMessage == nil)
+}
+
+@Test @MainActor func testZCodeRefreshRetriesAfterSchemaFailure() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let dbURL = dir.appendingPathComponent("db.sqlite")
+    try executeZCodeSQL("""
+        CREATE TABLE session (id TEXT, directory TEXT, title TEXT, time_updated INTEGER);
+        CREATE TABLE model_usage (id TEXT);
+        """, at: dbURL)
+    let originalMtime = dbURL.fileMtime
+    let cache = CacheStore(dbPath: ":memory:")
+    let vm = WallViewModel(
+        providers: [ZCodeProvider(databaseURL: dbURL)], cache: cache, fetchers: []
+    )
+
+    await vm.refreshLocal()
+    #expect(vm.errorMessage?.contains("ZCode") == true)
+    #expect(cache.lastScanTime(agent: .zcode) == nil)
+
+    try FileManager.default.removeItem(at: dbURL)
+    _ = try makeZCodeDB(
+        at: dir, sessions: [ZCodeFixtureSession(id: "sess-1")],
+        rows: [ZCodeFixtureRow(id: "recovered", sessionId: "sess-1")]
+    )
+    try FileManager.default.setAttributes(
+        [.modificationDate: Date(timeIntervalSince1970: TimeInterval(originalMtime))],
+        ofItemAtPath: dbURL.path
+    )
+    await vm.refreshLocal()
+
+    #expect(vm.errorMessage == nil)
+    #expect(cache.lastScanTime(agent: .zcode) != nil)
+    #expect(cache.modelUsage(agent: .zcode, dateRange: nil).first?.requestCount == 1)
+}
