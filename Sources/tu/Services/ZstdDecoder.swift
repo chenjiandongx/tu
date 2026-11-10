@@ -26,9 +26,13 @@ enum ZstdDecoder {
 
             let contentSize = ZSTD_getFrameContentSize(src, raw.count)
             if contentSize != contentSizeUnknown, contentSize != contentSizeError,
-               contentSize <= UInt64(maxOutputBytes) {
-                return decompressSingleFrame(dctx: dctx, src: src, srcSize: raw.count, size: Int(contentSize))
+               contentSize <= UInt64(maxOutputBytes),
+               let single = decompressSingleFrame(dctx: dctx, src: src, srcSize: raw.count, size: Int(contentSize)) {
+                return single
             }
+            // No declared size, oversized, or a concatenated frame cluster
+            // (the content-size probe only reports frame 1, whose one-shot
+            // decode then overruns the destination) — streaming handles all.
             return decompressStreaming(dctx: dctx, src: src, srcSize: raw.count)
         }
     }
@@ -45,6 +49,10 @@ enum ZstdDecoder {
     }
 
     // Fallback for frames without a content size (and concatenated frames).
+    // A positive ZSTD_decompressStream return means the DCtx still holds
+    // decoded-but-unflushed output (up to one 128 KB block) even after the
+    // input is exhausted, so the loop must keep calling until it returns 0 —
+    // stopping at input exhaustion alone would silently truncate the tail.
     // Appends whatever decoded before a late error: a truncated final line
     // fails JSON parsing downstream anyway, which is the same outcome as
     // dropping it here.
@@ -53,19 +61,32 @@ enum ZstdDecoder {
         var out: [UInt8] = []
         out.reserveCapacity(chunkSize)
         var chunk = [UInt8](repeating: 0, count: chunkSize)
+        var pendingFlush = true
+        var lastInputPos = -1
+        var lastOutCount = -1
 
-        while input.pos < input.size {
-            let advanced: Bool = chunk.withUnsafeMutableBytes { raw in
+        while input.pos < input.size || pendingFlush {
+            var ret: Int = 0
+            let failed: Bool = chunk.withUnsafeMutableBytes { raw in
                 var output = ZSTD_outBuffer(dst: raw.baseAddress, size: raw.count, pos: 0)
-                let ret = ZSTD_decompressStream(dctx, &output, &input)
-                guard ZSTD_isError(ret) == 0 else { return false }
+                ret = ZSTD_decompressStream(dctx, &output, &input)
+                guard ZSTD_isError(ret) == 0 else { return true }
                 if output.pos > 0 {
                     out.append(contentsOf: raw.bindMemory(to: UInt8.self)[..<output.pos])
                 }
-                return true
+                return false
             }
-            guard advanced else { break }
+            guard !failed else { break }
             if out.count > maxOutputBytes { return nil }
+            pendingFlush = ret > 0
+
+            // Progress guard: a round that consumed no input and produced no
+            // output cannot make progress on any later round either.
+            if input.pos == lastInputPos, out.count == lastOutCount {
+                break
+            }
+            lastInputPos = input.pos
+            lastOutCount = out.count
         }
         return out.isEmpty ? nil : Data(out)
     }
