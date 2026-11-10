@@ -5,14 +5,11 @@ import Foundation
 // mirroring the real ~/.dsh/sessions layout. Plain session.v4.jsonl content
 // is written verbatim; the compressed fixture is a real zstd frame (no
 // encoder is vendored) produced once from the same event stream.
-func makeDSHSession(at base: URL,
-                    sessionDir: String,
-                    fileName: String = "session.v4.jsonl",
-                    lines: [String]) throws {
+func makeDSHSession(at base: URL, sessionDir: String, lines: [String]) throws {
     let dir = base.appendingPathComponent("--repos-dsh-demo--", isDirectory: true)
         .appendingPathComponent(sessionDir, isDirectory: true)
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    _ = try writeFile(dir, name: fileName, content: lines.joined(separator: "\n"))
+    _ = try writeFile(dir, name: "session.v4.jsonl", content: lines.joined(separator: "\n"))
 }
 
 private func headerLine(cwd: String) -> String {

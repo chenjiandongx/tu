@@ -40,12 +40,14 @@ enum ZstdDecoder {
     // Fast path for the common dsh shape: one frame with a declared content
     // size (zstd CLI and streaming encoders both record it).
     private static func decompressSingleFrame(dctx: OpaquePointer?, src: UnsafeRawPointer, srcSize: Int, size: Int) -> Data? {
-        var dst = [UInt8](repeating: 0, count: size)
+        // Data(count:) hands its zero-filled storage straight to zstd, so the
+        // decoded result needs no final copy out of a scratch buffer.
+        var dst = Data(count: size)
         let ret = dst.withUnsafeMutableBytes { raw in
             ZSTD_decompressDCtx(dctx, raw.baseAddress, raw.count, src, srcSize)
         }
         guard ZSTD_isError(ret) == 0 else { return nil }
-        return Data(dst)
+        return dst
     }
 
     // Fallback for frames without a content size (and concatenated frames).
@@ -58,7 +60,7 @@ enum ZstdDecoder {
     // dropping it here.
     private static func decompressStreaming(dctx: OpaquePointer?, src: UnsafeRawPointer, srcSize: Int) -> Data? {
         var input = ZSTD_inBuffer(src: src, size: srcSize, pos: 0)
-        var out: [UInt8] = []
+        var out = Data()
         out.reserveCapacity(chunkSize)
         var chunk = [UInt8](repeating: 0, count: chunkSize)
         var pendingFlush = true
@@ -66,17 +68,15 @@ enum ZstdDecoder {
         var lastOutCount = -1
 
         while input.pos < input.size || pendingFlush {
-            var ret: Int = 0
-            let failed: Bool = chunk.withUnsafeMutableBytes { raw in
+            let ret = chunk.withUnsafeMutableBytes { raw -> Int in
                 var output = ZSTD_outBuffer(dst: raw.baseAddress, size: raw.count, pos: 0)
-                ret = ZSTD_decompressStream(dctx, &output, &input)
-                guard ZSTD_isError(ret) == 0 else { return true }
-                if output.pos > 0 {
+                let ret = ZSTD_decompressStream(dctx, &output, &input)
+                if ZSTD_isError(ret) == 0, output.pos > 0 {
                     out.append(contentsOf: raw.bindMemory(to: UInt8.self)[..<output.pos])
                 }
-                return false
+                return ret
             }
-            guard !failed else { break }
+            guard ZSTD_isError(ret) == 0 else { break }
             if out.count > maxOutputBytes { return nil }
             pendingFlush = ret > 0
 
@@ -88,6 +88,6 @@ enum ZstdDecoder {
             lastInputPos = input.pos
             lastOutCount = out.count
         }
-        return out.isEmpty ? nil : Data(out)
+        return out.isEmpty ? nil : out
     }
 }

@@ -59,7 +59,7 @@ import Testing
     // Same event stream as the plain fixture: 2 messages, latest title.
     #expect(messages.count == 2)
     #expect(messages.allSatisfy { $0.model == "deepseek-flash" && $0.projectPath == "/repos/dsh-demo" })
-    #expect(messages.map(\.dedupKey).count == 2)
+    #expect(Set(messages.map(\.dedupKey)).count == 2)
     #expect(metas.first?.title == "Final title")
 }
 
