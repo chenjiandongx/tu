@@ -44,15 +44,15 @@ struct ZCodeProvider: AgentProvider {
         let db = try openDatabase()
         guard try tableExists("model_usage", db: db) else { return [] }
 
-        let sessionDirs = try readSessionDirectories(db: db)
         var sql = """
-            SELECT id, session_id, model_id, input_tokens, output_tokens,
-                   cache_creation_input_tokens, cache_read_input_tokens, started_at
-            FROM model_usage
-            WHERE status IN ('completed', 'error', 'cancelled')
+            SELECT mu.id, mu.session_id, mu.model_id, mu.input_tokens, mu.output_tokens,
+                   mu.cache_creation_input_tokens, mu.cache_read_input_tokens, mu.started_at, s.directory
+            FROM model_usage mu
+            LEFT JOIN session s ON s.id = mu.session_id
+            WHERE mu.status IN ('completed', 'error', 'cancelled')
             """
         if since != nil {
-            sql += " AND (completed_at >= ? OR completed_at IS NULL)"
+            sql += " AND (mu.completed_at >= ? OR mu.completed_at IS NULL)"
         }
         let stmt = try prepare(sql, db: db)
         defer { sqlite3_finalize(stmt) }
@@ -60,28 +60,19 @@ struct ZCodeProvider: AgentProvider {
             sqlite3_bind_int64(stmt, 1, Int64(since) * 1000)
         }
 
-        let fmtFull = TimestampFormatters.full
-        let fmtBasic = TimestampFormatters.basic
         var messages: [AssistantMessage] = []
         while true {
             let step = sqlite3_step(stmt)
             if step == SQLITE_DONE { break }
             guard step == SQLITE_ROW else { throw queryError(db: db) }
-            if let message = makeMessage(
-                stmt: stmt, sessionDirs: sessionDirs, fmtFull: fmtFull, fmtBasic: fmtBasic
-            ) {
+            if let message = makeMessage(stmt: stmt) {
                 messages.append(message)
             }
         }
         return messages
     }
 
-    private func makeMessage(
-        stmt: OpaquePointer?,
-        sessionDirs: [String: String],
-        fmtFull: ISO8601DateFormatter,
-        fmtBasic: ISO8601DateFormatter
-    ) -> AssistantMessage? {
+    private func makeMessage(stmt: OpaquePointer?) -> AssistantMessage? {
         guard let idPtr = sqlite3_column_text(stmt, 0),
               let sessionPtr = sqlite3_column_text(stmt, 1) else { return nil }
         let id = String(cString: idPtr)
@@ -99,16 +90,16 @@ struct ZCodeProvider: AgentProvider {
 
         let startedAt = sqlite3_column_int64(stmt, 7)
         guard startedAt > 0 else { return nil }
-        guard let parsed = parseTimestamp(
-            Int(startedAt), formatterFull: fmtFull, formatterBasic: fmtBasic
-        ) else { return nil }
+        let timestamp = Double(startedAt) / 1000
+        let day = dateAndHour(from: Date(timeIntervalSince1970: timestamp))
+        let projectPath = sqlite3_column_text(stmt, 8).map { String(cString: $0) } ?? ""
 
         return AssistantMessage(
             agent: .zcode,
-            date: parsed.date,
-            hour: parsed.hour,
+            date: day.date,
+            hour: day.hour,
             sessionId: sessionId,
-            projectPath: sessionDirs[sessionId] ?? "",
+            projectPath: projectPath,
             model: model,
             inputTokens: max(0, inputSide - cacheCreation - cacheRead),
             outputTokens: output,
@@ -116,22 +107,8 @@ struct ZCodeProvider: AgentProvider {
             cacheReadTokens: cacheRead,
             dedupKey: id,
             filePath: databaseURL.path,
-            timestamp: parsed.timestamp
+            timestamp: timestamp
         )
-    }
-
-    private func readSessionDirectories(db: OpaquePointer) throws -> [String: String] {
-        let stmt = try prepare("SELECT id, directory FROM session", db: db)
-        defer { sqlite3_finalize(stmt) }
-        var directories: [String: String] = [:]
-        while true {
-            let step = sqlite3_step(stmt)
-            if step == SQLITE_DONE { return directories }
-            guard step == SQLITE_ROW else { throw queryError(db: db) }
-            if let id = sqlite3_column_text(stmt, 0), let directory = sqlite3_column_text(stmt, 1) {
-                directories[String(cString: id)] = String(cString: directory)
-            }
-        }
     }
 
     private func readSessionTitles(db: OpaquePointer) throws -> [SessionMeta] {

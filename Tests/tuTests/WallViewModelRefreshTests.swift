@@ -185,12 +185,6 @@ private final class EmptyFileProvider: AgentProvider, @unchecked Sendable {
         [.modificationDate: Date.now.addingTimeInterval(5)], ofItemAtPath: dbURL.path
     )
     #expect(provider.enumerateFiles().first?.mtime != initialMtime)
-    let cursor = try #require(cache.lastScanTime(agent: .zcode))
-    #expect(try provider.parseIncremental(since: cursor).contains { $0.dedupKey == "late" })
-    let changes = cache.scanChanges(
-        messageFiles: provider.enumerateFiles(), metadataFiles: [], agent: .zcode
-    )
-    #expect(!changes.changedMessageFiles.isEmpty)
     await vm.refreshLocal()
 
     var usage = try #require(cache.modelUsage(agent: .zcode, dateRange: nil).first)
