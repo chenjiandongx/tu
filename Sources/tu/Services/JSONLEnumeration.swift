@@ -22,6 +22,12 @@ enum JSONLEnumeration {
     // with its prior incarnation, and the next append detaches via a full copy.
     static func forEachLine(in url: URL, _ parse: (Data) -> Bool) {
         guard let data = try? Data(contentsOf: url) else { return }
+        forEachLine(in: data, parse)
+    }
+
+    // In-memory variant for callers that already hold the decoded bytes
+    // (e.g. a decompressed zstd session log).
+    static func forEachLine(in data: Data, _ parse: (Data) -> Bool) {
         let newline = UInt8(ascii: "\n")
         var start = data.startIndex
         let end = data.endIndex
