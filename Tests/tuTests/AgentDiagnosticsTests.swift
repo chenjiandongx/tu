@@ -31,10 +31,10 @@ import Testing
 
         let rows = diagnostics.initialRows()
 
-        #expect(rows.map(\.agent) == [.claudeCode, .codex, .openCode, .kimiCode, .zcode])
-        #expect(rows.map(\.name) == ["ClaudeCode", "Codex", "OpenCode", "KimiCode", "ZCode"])
-        #expect(rows.map(\.versionText) == Array(repeating: "Checking...", count: 5))
-        #expect(rows.last?.sessionsLocation == "~/.zcode/cli/db/db.sqlite")
+        #expect(rows.map(\.agent) == [.claudeCode, .codex, .openCode, .kimiCode, .zcode, .dsh])
+        #expect(rows.map(\.name) == ["ClaudeCode", "Codex", "OpenCode", "KimiCode", "ZCode", "DSH"])
+        #expect(rows.map(\.versionText) == Array(repeating: "Checking...", count: 6))
+        #expect(rows.last?.sessionsLocation == "~/.dsh/sessions")
     }
 
     @Test func settingsCategoriesIncludeAgentsBetweenGeneralAndPricing() {
@@ -58,8 +58,8 @@ import Testing
 
         let rows = await diagnostics.loadRows()
 
-        #expect(rows.map(\.versionText) == ["Version 1.0.43", "Version unavailable", "CLI not found", "CLI not found", "CLI not found"])
-        #expect(rows.map(\.sessionsExist) == [false, true, false, false, false])
+        #expect(rows.map(\.versionText) == ["Version 1.0.43", "Version unavailable", "CLI not found", "CLI not found", "CLI not found", "CLI not found"])
+        #expect(rows.map(\.sessionsExist) == [false, true, false, false, false, false])
     }
 
     @Test func openCodeLocationKeepsExistingEnvironmentPrecedence() {

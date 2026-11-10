@@ -385,6 +385,11 @@ struct AgentDiagnosticsService: Sendable {
                 agent: .zcode,
                 executableName: "zcode",
                 sessionsLocation: home.appendingPathComponent(".zcode/cli/db/db.sqlite")
+            ),
+            Definition(
+                agent: .dsh,
+                executableName: "dsh",
+                sessionsLocation: home.appendingPathComponent(".dsh/sessions")
             )
         ]
     }

@@ -67,12 +67,18 @@ private final class EmptyFileProvider: AgentProvider, @unchecked Sendable {
     let provider = ThrowingMockProvider(agent: .claudeCode, error: error)
     let vm = WallViewModel(providers: [provider], cache: CacheStore(dbPath: ":memory:"))
     await vm.refreshLocal()
+    // First failure stays off the UI (transient mid-write blips must not
+    // flash a red banner); the same agent failing twice in a row surfaces.
+    #expect(vm.errorMessage == nil)
+    await vm.refreshLocal()
     #expect(vm.errorMessage == "Failed to parse ClaudeCode logs")
 }
 
 @Test @MainActor func testRefreshLocalMapsCocoaErrorToFriendlyMessage() async throws {
     let provider = ThrowingMockProvider(agent: .codex, error: CocoaError(.fileReadNoSuchFile))
     let vm = WallViewModel(providers: [provider], cache: CacheStore(dbPath: ":memory:"))
+    await vm.refreshLocal()
+    #expect(vm.errorMessage == nil)
     await vm.refreshLocal()
     #expect(vm.errorMessage == "Could not read Codex log files")
 }
@@ -102,6 +108,9 @@ private final class EmptyFileProvider: AgentProvider, @unchecked Sendable {
     let vm = WallViewModel(providers: [claude, codex], cache: CacheStore(dbPath: ":memory:"))
     await vm.refreshLocal()
 
+    // One failed refresh is silent; the successful provider's data still lands.
+    #expect(vm.errorMessage == nil)
+    await vm.refreshLocal()
     #expect(vm.errorMessage == "Failed to parse ClaudeCode logs")
     let codexDay = vm.wallData?.days.first { $0.date == today }
     #expect(codexDay != nil)
@@ -226,8 +235,10 @@ private final class EmptyFileProvider: AgentProvider, @unchecked Sendable {
     )
 
     await vm.refreshLocal()
-    #expect(vm.errorMessage?.contains("ZCode") == true)
+    #expect(vm.errorMessage == nil)
     #expect(cache.lastScanTime(agent: .zcode) == nil)
+    await vm.refreshLocal()
+    #expect(vm.errorMessage?.contains("ZCode") == true)
 
     try FileManager.default.removeItem(at: dbURL)
     _ = try makeZCodeDB(

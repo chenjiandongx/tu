@@ -17,6 +17,9 @@ final class WallViewModel {
     var wallData: WallData?
     var isLoading = false
     var errorMessage: String?
+    // Per-agent streak of consecutive failed refreshes; drives the ≥2 rule in
+    // refreshLocal that keeps one-off failures out of the UI.
+    private var consecutiveParseFailures: [Agent: Int] = [:]
     var selectedDate: String?
     var selectedMetric: Metric = .totalTokens
     var selectedAgent: AgentFilter = .all
@@ -70,7 +73,8 @@ final class WallViewModel {
             CodexProvider(),
             OpenCodeProvider(),
             KimiCodeProvider(),
-            ZCodeProvider()
+            ZCodeProvider(),
+            DSHProvider()
         ]
         self.cache = cache ?? CacheStore()
         self.fetchers = fetchers ?? [
@@ -116,14 +120,27 @@ final class WallViewModel {
         availableAgents = providers.filter { $0.isAvailable }.map(\.agent).sorted { $0.rawValue < $1.rawValue }
 
         let activeProviders = providers.filter { availableAgents.contains($0.agent) }
-        await withTaskGroup(of: ProviderError?.self) { group in
+        await withTaskGroup(of: (Agent, ProviderError?).self) { group in
             for provider in activeProviders {
                 group.addTask { [cache] in
-                    await Self.processProvider(provider, cache: cache)
+                    (provider.agent, await Self.processProvider(provider, cache: cache))
                 }
             }
-            for await err in group {
-                if let err { errorMessage = err.message }
+            var failures: [(Agent, ProviderError)] = []
+            for await (agent, err) in group {
+                guard let err else {
+                    consecutiveParseFailures[agent] = 0
+                    continue
+                }
+                consecutiveParseFailures[agent, default: 0] += 1
+                failures.append((agent, err))
+            }
+            // A single failed refresh is usually a CLI mid-write racing a read
+            // (JSONL half-line, SQLite WAL lock, dsh's atomic rename) and self-
+            // heals next cycle; only the same agent failing twice in a row is
+            // surfaced, so transient first-open blips can't flash a red banner.
+            if let persistent = failures.first(where: { (consecutiveParseFailures[$0.0] ?? 0) >= 2 }) {
+                errorMessage = persistent.1.message
             }
         }
 
@@ -201,7 +218,11 @@ final class WallViewModel {
         }
 
         if let parseError {
-            return ProviderError(message: friendlyMessage(for: parseError, agent: provider.agent))
+            let message = friendlyMessage(for: parseError, agent: provider.agent)
+            // Persisted even when the UI swallows the blip — the only trace
+            // of a transient failure once the next refresh succeeds.
+            Self.logger.error("usage parse failed for \(provider.agent.rawValue): \(message)")
+            return ProviderError(message: message)
         }
         return nil
     }

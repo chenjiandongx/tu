@@ -239,6 +239,19 @@ struct PricingEngineTests {
         }
     }
 
+    @Test func testAliasDeepSeekFlashResolvesToV4Flash() async {
+        await withTestSerializer {
+            let engine = PricingEngine.shared
+            let original = PricingEngine.loadBundled()
+            defer { engine.reload(original) }
+
+            // dsh logs the bare account-tier name; pricing ships versioned keys.
+            let flash = ModelPricing(input: 1, output: 2, cacheCreation: 0, cacheRead: 0)
+            engine.reload(["deepseek-v4-flash": flash])
+            #expect(engine.pricing(for: "deepseek-flash") == flash)
+        }
+    }
+
     @Test func testAliasAbsentWhenTargetMissing() async {
         await withTestSerializer {
             let engine = PricingEngine.shared
