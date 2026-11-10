@@ -38,7 +38,7 @@ enum DayDetailLayout {
     static let breakdownIndent: CGFloat = 18
     static let treeRailColor = Color.secondary.opacity(0.4)
     // Bound expanded model groups so Hourly and Quota remain visible.
-    static let maxVisibleBreakdownRows = 7
+    static let maxVisibleBreakdownRows = 10
 
     static func breakdownHeight(rowCount: Int) -> CGFloat {
         let visibleRows = min(max(rowCount, 1), maxVisibleBreakdownRows)
