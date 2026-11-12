@@ -121,25 +121,19 @@ struct HourlyChartView: View {
             }
         }
         .onContinuousHover { phase in
-            let x: CGFloat
             switch phase {
-            case .active(let location): x = location.x
-            case .ended: hoveredHour = nil; return
-            }
-            let xStep = plotWidth / 23.0
-            let relX = x - leftMargin
-            guard relX >= -xStep / 2 && relX <= plotWidth + xStep / 2 else {
+            case .active(let location):
+                hoveredHour = ChartAxisMath.hoveredIndex(
+                    atX: location.x, leftMargin: leftMargin, plotWidth: plotWidth, pointCount: 24
+                )
+            case .ended:
                 hoveredHour = nil
-                return
             }
-            let index = max(0, min(23, Int(round(relX / xStep))))
-            hoveredHour = index
         }
     }
 
     private func clampedTooltipX(xPos: CGFloat, tooltipWidth: CGFloat) -> CGFloat {
-        let halfWidth = tooltipWidth / 2
-        return max(0, min(xPos - halfWidth, chartWidth - tooltipWidth))
+        ChartAxisMath.clampedTooltipX(xPos: xPos, width: tooltipWidth, chartWidth: chartWidth)
     }
 
     private func tooltipView(hour: Int, value: Int) -> some View {
@@ -156,11 +150,4 @@ struct HourlyChartView: View {
 private struct TooltipWidthPreferenceKey: PreferenceKey {
     static let defaultValue: CGFloat = 60
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
-
-private extension Text {
-    func measure(in context: GraphicsContext) -> CGSize {
-        let resolved = context.resolve(self)
-        return resolved.measure(in: CGSize(width: CGFloat.infinity, height: CGFloat.infinity))
-    }
 }

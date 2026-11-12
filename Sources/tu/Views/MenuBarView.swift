@@ -43,7 +43,7 @@ struct MenuBarView: View {
                 VStack(spacing: 8) {
                     ModelTrendChartView(
                         rows: vm.modelTrendRows,
-                        bounds: vm.selectedTimeRange.dateBounds()
+                        bounds: vm.modelTrendBounds
                     )
                     ModelListView(stats: vm.modelStats)
                 }

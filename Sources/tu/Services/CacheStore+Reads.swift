@@ -270,6 +270,38 @@ extension CacheStore {
 
     // MARK: - Model usage read
 
+    // Shared by modelUsage / modelUsageByAgent / modelDailyUsage — three reads
+    // mapping the same SUM column run into a priced ModelUsage. `sumsCol` is
+    // the input_tokens column; requests follows the four token sums.
+    private func modelUsageRow(
+        _ stmt: OpaquePointer?,
+        modelCol: Int32,
+        sumsCol: Int32,
+        prices: [String: ModelPricing]
+    ) -> ModelUsage {
+        let normalizedModel = String(cString: sqlite3_column_text(stmt, modelCol))
+        let inputTokens = Int(sqlite3_column_int64(stmt, sumsCol))
+        let outputTokens = Int(sqlite3_column_int64(stmt, sumsCol + 1))
+        let cacheCreate = Int(sqlite3_column_int64(stmt, sumsCol + 2))
+        let cacheRead = Int(sqlite3_column_int64(stmt, sumsCol + 3))
+        let requestCount = Int(sqlite3_column_int64(stmt, sumsCol + 4))
+        let price = prices[normalizedModel]
+        return ModelUsage(
+            model: normalizedModel,
+            totalTokens: inputTokens + outputTokens + cacheCreate + cacheRead,
+            inputTokens: inputTokens,
+            outputTokens: outputTokens,
+            cacheCreationTokens: cacheCreate,
+            cacheReadTokens: cacheRead,
+            costUSD: price?.cost(
+                input: inputTokens, output: outputTokens,
+                cacheCreation: cacheCreate, cacheRead: cacheRead
+            ) ?? 0,
+            isPriced: price != nil,
+            requestCount: requestCount
+        )
+    }
+
     func modelUsage(agent: Agent?, dateRange: (start: String, end: String)?) -> [ModelUsage] {
         queue.sync {
             guard let db else { return [] }
@@ -294,28 +326,7 @@ extension CacheStore {
             let prices = PricingEngine.shared.snapshot()
             var result = [ModelUsage]()
             while sqlite3_step(stmt) == SQLITE_ROW {
-                let normalizedModel = String(cString: sqlite3_column_text(stmt, 0))
-                let inputTokens = Int(sqlite3_column_int64(stmt, 1))
-                let outputTokens = Int(sqlite3_column_int64(stmt, 2))
-                let cacheCreate = Int(sqlite3_column_int64(stmt, 3))
-                let cacheRead = Int(sqlite3_column_int64(stmt, 4))
-                let requestCount = Int(sqlite3_column_int64(stmt, 5))
-                let price = prices[normalizedModel]
-                let cost = price?.cost(
-                    input: inputTokens, output: outputTokens,
-                    cacheCreation: cacheCreate, cacheRead: cacheRead
-                ) ?? 0
-                result.append(ModelUsage(
-                    model: normalizedModel,
-                    totalTokens: inputTokens + outputTokens + cacheCreate + cacheRead,
-                    inputTokens: inputTokens,
-                    outputTokens: outputTokens,
-                    cacheCreationTokens: cacheCreate,
-                    cacheReadTokens: cacheRead,
-                    costUSD: cost,
-                    isPriced: price != nil,
-                    requestCount: requestCount
-                ))
+                result.append(modelUsageRow(stmt, modelCol: 0, sumsCol: 1, prices: prices))
             }
             return result
         }
@@ -350,28 +361,9 @@ extension CacheStore {
             while sqlite3_step(stmt) == SQLITE_ROW {
                 let agentName = String(cString: sqlite3_column_text(stmt, 0))
                 guard let rowAgent = Agent(rawValue: agentName) else { continue }
-                let normalizedModel = String(cString: sqlite3_column_text(stmt, 1))
-                let inputTokens = Int(sqlite3_column_int64(stmt, 2))
-                let outputTokens = Int(sqlite3_column_int64(stmt, 3))
-                let cacheCreate = Int(sqlite3_column_int64(stmt, 4))
-                let cacheRead = Int(sqlite3_column_int64(stmt, 5))
-                let requestCount = Int(sqlite3_column_int64(stmt, 6))
-                let price = prices[normalizedModel]
-                let cost = price?.cost(
-                    input: inputTokens, output: outputTokens,
-                    cacheCreation: cacheCreate, cacheRead: cacheRead
-                ) ?? 0
-                result[rowAgent, default: []].append(ModelUsage(
-                    model: normalizedModel,
-                    totalTokens: inputTokens + outputTokens + cacheCreate + cacheRead,
-                    inputTokens: inputTokens,
-                    outputTokens: outputTokens,
-                    cacheCreationTokens: cacheCreate,
-                    cacheReadTokens: cacheRead,
-                    costUSD: cost,
-                    isPriced: price != nil,
-                    requestCount: requestCount
-                ))
+                result[rowAgent, default: []].append(
+                    modelUsageRow(stmt, modelCol: 1, sumsCol: 2, prices: prices)
+                )
             }
             return result
         }
@@ -394,10 +386,9 @@ extension CacheStore {
                 """
             let filter = agentDateRangeFilter(agent: agent, dateRange: dateRange)
             sql += filter.fragment
-            sql += """
-                 GROUP BY date, normalized_model
-                 ORDER BY date, SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) DESC
-                """
+            // Consumers shape rows through a dictionary keyed by friendly name,
+            // so only the date grouping needs deterministic order.
+            sql += " GROUP BY date, normalized_model ORDER BY date"
 
             var stmt: OpaquePointer?
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [:] }
@@ -409,27 +400,9 @@ extension CacheStore {
             var result = [String: [ModelUsage]]()
             while sqlite3_step(stmt) == SQLITE_ROW {
                 let date = String(cString: sqlite3_column_text(stmt, 0))
-                let normalizedModel = String(cString: sqlite3_column_text(stmt, 1))
-                let inputTokens = Int(sqlite3_column_int64(stmt, 2))
-                let outputTokens = Int(sqlite3_column_int64(stmt, 3))
-                let cacheCreate = Int(sqlite3_column_int64(stmt, 4))
-                let cacheRead = Int(sqlite3_column_int64(stmt, 5))
-                let requestCount = Int(sqlite3_column_int64(stmt, 6))
-                let price = prices[normalizedModel]
-                result[date, default: []].append(ModelUsage(
-                    model: normalizedModel,
-                    totalTokens: inputTokens + outputTokens + cacheCreate + cacheRead,
-                    inputTokens: inputTokens,
-                    outputTokens: outputTokens,
-                    cacheCreationTokens: cacheCreate,
-                    cacheReadTokens: cacheRead,
-                    costUSD: price?.cost(
-                        input: inputTokens, output: outputTokens,
-                        cacheCreation: cacheCreate, cacheRead: cacheRead
-                    ) ?? 0,
-                    isPriced: price != nil,
-                    requestCount: requestCount
-                ))
+                result[date, default: []].append(
+                    modelUsageRow(stmt, modelCol: 1, sumsCol: 2, prices: prices)
+                )
             }
             return result
         }

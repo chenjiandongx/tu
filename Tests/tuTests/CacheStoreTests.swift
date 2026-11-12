@@ -256,10 +256,10 @@ import SQLite3
 
     let jun3 = all["2026-06-03"] ?? []
     #expect(jun3.count == 2)
-    #expect(jun3[0].model == "claude-opus-4")
-    #expect(jun3[0].totalTokens == 220)
-    #expect(jun3[1].model == "claude-sonnet-4")
-    #expect(jun3[1].totalTokens == 55)
+    let jun3Opus = jun3.first { $0.model == "claude-opus-4" }
+    #expect(jun3Opus?.totalTokens == 220)
+    let jun3Sonnet = jun3.first { $0.model == "claude-sonnet-4" }
+    #expect(jun3Sonnet?.totalTokens == 55)
 
     // Date-range predicate is inclusive on both ends
     let narrow = cache.modelDailyUsage(agent: nil, dateRange: (start: "2026-06-03", end: "2026-06-03"))

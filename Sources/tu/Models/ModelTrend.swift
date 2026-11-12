@@ -69,48 +69,43 @@ enum ModelTrendBuilder {
         guard let start = formatter.date(from: startKey),
               let end = formatter.date(from: endKey), start <= end else { return [] }
 
-        // Clamp before enumerating so the loop itself stays bounded.
-        if let clampedStart = calendar.date(byAdding: .day, value: -(maxAxisDays - 1), to: end),
-           clampedStart > start {
-            return enumerate(from: clampedStart, to: end)
-        }
-        let days = enumerate(from: start, to: end)
+        // Clamp to the most recent window before enumerating so the loop stays
+        // bounded; the clamped span is always maxAxisDays ≥ 2.
+        let windowStart = calendar.date(byAdding: .day, value: -(maxAxisDays - 1), to: end) ?? start
+        let days = enumerate(from: max(start, windowStart), to: end)
         return days.count >= 2 ? days : []
     }
 
-    /// Top models by metric total as their own series, everything else rolled
+    /// Top models by token total as their own series, everything else rolled
     /// into a trailing "Other" series (omitted when nothing is left over).
     /// Sparse dates read as 0; rows outside the axis window are ignored.
     /// Series identity is the friendly name — raw variants that collapse to
     /// one display name (date suffixes, provider prefixes) merge into a
     /// single line instead of duplicating legend rows.
-    static func series(rows: [String: [ModelUsage]], axis: [String], metric: Metric) -> [ModelTrendSeries] {
+    static func series(rows: [String: [ModelUsage]], axis: [String]) -> [ModelTrendSeries] {
         guard !axis.isEmpty else { return [] }
 
-        var totals = [String: Int]()
         var perModel = [String: [Int]]()
         for (dayIndex, date) in axis.enumerated() {
             for usage in rows[date] ?? [] {
-                let value = usage.value(for: metric)
                 let name = ModelUsage.friendlyName(usage.model)
-                totals[name, default: 0] += value
-                perModel[name, default: Array(repeating: 0, count: axis.count)][dayIndex] += value
+                perModel[name, default: Array(repeating: 0, count: axis.count)][dayIndex]
+                    += usage.value(for: .totalTokens)
             }
         }
 
-        // Value desc, then key asc — deterministic ordering for equal totals.
-        let ranked = totals.sorted {
-            $0.value > $1.value || ($0.value == $1.value && $0.key < $1.key)
-        }
+        // Total desc, then name asc — deterministic ordering for equal totals.
+        var ranked = perModel.map { (name: $0.key, total: $0.value.reduce(0, +), values: $0.value) }
+        ranked.sort { $0.total > $1.total || ($0.total == $1.total && $0.name < $1.name) }
 
-        var result = ranked.prefix(maxModelSeries).map { name, _ in
-            ModelTrendSeries(name: name, isOther: false, values: perModel[name] ?? [])
+        var result = ranked.prefix(maxModelSeries).map {
+            ModelTrendSeries(name: $0.name, isOther: false, values: $0.values)
         }
         let rest = ranked.dropFirst(maxModelSeries)
         if !rest.isEmpty {
             var other = Array(repeating: 0, count: axis.count)
-            for (name, _) in rest {
-                for (i, v) in (perModel[name] ?? []).enumerated() { other[i] += v }
+            for entry in rest {
+                for (i, v) in entry.values.enumerated() { other[i] += v }
             }
             result.append(ModelTrendSeries(name: "Other", isOther: true, values: other))
         }

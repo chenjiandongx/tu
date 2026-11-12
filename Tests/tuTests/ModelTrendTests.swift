@@ -80,7 +80,7 @@ private func model(_ name: String, tokens: Int, requests: Int = 1, costUSD: Doub
         // 2026-06-03 has no rows → every series reads 0 there.
     ]
 
-    let series = ModelTrendBuilder.series(rows: rows, axis: axis, metric: .totalTokens)
+    let series = ModelTrendBuilder.series(rows: rows, axis: axis)
     #expect(series.count == 6)
     #expect(series.map(\.name) == ["M1", "M2", "M3", "M4", "M5", "Other"])
     #expect(series.map(\.isOther) == [false, false, false, false, false, true])
@@ -93,7 +93,7 @@ private func model(_ name: String, tokens: Int, requests: Int = 1, costUSD: Doub
     let rows: [String: [ModelUsage]] = [
         "2026-06-01": [model("m1", tokens: 10), model("m2", tokens: 20)]
     ]
-    let series = ModelTrendBuilder.series(rows: rows, axis: axis, metric: .totalTokens)
+    let series = ModelTrendBuilder.series(rows: rows, axis: axis)
     #expect(series.count == 2)
     #expect(series[0].name == "M2")
     #expect(series[0].values == [20, 0])
@@ -115,25 +115,22 @@ private func model(_ name: String, tokens: Int, requests: Int = 1, costUSD: Doub
             model("anthropic/claude-sonnet-4-20250514", tokens: 60)
         ]
     ]
-    let series = ModelTrendBuilder.series(rows: rows, axis: axis, metric: .totalTokens)
+    let series = ModelTrendBuilder.series(rows: rows, axis: axis)
     #expect(series.count == 1)
     #expect(series[0].name == "Sonnet-4")
     #expect(series[0].values == [140, 60])
 }
 
-@Test func testSeriesMetricSlicingAndRowScoping() {
+@Test func testSeriesIgnoresRowsOutsideAxis() {
     let axis = ["2026-06-01", "2026-06-02"]
     let rows: [String: [ModelUsage]] = [
-        "2026-06-01": [model("m1", tokens: 100, requests: 3, costUSD: 1.5)],
+        "2026-06-01": [model("m1", tokens: 100)],
         // Outside the axis — must not leak into totals.
         "2026-05-31": [model("m1", tokens: 999)]
     ]
 
-    let byRequests = ModelTrendBuilder.series(rows: rows, axis: axis, metric: .requestCount)
-    #expect(byRequests[0].values == [3, 0])
-
-    let byCost = ModelTrendBuilder.series(rows: rows, axis: axis, metric: .cost)
-    #expect(byCost[0].values == [1_500_000, 0])
+    let series = ModelTrendBuilder.series(rows: rows, axis: axis)
+    #expect(series[0].values == [100, 0])
 }
 
 @Test func testModelUsageValueForMetric() {

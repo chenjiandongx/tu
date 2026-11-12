@@ -29,8 +29,11 @@ final class WallViewModel {
     var projectStats: [ProjectUsage] = []
     var modelStats: [ModelUsage] = []
     // Sparse per-(date, model) rows feeding the Model tab trend chart; the
-    // view shapes them into an axis + series.
+    // view shapes them into an axis + series. Bounds are snapshotted with the
+    // query so the view can't re-derive a different window at render time
+    // (a midnight rollover would append a phantom trailing day).
     var modelTrendRows: [String: [ModelUsage]] = [:]
+    var modelTrendBounds: (start: String, end: String)?
     var drilledProjectPath: String?
     private(set) var sessionsForProject: [SessionSummary] = []
     var hourlyData: [HourlyUsage] = []
@@ -410,6 +413,7 @@ final class WallViewModel {
         }
         if selectedTab == .model {
             modelStats = cache.modelUsage(agent: agent, dateRange: bounds)
+            modelTrendBounds = bounds
             modelTrendRows = cache.modelDailyUsage(agent: agent, dateRange: bounds)
         }
     }
