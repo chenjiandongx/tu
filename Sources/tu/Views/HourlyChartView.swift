@@ -32,7 +32,7 @@ struct HourlyChartView: View {
                 let maxValue = max(values.max() ?? 1, 1)
                 // 23 strides place 24 points (0..23) flush with left/right plot edges; NOT 24.
                 let xStep = plotWidth / 23.0
-                let yTickStride = niceTickStride(ceiling: maxValue, targetCount: 3)
+                let yTickStride = ChartAxisMath.niceTickStride(ceiling: maxValue, targetCount: 3)
 
                 let xForIndex = { (i: Int) -> CGFloat in leftMargin + CGFloat(i) * xStep }
                 let yForValue = { (v: Int) -> CGFloat in topMargin + plotHeight * (1.0 - CGFloat(v) / CGFloat(maxValue)) }
@@ -121,25 +121,19 @@ struct HourlyChartView: View {
             }
         }
         .onContinuousHover { phase in
-            let x: CGFloat
             switch phase {
-            case .active(let location): x = location.x
-            case .ended: hoveredHour = nil; return
-            }
-            let xStep = plotWidth / 23.0
-            let relX = x - leftMargin
-            guard relX >= -xStep / 2 && relX <= plotWidth + xStep / 2 else {
+            case .active(let location):
+                hoveredHour = ChartAxisMath.hoveredIndex(
+                    atX: location.x, leftMargin: leftMargin, plotWidth: plotWidth, pointCount: 24
+                )
+            case .ended:
                 hoveredHour = nil
-                return
             }
-            let index = max(0, min(23, Int(round(relX / xStep))))
-            hoveredHour = index
         }
     }
 
     private func clampedTooltipX(xPos: CGFloat, tooltipWidth: CGFloat) -> CGFloat {
-        let halfWidth = tooltipWidth / 2
-        return max(0, min(xPos - halfWidth, chartWidth - tooltipWidth))
+        ChartAxisMath.clampedTooltipX(xPos: xPos, width: tooltipWidth, chartWidth: chartWidth)
     }
 
     private func tooltipView(hour: Int, value: Int) -> some View {
@@ -151,32 +145,9 @@ struct HourlyChartView: View {
             .background(.regularMaterial)
             .clipShape(RoundedRectangle(cornerRadius: 4))
     }
-
-    // Rounds raw stride to a "nice" 2/5/10 multiple of a power of ten so y-axis ticks land on human-friendly values.
-    private func niceTickStride(ceiling maxValue: Int, targetCount: Int) -> Int {
-        guard maxValue > 0 else { return 1 }
-        let raw = maxValue / targetCount
-        if raw <= 0 { return 1 }
-        let magnitude = Int(pow(10.0, Double(Int(log10(Double(raw))))))
-        let normalized = raw / magnitude
-        let nice: Int
-        switch normalized {
-        case ..<2: nice = 2
-        case ..<5: nice = 5
-        default: nice = 10
-        }
-        return max(nice * magnitude, 1)
-    }
 }
 
 private struct TooltipWidthPreferenceKey: PreferenceKey {
     static let defaultValue: CGFloat = 60
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
-
-private extension Text {
-    func measure(in context: GraphicsContext) -> CGSize {
-        let resolved = context.resolve(self)
-        return resolved.measure(in: CGSize(width: CGFloat.infinity, height: CGFloat.infinity))
-    }
 }

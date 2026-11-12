@@ -216,6 +216,74 @@ import SQLite3
     #expect(nextDay[.claudeCode]?.first?.requestCount == 1)
 }
 
+@Test func testModelDailyUsageQuery() async throws {
+    let cache = CacheStore(dbPath: ":memory:")
+
+    let msgs = [
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-01", hour: 10, sessionId: "s1", projectPath: "/p1", model: "claude-sonnet-4",
+            inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "mdu-d1", filePath: "/f1", timestamp: 0
+        ),
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-03", hour: 11, sessionId: "s2", projectPath: "/p1", model: "claude-opus-4",
+            inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "mdu-d2", filePath: "/f2", timestamp: 0
+        ),
+        AssistantMessage(
+            agent: .claudeCode, date: "2026-06-03", hour: 12, sessionId: "s3", projectPath: "/p1", model: "claude-sonnet-4",
+            inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "mdu-d3", filePath: "/f2", timestamp: 0
+        ),
+        AssistantMessage(
+            agent: .codex, date: "2026-06-05", hour: 9, sessionId: "s4", projectPath: "/p2", model: "gpt-4.1",
+            inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0,
+            dedupKey: "mdu-d4", filePath: "/f3", timestamp: 0
+        )
+    ]
+    try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: Array(msgs.prefix(3)), agent: .claudeCode, fullReplace: true)
+    try cache.applyIncrementalUpdate(changedFiles: [], deletedFiles: [], newMessages: [msgs[3]], agent: .codex, fullReplace: true)
+
+    // Full range — sparse by date, models within a date ranked by tokens desc
+    let all = cache.modelDailyUsage(agent: nil, dateRange: nil)
+    #expect(all.keys.sorted() == ["2026-06-01", "2026-06-03", "2026-06-05"])
+
+    let jun1 = all["2026-06-01"] ?? []
+    #expect(jun1.count == 1)
+    #expect(jun1[0].model == "claude-sonnet-4")
+    #expect(jun1[0].totalTokens == 110)
+    #expect(jun1[0].requestCount == 1)
+
+    let jun3 = all["2026-06-03"] ?? []
+    #expect(jun3.count == 2)
+    let jun3Opus = jun3.first { $0.model == "claude-opus-4" }
+    #expect(jun3Opus?.totalTokens == 220)
+    let jun3Sonnet = jun3.first { $0.model == "claude-sonnet-4" }
+    #expect(jun3Sonnet?.totalTokens == 55)
+
+    // Date-range predicate is inclusive on both ends
+    let narrow = cache.modelDailyUsage(agent: nil, dateRange: (start: "2026-06-03", end: "2026-06-03"))
+    #expect(narrow.keys.sorted() == ["2026-06-03"])
+    #expect(narrow["2026-06-03"]?.count == 2)
+
+    // Agent filter
+    let codex = cache.modelDailyUsage(agent: .codex, dateRange: nil)
+    #expect(codex.keys.sorted() == ["2026-06-05"])
+    #expect(codex["2026-06-05"]?[0].model == "gpt-4.1")
+
+    // Combined agent + range
+    let combined = cache.modelDailyUsage(agent: .claudeCode, dateRange: (start: "2026-06-01", end: "2026-06-02"))
+    #expect(combined.keys.sorted() == ["2026-06-01"])
+
+    // Cost follows the engine table like every other model query
+    await withBundledPricing {
+        let priced = cache.modelDailyUsage(agent: nil, dateRange: (start: "2026-06-03", end: "2026-06-03"))
+        let prices = PricingEngine.shared.snapshot()
+        let expectedOpusCost = prices["claude-opus-4"]?.cost(input: 200, output: 20, cacheCreation: 0, cacheRead: 0) ?? 0
+        #expect(priced["2026-06-03"]?[0].costUSD == expectedOpusCost)
+    }
+}
+
 @Test func testProjectUsageQuery() async throws {
     try await withBundledPricing {
         let cache = CacheStore(dbPath: ":memory:")
