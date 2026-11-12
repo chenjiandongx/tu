@@ -198,11 +198,14 @@ struct ModelTrendChartView: View {
     private func legend(series: [ModelTrendSeries]) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
-                Text("").frame(width: Self.swatchInset)
+                // Expands to full width so the stat headers trail flush right,
+                // in the same fixed 46-4-46-4-46 layout as the value rows.
+                Spacer(minLength: Self.swatchInset)
                 Text("Min").frame(width: Self.statColumnWidth, alignment: .trailing)
                 Text("Max").frame(width: Self.statColumnWidth, alignment: .trailing)
                 Text("Mean").frame(width: Self.statColumnWidth, alignment: .trailing)
             }
+            .frame(maxWidth: .infinity)
             .font(.system(size: 9, weight: .semibold, design: .monospaced))
             .foregroundStyle(.secondary)
 
