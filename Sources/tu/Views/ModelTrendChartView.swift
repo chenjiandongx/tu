@@ -1,13 +1,12 @@
 import SwiftUI
 
-// Daily-usage multi-line chart for the Model tab. Same canvas grammar as
-// HourlyChartView (grid + ticks + hover line), but day-granular, series per
-// model, and x-span driven by the tab's Time picker.
+// Daily token-volume multi-line chart for the Model tab. Same canvas grammar
+// as HourlyChartView (grid + ticks + hover line), but day-granular, one line
+// per model, and x-span driven by the tab's Time picker. Tokens-only by
+// design; legend/tooltip follow Grafana's list-mode panel styling.
 struct ModelTrendChartView: View {
     let rows: [String: [ModelUsage]]
     let bounds: (start: String, end: String)?
-    let metric: Metric
-    let onMetricChange: (Metric) -> Void
 
     @State private var hoveredIndex: Int?
     @State private var tooltipWidth: CGFloat = 90
@@ -30,20 +29,14 @@ struct ModelTrendChartView: View {
 
     var body: some View {
         let axis = ModelTrendBuilder.axisDays(bounds: bounds, rows: rows)
-        let series = ModelTrendBuilder.series(rows: rows, axis: axis, metric: metric)
+        let series = ModelTrendBuilder.series(rows: rows, axis: axis, metric: .totalTokens)
         // axisDays already collapses spans under 2 days; series is empty when
         // no model has rows in the window. Either way there is no chart.
         if !series.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text("Model daily trend")
-                        .font(.system(size: 12, weight: .medium))
-                    Spacer()
-                    MetricPicker(selection: Binding(
-                        get: { metric },
-                        set: { onMetricChange($0) }
-                    ))
-                }
+                Text("Model daily trend")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
                 chartSurface(axis: axis, series: series)
                 legend(series: series)
             }
@@ -112,7 +105,7 @@ struct ModelTrendChartView: View {
                 gridPath.addLine(to: CGPoint(x: Self.chartWidth - Self.rightMargin, y: yPos))
                 context.stroke(gridPath, with: .color(Color.gray.opacity(0.3)), lineWidth: 0.5)
 
-                let label = Text(metric == .cost ? WallColors.formatCost(Double(y) / 1_000_000) : WallColors.formatCount(y))
+                let label = Text(WallColors.formatCount(y))
                     .font(.system(size: 8))
                     .foregroundStyle(.secondary)
                 let labelSize = label.measure(in: context)
@@ -161,47 +154,62 @@ struct ModelTrendChartView: View {
         return max(0, min(xPos - halfWidth, Self.chartWidth - tooltipWidth))
     }
 
+    // MARK: - Tooltip / legend
+
+    // Grafana shared-crosshair tooltip: dark panel, date header, per-series
+    // rows sorted by value, right-aligned mono values.
     private func tooltipView(axis: [String], series: [ModelTrendSeries], dayIndex: Int) -> some View {
         let entries = series.enumerated()
             .map { (si: $0.offset, series: $0.element, value: $0.element.values[dayIndex]) }
             .filter { $0.value > 0 }
             .sorted { $0.value > $1.value }
 
-        return VStack(alignment: .leading, spacing: 1) {
+        return VStack(alignment: .leading, spacing: 2) {
             Text(WallColors.formatTooltipDate(axis[dayIndex]))
                 .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(.white)
             ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
                 HStack(spacing: 4) {
-                    Circle()
+                    Capsule()
                         .fill(Self.color(for: entry.si, isOther: entry.series.isOther))
-                        .frame(width: 4, height: 4)
+                        .frame(width: 7, height: 3)
                     Text(entry.series.name)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 9))
+                        .foregroundStyle(.white.opacity(0.7))
                     // Fixed-width value column keeps the numbers vertically aligned.
-                    Text(metric == .cost ? WallColors.formatCost(Double(entry.value) / 1_000_000) : WallColors.formatCount(entry.value))
-                        .frame(width: 54, alignment: .trailing)
+                    Text(WallColors.formatCount(entry.value))
+                        .font(.system(size: 9, design: .monospaced))
+                        .foregroundStyle(.white)
+                        .frame(width: 48, alignment: .trailing)
                 }
-                .font(.system(size: 9, design: .monospaced))
             }
         }
-        .padding(.horizontal, 5)
-        .padding(.vertical, 3)
-        .background(.regularMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 4))
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
+        .background(Color.black.opacity(0.85), in: RoundedRectangle(cornerRadius: 4))
     }
 
+    // Grafana list-mode legend: wrapped "swatch · name · total" chips.
     private func legend(series: [ModelTrendSeries]) -> some View {
-        HStack(spacing: 10) {
+        LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: 110), spacing: 8)],
+            alignment: .leading,
+            spacing: 3
+        ) {
             ForEach(Array(series.enumerated()), id: \.element.name) { si, s in
-                HStack(spacing: 3) {
-                    Circle()
+                HStack(spacing: 4) {
+                    Capsule()
                         .fill(Self.color(for: si, isOther: s.isOther))
-                        .frame(width: 5, height: 5)
+                        .frame(width: 8, height: 3)
                     Text(s.name)
+                        .font(.system(size: 9))
                         .lineLimit(1)
+                    Spacer(minLength: 2)
+                    Text(WallColors.formatCount(s.values.reduce(0, +)))
+                        .font(.system(size: 9, design: .monospaced))
+                        .foregroundStyle(.secondary)
                 }
-                .font(.system(size: 9))
-                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .frame(width: Self.chartWidth, alignment: .leading)
