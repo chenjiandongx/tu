@@ -6,6 +6,18 @@ struct ModelTrendSeries: Equatable, Sendable {
     let name: String
     let isOther: Bool
     let values: [Int]
+
+    // Grafana-style legend stats over active days only (value > 0). Zero-fill
+    // days are absence of data, not zero usage — counting them would collapse
+    // min to 0 and drag mean down for intermittently-used models. Every series
+    // built by ModelTrendBuilder has ≥1 active day; the (0, 0, 0) fallback
+    // only covers hand-constructed degenerate values.
+    var activeDayStats: (min: Int, max: Int, mean: Int) {
+        let active = values.filter { $0 > 0 }
+        guard !active.isEmpty else { return (0, 0, 0) }
+        let sum = active.reduce(0, +)
+        return (active.min() ?? 0, active.max() ?? 0, Int((Double(sum) / Double(active.count)).rounded()))
+    }
 }
 
 /// Positioned x-axis label produced by ModelTrendBuilder.xLabelPlan.

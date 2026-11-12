@@ -11,9 +11,10 @@ struct ModelTrendChartView: View {
     @State private var hoveredIndex: Int?
     @State private var tooltipWidth: CGFloat = 90
 
-    // Margins mirror HourlyChartView so the two charts read as siblings.
+    // Margins mirror HourlyChartView so the two charts read as siblings; the
+    // plot is taller (100 vs 80) — the Model tab has vertical room to spare.
     private static let chartWidth: CGFloat = 448
-    private static let chartHeight: CGFloat = 80
+    private static let chartHeight: CGFloat = 100
     private static let leftMargin: CGFloat = 40
     private static let rightMargin: CGFloat = 8
     private static let topMargin: CGFloat = 4
@@ -189,14 +190,24 @@ struct ModelTrendChartView: View {
         .background(Color.black.opacity(0.85), in: RoundedRectangle(cornerRadius: 4))
     }
 
-    // Grafana list-mode legend: wrapped "swatch · name · total" chips.
+    // Grafana table-mode legend: one row per series (swatch, name, min/max/mean
+    // over active days), right-aligned mono stat columns under a header row.
+    private static let statColumnWidth: CGFloat = 46
+    private static let swatchInset: CGFloat = 12  // swatch 8 + spacing 4
+
     private func legend(series: [ModelTrendSeries]) -> some View {
-        LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 110), spacing: 8)],
-            alignment: .leading,
-            spacing: 3
-        ) {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+                Text("").frame(width: Self.swatchInset)
+                Text("Min").frame(width: Self.statColumnWidth, alignment: .trailing)
+                Text("Max").frame(width: Self.statColumnWidth, alignment: .trailing)
+                Text("Mean").frame(width: Self.statColumnWidth, alignment: .trailing)
+            }
+            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+            .foregroundStyle(.secondary)
+
             ForEach(Array(series.enumerated()), id: \.element.name) { si, s in
+                let stats = s.activeDayStats
                 HStack(spacing: 4) {
                     Capsule()
                         .fill(Self.color(for: si, isOther: s.isOther))
@@ -205,11 +216,15 @@ struct ModelTrendChartView: View {
                         .font(.system(size: 9))
                         .lineLimit(1)
                     Spacer(minLength: 2)
-                    Text(WallColors.formatCount(s.values.reduce(0, +)))
-                        .font(.system(size: 9, design: .monospaced))
-                        .foregroundStyle(.secondary)
+                    Text(WallColors.formatCount(stats.min))
+                        .frame(width: Self.statColumnWidth, alignment: .trailing)
+                    Text(WallColors.formatCount(stats.max))
+                        .frame(width: Self.statColumnWidth, alignment: .trailing)
+                    Text(WallColors.formatCount(stats.mean))
+                        .frame(width: Self.statColumnWidth, alignment: .trailing)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .font(.system(size: 9, design: .monospaced))
+                .foregroundStyle(.secondary)
             }
         }
         .frame(width: Self.chartWidth, alignment: .leading)

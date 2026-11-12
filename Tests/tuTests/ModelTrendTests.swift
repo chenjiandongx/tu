@@ -123,6 +123,24 @@ private func model(_ name: String, tokens: Int, requests: Int = 1, costUSD: Doub
     #expect(usage.value(for: .cost) == 500_000)
 }
 
+@Test func testSeriesActiveDayStats() {
+    // Zero-fill days are excluded: min stays at the smallest active day.
+    let sparse = ModelTrendSeries(name: "M", isOther: false, values: [0, 100, 300, 0, 200])
+    #expect(sparse.activeDayStats.min == 100)
+    #expect(sparse.activeDayStats.max == 300)
+    #expect(sparse.activeDayStats.mean == 200)
+
+    // Single active day collapses all three to the same value.
+    let single = ModelTrendSeries(name: "M", isOther: false, values: [0, 0, 55])
+    #expect(single.activeDayStats == (55, 55, 55))
+
+    // Mean rounds to nearest int; all-zero is the degenerate fallback.
+    let rounding = ModelTrendSeries(name: "M", isOther: false, values: [1, 2])
+    #expect(rounding.activeDayStats.mean == 2)  // 1.5 → 2 (school rounding)
+    let dead = ModelTrendSeries(name: "M", isOther: false, values: [0, 0])
+    #expect(dead.activeDayStats == (0, 0, 0))
+}
+
 // MARK: - xLabelPlan
 
 @Test func testXLabelPlanDenseSpansUseDayLabels() {
