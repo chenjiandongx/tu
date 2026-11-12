@@ -1,0 +1,221 @@
+import SwiftUI
+
+// Daily-usage multi-line chart for the Model tab. Same canvas grammar as
+// HourlyChartView (grid + ticks + hover line), but day-granular, series per
+// model, and x-span driven by the tab's Time picker.
+struct ModelTrendChartView: View {
+    let rows: [String: [ModelUsage]]
+    let bounds: (start: String, end: String)?
+    let metric: Metric
+    let onMetricChange: (Metric) -> Void
+
+    @State private var hoveredIndex: Int?
+    @State private var tooltipWidth: CGFloat = 90
+
+    // Margins mirror HourlyChartView so the two charts read as siblings.
+    private static let chartWidth: CGFloat = 448
+    private static let chartHeight: CGFloat = 80
+    private static let leftMargin: CGFloat = 40
+    private static let rightMargin: CGFloat = 8
+    private static let topMargin: CGFloat = 4
+    private static let bottomMargin: CGFloat = 16
+
+    // 5 distinguishable model hues; gray is reserved for the rolled-up Other series.
+    private static let palette: [Color] = [.blue, .orange, .teal, .purple, .pink, .gray]
+
+    static func color(for seriesIndex: Int, isOther: Bool) -> Color {
+        if isOther { return palette[palette.count - 1] }
+        return palette[min(seriesIndex, palette.count - 2)]
+    }
+
+    var body: some View {
+        let axis = ModelTrendBuilder.axisDays(bounds: bounds, rows: rows)
+        let series = ModelTrendBuilder.series(rows: rows, axis: axis, metric: metric)
+        // axisDays already collapses spans under 2 days; series is empty when
+        // no model has rows in the window. Either way there is no chart.
+        if !series.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("Model daily trend")
+                        .font(.system(size: 12, weight: .medium))
+                    Spacer()
+                    MetricPicker(selection: Binding(
+                        get: { metric },
+                        set: { onMetricChange($0) }
+                    ))
+                }
+                chartSurface(axis: axis, series: series)
+                legend(series: series)
+            }
+        }
+    }
+
+    // MARK: - Chart surface
+
+    private func chartSurface(axis: [String], series: [ModelTrendSeries]) -> some View {
+        let plotWidth = Self.chartWidth - Self.leftMargin - Self.rightMargin
+
+        return ZStack(alignment: .topLeading) {
+            chartCanvas(axis: axis, series: series)
+                .frame(width: Self.chartWidth, height: Self.chartHeight)
+
+            if let index = hoveredIndex, index < axis.count {
+                let xStep = plotWidth / CGFloat(axis.count - 1)
+                let xPos = Self.leftMargin + CGFloat(index) * xStep
+
+                tooltipView(axis: axis, series: series, dayIndex: index)
+                    .fixedSize()
+                    .background(GeometryReader { geo in
+                        Color.clear.preference(key: TrendTooltipWidthKey.self, value: geo.size.width)
+                    })
+                    .onPreferenceChange(TrendTooltipWidthKey.self) { w in
+                        tooltipWidth = w
+                    }
+                    .offset(x: clampedTooltipX(xPos: xPos), y: Self.topMargin - 22)
+            }
+        }
+        .onContinuousHover { phase in
+            let x: CGFloat
+            switch phase {
+            case .active(let location): x = location.x
+            case .ended: hoveredIndex = nil; return
+            }
+            let xStep = plotWidth / CGFloat(axis.count - 1)
+            let relX = x - Self.leftMargin
+            guard relX >= -xStep / 2 && relX <= plotWidth + xStep / 2 else {
+                hoveredIndex = nil
+                return
+            }
+            hoveredIndex = max(0, min(axis.count - 1, Int(round(relX / xStep))))
+        }
+    }
+
+    private func chartCanvas(axis: [String], series: [ModelTrendSeries]) -> some View {
+        let plotWidth = Self.chartWidth - Self.leftMargin - Self.rightMargin
+        let plotHeight = Self.chartHeight - Self.topMargin - Self.bottomMargin
+
+        return Canvas { context, _ in
+            let maxValue = max(series.flatMap { $0.values }.max() ?? 1, 1)
+            // count-1 strides place the first/last days flush with the plot edges.
+            let xStep = plotWidth / CGFloat(axis.count - 1)
+            let xForIndex = { (i: Int) -> CGFloat in Self.leftMargin + CGFloat(i) * xStep }
+            let yForValue = { (v: Int) -> CGFloat in
+                Self.topMargin + plotHeight * (1.0 - CGFloat(v) / CGFloat(maxValue))
+            }
+
+            let yTickStride = ChartAxisMath.niceTickStride(ceiling: maxValue, targetCount: 3)
+            var y = yTickStride
+            while y <= maxValue {
+                let yPos = yForValue(y)
+                var gridPath = Path()
+                gridPath.move(to: CGPoint(x: Self.leftMargin, y: yPos))
+                gridPath.addLine(to: CGPoint(x: Self.chartWidth - Self.rightMargin, y: yPos))
+                context.stroke(gridPath, with: .color(Color.gray.opacity(0.3)), lineWidth: 0.5)
+
+                let label = Text(metric == .cost ? WallColors.formatCost(Double(y) / 1_000_000) : WallColors.formatCount(y))
+                    .font(.system(size: 8))
+                    .foregroundStyle(.secondary)
+                let labelSize = label.measure(in: context)
+                context.draw(label, at: CGPoint(x: Self.leftMargin - 4 - labelSize.width / 2, y: yPos))
+                y += yTickStride
+            }
+
+            for item in ModelTrendBuilder.xLabelPlan(dates: axis) {
+                let xPos = xForIndex(item.index)
+                var gridPath = Path()
+                gridPath.move(to: CGPoint(x: xPos, y: Self.topMargin))
+                gridPath.addLine(to: CGPoint(x: xPos, y: Self.topMargin + plotHeight))
+                context.stroke(gridPath, with: .color(Color.gray.opacity(0.3)), lineWidth: 0.5)
+
+                let label = Text(item.label).font(.system(size: 8)).foregroundStyle(.secondary)
+                context.draw(label, at: CGPoint(x: xPos, y: Self.topMargin + plotHeight + 8))
+            }
+
+            for (si, s) in series.enumerated() {
+                var linePath = Path()
+                for (i, v) in s.values.enumerated() {
+                    let pt = CGPoint(x: xForIndex(i), y: yForValue(v))
+                    if i == 0 { linePath.move(to: pt) } else { linePath.addLine(to: pt) }
+                }
+                context.stroke(linePath, with: .color(Self.color(for: si, isOther: s.isOther)), lineWidth: 1.5)
+            }
+
+            if let index = hoveredIndex, index < axis.count {
+                let xPos = xForIndex(index)
+                var hoverLine = Path()
+                hoverLine.move(to: CGPoint(x: xPos, y: Self.topMargin))
+                hoverLine.addLine(to: CGPoint(x: xPos, y: Self.topMargin + plotHeight))
+                context.stroke(hoverLine, with: .color(.accentColor.opacity(0.4)), lineWidth: 1)
+
+                for (si, s) in series.enumerated() where s.values[index] > 0 {
+                    let yPos = yForValue(s.values[index])
+                    let dotRect = CGRect(x: xPos - 3, y: yPos - 3, width: 6, height: 6)
+                    context.fill(Circle().path(in: dotRect), with: .color(Self.color(for: si, isOther: s.isOther)))
+                }
+            }
+        }
+    }
+
+    private func clampedTooltipX(xPos: CGFloat) -> CGFloat {
+        let halfWidth = tooltipWidth / 2
+        return max(0, min(xPos - halfWidth, Self.chartWidth - tooltipWidth))
+    }
+
+    private func tooltipView(axis: [String], series: [ModelTrendSeries], dayIndex: Int) -> some View {
+        let entries = series.enumerated()
+            .map { (si: $0.offset, series: $0.element, value: $0.element.values[dayIndex]) }
+            .filter { $0.value > 0 }
+            .sorted { $0.value > $1.value }
+
+        return VStack(alignment: .leading, spacing: 1) {
+            Text(WallColors.formatTooltipDate(axis[dayIndex]))
+                .font(.system(size: 9, weight: .semibold))
+            ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(Self.color(for: entry.si, isOther: entry.series.isOther))
+                        .frame(width: 4, height: 4)
+                    Text(entry.series.name)
+                        .foregroundStyle(.secondary)
+                    // Fixed-width value column keeps the numbers vertically aligned.
+                    Text(metric == .cost ? WallColors.formatCost(Double(entry.value) / 1_000_000) : WallColors.formatCount(entry.value))
+                        .frame(width: 54, alignment: .trailing)
+                }
+                .font(.system(size: 9, design: .monospaced))
+            }
+        }
+        .padding(.horizontal, 5)
+        .padding(.vertical, 3)
+        .background(.regularMaterial)
+        .clipShape(RoundedRectangle(cornerRadius: 4))
+    }
+
+    private func legend(series: [ModelTrendSeries]) -> some View {
+        HStack(spacing: 10) {
+            ForEach(Array(series.enumerated()), id: \.element.name) { si, s in
+                HStack(spacing: 3) {
+                    Circle()
+                        .fill(Self.color(for: si, isOther: s.isOther))
+                        .frame(width: 5, height: 5)
+                    Text(s.name)
+                        .lineLimit(1)
+                }
+                .font(.system(size: 9))
+                .foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: Self.chartWidth, alignment: .leading)
+    }
+}
+
+private struct TrendTooltipWidthKey: PreferenceKey {
+    static let defaultValue: CGFloat = 90
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+private extension Text {
+    func measure(in context: GraphicsContext) -> CGSize {
+        let resolved = context.resolve(self)
+        return resolved.measure(in: CGSize(width: CGFloat.infinity, height: CGFloat.infinity))
+    }
+}

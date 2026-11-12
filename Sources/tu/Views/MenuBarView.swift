@@ -40,7 +40,15 @@ struct MenuBarView: View {
                     }
                 }
             case .model:
-                ModelListView(stats: vm.modelStats)
+                VStack(spacing: 8) {
+                    ModelTrendChartView(
+                        rows: vm.modelTrendRows,
+                        bounds: vm.selectedTimeRange.dateBounds(),
+                        metric: vm.trendMetric,
+                        onMetricChange: { vm.changeTrendMetric($0) }
+                    )
+                    ModelListView(stats: vm.modelStats)
+                }
             }
         }
         .padding(16)

@@ -28,6 +28,10 @@ final class WallViewModel {
     var selectedTab: DisplayTab = .activity
     var projectStats: [ProjectUsage] = []
     var modelStats: [ModelUsage] = []
+    // Sparse per-(date, model) rows feeding the Model tab trend chart; the
+    // view shapes them into an axis + series, so a metric switch is free.
+    var modelTrendRows: [String: [ModelUsage]] = [:]
+    var trendMetric: Metric = .totalTokens
     var drilledProjectPath: String?
     private(set) var sessionsForProject: [SessionSummary] = []
     var hourlyData: [HourlyUsage] = []
@@ -264,6 +268,11 @@ final class WallViewModel {
         rebuildTabData()
     }
 
+    // Rows are metric-independent; only the view's shaping changes, so no rebuild.
+    func changeTrendMetric(_ metric: Metric) {
+        trendMetric = metric
+    }
+
     func selectDate(_ date: String?) {
         selectedDate = date
         loadSelectedDayData()
@@ -407,6 +416,7 @@ final class WallViewModel {
         }
         if selectedTab == .model {
             modelStats = cache.modelUsage(agent: agent, dateRange: bounds)
+            modelTrendRows = cache.modelDailyUsage(agent: agent, dateRange: bounds)
         }
     }
 }
