@@ -101,6 +101,26 @@ private func model(_ name: String, tokens: Int, requests: Int = 1, costUSD: Doub
     #expect(series[1].values == [10, 0])
 }
 
+// Raw variants that collapse to one friendly name (date suffix, provider
+// prefix) must merge into a single series — duplicate series names would
+// collide in the legend's ForEach identity.
+@Test func testSeriesMergesRawVariantsWithSameFriendlyName() {
+    let axis = ["2026-06-01", "2026-06-02"]
+    let rows: [String: [ModelUsage]] = [
+        "2026-06-01": [
+            model("claude-sonnet-4-20250514", tokens: 100),
+            model("claude-sonnet-4", tokens: 40)
+        ],
+        "2026-06-02": [
+            model("anthropic/claude-sonnet-4-20250514", tokens: 60)
+        ]
+    ]
+    let series = ModelTrendBuilder.series(rows: rows, axis: axis, metric: .totalTokens)
+    #expect(series.count == 1)
+    #expect(series[0].name == "Sonnet-4")
+    #expect(series[0].values == [140, 60])
+}
+
 @Test func testSeriesMetricSlicingAndRowScoping() {
     let axis = ["2026-06-01", "2026-06-02"]
     let rows: [String: [ModelUsage]] = [

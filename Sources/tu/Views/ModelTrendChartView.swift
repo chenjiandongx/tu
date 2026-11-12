@@ -250,7 +250,9 @@ struct ModelTrendChartView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: Self.legendRowSpacing) {
-                    ForEach(Array(series.enumerated()), id: \.element.name) { si, s in
+                    // Offset id, not name: a raw model resolving to the display
+                    // name "Other" must not collide with the rollup row's identity.
+                    ForEach(Array(series.enumerated()), id: \.offset) { si, s in
                         legendRow(s, index: si)
                     }
                 }
@@ -262,7 +264,7 @@ struct ModelTrendChartView: View {
 
     @ViewBuilder
     private func statGroup<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        // statColumnSpacing (8) sits between the three stat columns only —
+        // statColumnSpacing (12) sits between the three stat columns only —
         // wider than the 4pt HStack spacing so the numbers read as columns.
         HStack(spacing: Self.statColumnSpacing) { content() }
     }

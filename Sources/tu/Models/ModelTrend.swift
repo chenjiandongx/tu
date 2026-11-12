@@ -81,6 +81,9 @@ enum ModelTrendBuilder {
     /// Top models by metric total as their own series, everything else rolled
     /// into a trailing "Other" series (omitted when nothing is left over).
     /// Sparse dates read as 0; rows outside the axis window are ignored.
+    /// Series identity is the friendly name — raw variants that collapse to
+    /// one display name (date suffixes, provider prefixes) merge into a
+    /// single line instead of duplicating legend rows.
     static func series(rows: [String: [ModelUsage]], axis: [String], metric: Metric) -> [ModelTrendSeries] {
         guard !axis.isEmpty else { return [] }
 
@@ -89,8 +92,9 @@ enum ModelTrendBuilder {
         for (dayIndex, date) in axis.enumerated() {
             for usage in rows[date] ?? [] {
                 let value = usage.value(for: metric)
-                totals[usage.model, default: 0] += value
-                perModel[usage.model, default: Array(repeating: 0, count: axis.count)][dayIndex] += value
+                let name = ModelUsage.friendlyName(usage.model)
+                totals[name, default: 0] += value
+                perModel[name, default: Array(repeating: 0, count: axis.count)][dayIndex] += value
             }
         }
 
@@ -99,14 +103,14 @@ enum ModelTrendBuilder {
             $0.value > $1.value || ($0.value == $1.value && $0.key < $1.key)
         }
 
-        var result = ranked.prefix(maxModelSeries).map { model, _ in
-            ModelTrendSeries(name: ModelUsage.friendlyName(model), isOther: false, values: perModel[model] ?? [])
+        var result = ranked.prefix(maxModelSeries).map { name, _ in
+            ModelTrendSeries(name: name, isOther: false, values: perModel[name] ?? [])
         }
         let rest = ranked.dropFirst(maxModelSeries)
         if !rest.isEmpty {
             var other = Array(repeating: 0, count: axis.count)
-            for (model, _) in rest {
-                for (i, v) in (perModel[model] ?? []).enumerated() { other[i] += v }
+            for (name, _) in rest {
+                for (i, v) in (perModel[name] ?? []).enumerated() { other[i] += v }
             }
             result.append(ModelTrendSeries(name: "Other", isOther: true, values: other))
         }
