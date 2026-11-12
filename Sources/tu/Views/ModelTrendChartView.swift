@@ -41,6 +41,11 @@ struct ModelTrendChartView: View {
                 chartSurface(axis: axis, series: series)
                 legend(series: series)
             }
+            // Card mirrors DayDetailView's panel treatment so the chart reads
+            // as a block distinct from the model list below. Padding 8 keeps
+            // the fixed 448pt chart width inside the 464pt popover content area.
+            .padding(8)
+            .background(RoundedRectangle(cornerRadius: 6).fill(.quaternary.opacity(0.5)))
         }
     }
 
@@ -194,9 +199,19 @@ struct ModelTrendChartView: View {
     // over active days), right-aligned mono stat columns under a header row.
     private static let statColumnWidth: CGFloat = 46
     private static let swatchInset: CGFloat = 12  // swatch 8 + spacing 4
+    private static let legendRowHeight: CGFloat = 14
+    private static let legendRowSpacing: CGFloat = 2
+    // Bounds the section so it never crowds out the model list below; extra
+    // rows scroll (Grafana panel legends behave the same).
+    private static let maxVisibleLegendRows = 4
+
+    private static func legendViewportHeight(rowCount: Int) -> CGFloat {
+        let visible = min(max(rowCount, 1), maxVisibleLegendRows)
+        return CGFloat(visible) * legendRowHeight + CGFloat(visible - 1) * legendRowSpacing
+    }
 
     private func legend(series: [ModelTrendSeries]) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Self.legendRowSpacing) {
             HStack(spacing: 4) {
                 // Expands to full width so the stat headers trail flush right,
                 // in the same fixed 46-4-46-4-46 layout as the value rows.
@@ -206,31 +221,42 @@ struct ModelTrendChartView: View {
                 Text("Mean").frame(width: Self.statColumnWidth, alignment: .trailing)
             }
             .frame(maxWidth: .infinity)
+            .frame(height: Self.legendRowHeight)
             .font(.system(size: 9, weight: .semibold, design: .monospaced))
             .foregroundStyle(.secondary)
 
-            ForEach(Array(series.enumerated()), id: \.element.name) { si, s in
-                let stats = s.activeDayStats
-                HStack(spacing: 4) {
-                    Capsule()
-                        .fill(Self.color(for: si, isOther: s.isOther))
-                        .frame(width: 8, height: 3)
-                    Text(s.name)
-                        .font(.system(size: 9))
-                        .lineLimit(1)
-                    Spacer(minLength: 2)
-                    Text(WallColors.formatCount(stats.min))
-                        .frame(width: Self.statColumnWidth, alignment: .trailing)
-                    Text(WallColors.formatCount(stats.max))
-                        .frame(width: Self.statColumnWidth, alignment: .trailing)
-                    Text(WallColors.formatCount(stats.mean))
-                        .frame(width: Self.statColumnWidth, alignment: .trailing)
+            ScrollView {
+                VStack(alignment: .leading, spacing: Self.legendRowSpacing) {
+                    ForEach(Array(series.enumerated()), id: \.element.name) { si, s in
+                        legendRow(s, index: si)
+                    }
                 }
-                .font(.system(size: 9, design: .monospaced))
-                .foregroundStyle(.secondary)
             }
+            .frame(height: Self.legendViewportHeight(rowCount: series.count))
         }
         .frame(width: Self.chartWidth, alignment: .leading)
+    }
+
+    private func legendRow(_ s: ModelTrendSeries, index: Int) -> some View {
+        let stats = s.activeDayStats
+        return HStack(spacing: 4) {
+            Capsule()
+                .fill(Self.color(for: index, isOther: s.isOther))
+                .frame(width: 8, height: 3)
+            Text(s.name)
+                .font(.system(size: 9))
+                .lineLimit(1)
+            Spacer(minLength: 2)
+            Text(WallColors.formatCount(stats.min))
+                .frame(width: Self.statColumnWidth, alignment: .trailing)
+            Text(WallColors.formatCount(stats.max))
+                .frame(width: Self.statColumnWidth, alignment: .trailing)
+            Text(WallColors.formatCount(stats.mean))
+                .frame(width: Self.statColumnWidth, alignment: .trailing)
+        }
+        .frame(height: Self.legendRowHeight)
+        .font(.system(size: 9, design: .monospaced))
+        .foregroundStyle(.secondary)
     }
 }
 
