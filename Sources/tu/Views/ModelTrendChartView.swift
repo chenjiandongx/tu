@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 // Daily token-volume multi-line chart for the Model tab. Same canvas grammar
@@ -9,12 +10,11 @@ struct ModelTrendChartView: View {
     let bounds: (start: String, end: String)?
 
     @State private var hoveredIndex: Int?
-    @State private var tooltipWidth: CGFloat = 90
 
     // Margins mirror HourlyChartView so the two charts read as siblings; the
-    // plot is taller (100 vs 80) — the Model tab has vertical room to spare.
+    // plot is taller (110 vs 80) — the Model tab has vertical room to spare.
     private static let chartWidth: CGFloat = 448
-    private static let chartHeight: CGFloat = 100
+    private static let chartHeight: CGFloat = 110
     private static let leftMargin: CGFloat = 40
     private static let rightMargin: CGFloat = 8
     private static let topMargin: CGFloat = 4
@@ -36,9 +36,10 @@ struct ModelTrendChartView: View {
         if !series.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Model daily trend")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                 chartSurface(axis: axis, series: series)
+                Divider().opacity(0.5)
                 legend(series: series)
             }
             // Card mirrors DayDetailView's panel treatment so the chart reads
@@ -61,16 +62,12 @@ struct ModelTrendChartView: View {
             if let index = hoveredIndex, index < axis.count {
                 let xStep = plotWidth / CGFloat(axis.count - 1)
                 let xPos = Self.leftMargin + CGFloat(index) * xStep
+                let entries = tooltipEntries(series: series, dayIndex: index)
+                let width = Self.tooltipWidth(entries: entries, date: axis[index])
 
-                tooltipView(axis: axis, series: series, dayIndex: index)
+                tooltipView(date: axis[index], entries: entries)
                     .fixedSize()
-                    .background(GeometryReader { geo in
-                        Color.clear.preference(key: TrendTooltipWidthKey.self, value: geo.size.width)
-                    })
-                    .onPreferenceChange(TrendTooltipWidthKey.self) { w in
-                        tooltipWidth = w
-                    }
-                    .offset(x: clampedTooltipX(xPos: xPos), y: Self.topMargin - 22)
+                    .offset(x: clampedTooltipX(xPos: xPos, width: width), y: Self.topMargin - 22)
             }
         }
         .onContinuousHover { phase in
@@ -155,23 +152,46 @@ struct ModelTrendChartView: View {
         }
     }
 
-    private func clampedTooltipX(xPos: CGFloat) -> CGFloat {
-        let halfWidth = tooltipWidth / 2
-        return max(0, min(xPos - halfWidth, Self.chartWidth - tooltipWidth))
+    private func clampedTooltipX(xPos: CGFloat, width: CGFloat) -> CGFloat {
+        max(0, min(xPos - width / 2, Self.chartWidth - width))
     }
 
     // MARK: - Tooltip / legend
 
     // Grafana shared-crosshair tooltip: dark panel, date header, per-series
     // rows sorted by value, right-aligned mono values.
-    private func tooltipView(axis: [String], series: [ModelTrendSeries], dayIndex: Int) -> some View {
-        let entries = series.enumerated()
-            .map { (si: $0.offset, series: $0.element, value: $0.element.values[dayIndex]) }
+    private struct TooltipEntry {
+        let si: Int
+        let series: ModelTrendSeries
+        let value: Int
+    }
+
+    private func tooltipEntries(series: [ModelTrendSeries], dayIndex: Int) -> [TooltipEntry] {
+        series.enumerated()
+            .map { TooltipEntry(si: $0.offset, series: $0.element, value: $0.element.values[dayIndex]) }
             .filter { $0.value > 0 }
             .sorted { $0.value > $1.value }
+    }
 
-        return VStack(alignment: .leading, spacing: 2) {
-            Text(WallColors.formatTooltipDate(axis[dayIndex]))
+    // Tooltip rows vary with the hovered day (different active models), so an
+    // async GeometryReader width lags one render behind during continuous
+    // hover — enough for the popover window to clip the right edge. Measuring
+    // synchronously keeps every render's clamp exact. 75 = padding 12 + swatch
+    // 7 + spacings 8 + value column 48; +2 absorbs rounding vs Text layout.
+    private static func tooltipWidth(entries: [TooltipEntry], date: String) -> CGFloat {
+        let nameFont = NSFont.systemFont(ofSize: 9)
+        let headerFont = NSFont.systemFont(ofSize: 9, weight: .semibold)
+        let widestRow = entries.map {
+            ($0.series.name as NSString).size(withAttributes: [.font: nameFont]).width
+        }.max() ?? 0
+        let headerWidth = (WallColors.formatTooltipDate(date) as NSString)
+            .size(withAttributes: [.font: headerFont]).width
+        return max(widestRow + 75, headerWidth + 12) + 2
+    }
+
+    private func tooltipView(date: String, entries: [TooltipEntry]) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(WallColors.formatTooltipDate(date))
                 .font(.system(size: 9, weight: .semibold))
                 .foregroundStyle(.white)
             ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
@@ -198,6 +218,7 @@ struct ModelTrendChartView: View {
     // Grafana table-mode legend: one row per series (swatch, name, min/max/mean
     // over active days), right-aligned mono stat columns under a header row.
     private static let statColumnWidth: CGFloat = 46
+    private static let statColumnSpacing: CGFloat = 12
     private static let swatchInset: CGFloat = 12  // swatch 8 + spacing 4
     private static let legendRowHeight: CGFloat = 14
     private static let legendRowSpacing: CGFloat = 2
@@ -214,15 +235,17 @@ struct ModelTrendChartView: View {
         VStack(alignment: .leading, spacing: Self.legendRowSpacing) {
             HStack(spacing: 4) {
                 // Expands to full width so the stat headers trail flush right,
-                // in the same fixed 46-4-46-4-46 layout as the value rows.
+                // mirroring the value rows' statGroups layout.
                 Spacer(minLength: Self.swatchInset)
-                Text("Min").frame(width: Self.statColumnWidth, alignment: .trailing)
-                Text("Max").frame(width: Self.statColumnWidth, alignment: .trailing)
-                Text("Mean").frame(width: Self.statColumnWidth, alignment: .trailing)
+                statGroup {
+                    Text("Min").frame(width: Self.statColumnWidth, alignment: .trailing)
+                    Text("Max").frame(width: Self.statColumnWidth, alignment: .trailing)
+                    Text("Mean").frame(width: Self.statColumnWidth, alignment: .trailing)
+                }
             }
             .frame(maxWidth: .infinity)
             .frame(height: Self.legendRowHeight)
-            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+            .font(.system(size: 10, design: .monospaced))
             .foregroundStyle(.secondary)
 
             ScrollView {
@@ -237,6 +260,13 @@ struct ModelTrendChartView: View {
         .frame(width: Self.chartWidth, alignment: .leading)
     }
 
+    @ViewBuilder
+    private func statGroup<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        // statColumnSpacing (8) sits between the three stat columns only —
+        // wider than the 4pt HStack spacing so the numbers read as columns.
+        HStack(spacing: Self.statColumnSpacing) { content() }
+    }
+
     private func legendRow(_ s: ModelTrendSeries, index: Int) -> some View {
         let stats = s.activeDayStats
         return HStack(spacing: 4) {
@@ -244,25 +274,22 @@ struct ModelTrendChartView: View {
                 .fill(Self.color(for: index, isOther: s.isOther))
                 .frame(width: 8, height: 3)
             Text(s.name)
-                .font(.system(size: 9))
+                .font(.system(size: 10))
                 .lineLimit(1)
             Spacer(minLength: 2)
-            Text(WallColors.formatCount(stats.min))
-                .frame(width: Self.statColumnWidth, alignment: .trailing)
-            Text(WallColors.formatCount(stats.max))
-                .frame(width: Self.statColumnWidth, alignment: .trailing)
-            Text(WallColors.formatCount(stats.mean))
-                .frame(width: Self.statColumnWidth, alignment: .trailing)
+            statGroup {
+                Text(WallColors.formatCount(stats.min))
+                    .frame(width: Self.statColumnWidth, alignment: .trailing)
+                Text(WallColors.formatCount(stats.max))
+                    .frame(width: Self.statColumnWidth, alignment: .trailing)
+                Text(WallColors.formatCount(stats.mean))
+                    .frame(width: Self.statColumnWidth, alignment: .trailing)
+            }
         }
         .frame(height: Self.legendRowHeight)
-        .font(.system(size: 9, design: .monospaced))
+        .font(.system(size: 10, design: .monospaced))
         .foregroundStyle(.secondary)
     }
-}
-
-private struct TrendTooltipWidthKey: PreferenceKey {
-    static let defaultValue: CGFloat = 90
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
 private extension Text {
