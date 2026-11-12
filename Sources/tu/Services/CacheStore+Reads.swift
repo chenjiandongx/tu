@@ -377,6 +377,64 @@ extension CacheStore {
         }
     }
 
+    // MARK: - Model daily trend read
+
+    /// Per-(date, model) aggregates for the Model tab trend chart. Sparse —
+    /// only dates with rows appear; callers densify against their own axis.
+    func modelDailyUsage(agent: Agent?, dateRange: (start: String, end: String)?) -> [String: [ModelUsage]] {
+        queue.sync {
+            guard let db else { return [:] }
+
+            var sql = """
+                SELECT date, normalized_model,
+                       SUM(input_tokens), SUM(output_tokens),
+                       SUM(cache_creation_tokens), SUM(cache_read_tokens),
+                       COUNT(*)
+                FROM parsed_messages WHERE normalized_model != ''
+                """
+            let filter = agentDateRangeFilter(agent: agent, dateRange: dateRange)
+            sql += filter.fragment
+            sql += """
+                 GROUP BY date, normalized_model
+                 ORDER BY date, SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) DESC
+                """
+
+            var stmt: OpaquePointer?
+            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [:] }
+            defer { sqlite3_finalize(stmt) }
+
+            filter.bind(to: stmt)
+
+            let prices = PricingEngine.shared.snapshot()
+            var result = [String: [ModelUsage]]()
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                let date = String(cString: sqlite3_column_text(stmt, 0))
+                let normalizedModel = String(cString: sqlite3_column_text(stmt, 1))
+                let inputTokens = Int(sqlite3_column_int64(stmt, 2))
+                let outputTokens = Int(sqlite3_column_int64(stmt, 3))
+                let cacheCreate = Int(sqlite3_column_int64(stmt, 4))
+                let cacheRead = Int(sqlite3_column_int64(stmt, 5))
+                let requestCount = Int(sqlite3_column_int64(stmt, 6))
+                let price = prices[normalizedModel]
+                result[date, default: []].append(ModelUsage(
+                    model: normalizedModel,
+                    totalTokens: inputTokens + outputTokens + cacheCreate + cacheRead,
+                    inputTokens: inputTokens,
+                    outputTokens: outputTokens,
+                    cacheCreationTokens: cacheCreate,
+                    cacheReadTokens: cacheRead,
+                    costUSD: price?.cost(
+                        input: inputTokens, output: outputTokens,
+                        cacheCreation: cacheCreate, cacheRead: cacheRead
+                    ) ?? 0,
+                    isPriced: price != nil,
+                    requestCount: requestCount
+                ))
+            }
+            return result
+        }
+    }
+
     // MARK: - Hourly usage read
 
     func hourlyUsage(date: String, agent: Agent?) -> [HourlyUsage] {
