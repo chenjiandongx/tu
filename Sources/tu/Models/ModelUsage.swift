@@ -21,6 +21,16 @@ struct ModelUsage: Sendable {
         )
     }
 
+    // micro-USD for cost, matching Metric.value(for: DailyUsage) so metric
+    // slicing stays on Int everywhere.
+    func value(for metric: Metric) -> Int {
+        switch metric {
+        case .totalTokens: totalTokens
+        case .requestCount: requestCount
+        case .cost: Int(costUSD * 1_000_000)
+        }
+    }
+
     static func friendlyName(_ raw: String) -> String {
         if raw.isEmpty || raw == "unknown" { return "Unknown" }
         // Strips provider date suffix (e.g. -20250115) so model variants aggregate across days.
