@@ -72,7 +72,7 @@ struct SessionsForProjectView: View {
                         }
                     }
                 }
-                .frame(height: ProjectPaneLayout.drillDownScrollHeight(rowCount: stats.count))
+                .frame(height: ProjectPaneLayout.scrollHeight(rowCount: stats.count))
             }
         }
     }

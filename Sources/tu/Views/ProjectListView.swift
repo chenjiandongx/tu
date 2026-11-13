@@ -33,15 +33,6 @@ enum ProjectPaneLayout {
     static func listContentHeight(rowCount: Int) -> CGFloat {
         contentHeight(rowCount: rowCount, chromeHeight: projectHeaderHeight)
     }
-
-    // Drill-down trades list capacity for the trend chart: 10 visible session
-    // rows keep the pane close to the list-side footprint instead of growing
-    // to Model-tab scale.
-    static let drillDownVisibleRows = 10
-
-    static func drillDownScrollHeight(rowCount: Int) -> CGFloat {
-        rowHeight * CGFloat(min(max(rowCount, 1), drillDownVisibleRows))
-    }
 }
 
 struct ProjectListView: View {

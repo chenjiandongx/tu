@@ -22,12 +22,11 @@ import Testing
     #expect(ProjectPaneLayout.scrollHeight(rowCount: 50) == ProjectPaneLayout.maxScrollHeight)
 }
 
-@Test func testProjectPaneLayoutDrillDownScrollHeightTracksVisibleRows() {
-    #expect(ProjectPaneLayout.drillDownScrollHeight(rowCount: 2) == ProjectPaneLayout.rowHeight * 2)
-    // At least one row tall (empty-state floor), capped at the drill-down budget.
-    #expect(ProjectPaneLayout.drillDownScrollHeight(rowCount: 0) == ProjectPaneLayout.rowHeight)
-    #expect(ProjectPaneLayout.drillDownScrollHeight(rowCount: 50) == ProjectPaneLayout.rowHeight * 10)
-    #expect(ProjectPaneLayout.drillDownVisibleRows < ProjectPaneLayout.maxVisibleRows)
+@Test func testProjectPaneLayoutDrillDownSharesListScrollCap() {
+    // Drill-down reuses the list-side scroll height: same floor, same cap.
+    #expect(ProjectPaneLayout.scrollHeight(rowCount: 2) == ProjectPaneLayout.rowHeight * 2)
+    #expect(ProjectPaneLayout.scrollHeight(rowCount: 0) == ProjectPaneLayout.rowHeight)
+    #expect(ProjectPaneLayout.scrollHeight(rowCount: 50) == ProjectPaneLayout.rowHeight * 14)
 }
 
 @Test func testModelPaneLayoutCapsScrollHeightAtMax() {
