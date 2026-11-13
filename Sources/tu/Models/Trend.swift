@@ -50,8 +50,10 @@ enum TrendAxis {
 
     /// Dense `yyyy-MM-dd` axis from start to end inclusive. Nil bounds
     /// (`.allTime`) derive the span from the row dates themselves. Empty when
-    /// the span is under 2 days — a one-point trend is not a chart.
-    static func axisDays(bounds: (start: String, end: String)?, rowDates: [String]) -> [String] {
+    /// the span is under 2 days — a one-point trend is not a chart. Takes the
+    /// raw collection (callers pass `Dictionary.keys`) so bounded lookups
+    /// don't pay for materializing a dates array the argument ignores.
+    static func axisDays(bounds: (start: String, end: String)?, rowDates: some Collection<String>) -> [String] {
         let startKey: String
         let endKey: String
         if let bounds {

@@ -21,16 +21,14 @@ enum ProjectPaneLayout {
         rowHeight * CGFloat(min(max(rowCount, 1), maxVisibleRows))
     }
 
-    static func contentHeight(rowCount: Int, chromeHeight: CGFloat) -> CGFloat {
-        min(maxContentHeight, chromeHeight + scrollHeight(rowCount: rowCount))
-    }
-
     static func listScrollHeight(rowCount: Int) -> CGFloat {
         scrollHeight(rowCount: rowCount)
     }
 
+    // scrollHeight caps itself at maxVisibleRows, so header + scroll never
+    // exceeds maxContentHeight.
     static func listContentHeight(rowCount: Int) -> CGFloat {
-        contentHeight(rowCount: rowCount, chromeHeight: projectHeaderHeight)
+        projectHeaderHeight + scrollHeight(rowCount: rowCount)
     }
 }
 

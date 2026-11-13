@@ -11,7 +11,7 @@ struct ProjectTrendChartView: View {
     var body: some View {
         // Hover moves can't re-run the shaping — the plot only invalidates
         // its own canvas.
-        let axis = TrendAxis.axisDays(bounds: bounds, rowDates: Array(daily.keys))
+        let axis = TrendAxis.axisDays(bounds: bounds, rowDates: daily.keys)
         if let series = ProjectTrendBuilder.series(daily: daily, axis: axis) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Daily tokens")

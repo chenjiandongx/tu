@@ -2,8 +2,8 @@ import Testing
 @testable import tu
 
 @Test func testProjectPaneLayoutAllowsMoreRowsThanOriginalCap() {
-    let shortListHeight = ProjectPaneLayout.contentHeight(rowCount: 2, chromeHeight: ProjectPaneLayout.projectHeaderHeight)
-    let longListHeight = ProjectPaneLayout.contentHeight(rowCount: 50, chromeHeight: ProjectPaneLayout.projectHeaderHeight)
+    let shortListHeight = ProjectPaneLayout.listContentHeight(rowCount: 2)
+    let longListHeight = ProjectPaneLayout.listContentHeight(rowCount: 50)
 
     #expect(shortListHeight < ProjectPaneLayout.maxContentHeight)
     #expect(shortListHeight == ProjectPaneLayout.projectHeaderHeight + ProjectPaneLayout.rowHeight * 2)

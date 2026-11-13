@@ -8,7 +8,7 @@ struct ModelTrendChartView: View {
     let bounds: (start: String, end: String)?
 
     var body: some View {
-        let axis = TrendAxis.axisDays(bounds: bounds, rowDates: Array(rows.keys))
+        let axis = TrendAxis.axisDays(bounds: bounds, rowDates: rows.keys)
         let series = ModelTrendBuilder.series(rows: rows, axis: axis)
         // TrendAxis already collapses spans under 2 days; series is empty when
         // no model has rows in the window. Either way there is no chart.

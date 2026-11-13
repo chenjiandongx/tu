@@ -8,15 +8,8 @@ enum ProjectTrendBuilder {
     /// an all-zero line is noise, not a chart. Dates outside the axis are
     /// ignored.
     static func series(daily: [String: Int], axis: [String]) -> TrendSeries? {
-        guard !axis.isEmpty else { return nil }
-        var values = Array(repeating: 0, count: axis.count)
-        var active = false
-        for (dayIndex, date) in axis.enumerated() {
-            guard let total = daily[date], total > 0 else { continue }
-            values[dayIndex] = total
-            active = true
-        }
-        guard active else { return nil }
+        let values = axis.map { daily[$0] ?? 0 }
+        guard values.contains(where: { $0 > 0 }) else { return nil }
         return TrendSeries(name: "Total", isOther: false, values: values)
     }
 }
