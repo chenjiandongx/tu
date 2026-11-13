@@ -22,11 +22,10 @@ import Testing
     #expect(ProjectPaneLayout.scrollHeight(rowCount: 50) == ProjectPaneLayout.maxScrollHeight)
 }
 
-@Test func testProjectPaneLayoutDrillDownViewportIsFixedAtCap() {
-    // Drill-down height is count-independent: every project drills into the
-    // same-height pane so the popover never collapses for short lists.
-    #expect(ProjectPaneLayout.drillDownScrollHeight == ProjectPaneLayout.maxScrollHeight)
-    #expect(ProjectPaneLayout.drillDownScrollHeight == ProjectPaneLayout.rowHeight * 14)
+@Test func testProjectPaneLayoutDrillDownCapMatchesListViewport() {
+    // Drill-down self-sizes its session list up to the list-side scroll cap.
+    #expect(ProjectPaneLayout.drillDownMaxScrollHeight == ProjectPaneLayout.maxScrollHeight)
+    #expect(ProjectPaneLayout.drillDownMaxScrollHeight == ProjectPaneLayout.rowHeight * 14)
 }
 
 @Test func testModelPaneLayoutCapsScrollHeightAtMax() {

@@ -65,14 +65,19 @@ struct SessionsForProjectView: View {
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.vertical, 8)
             } else {
+                // Self-size to the sessions up to the cap, then scroll:
+                // fixedSize makes the ScrollView report its content height,
+                // maxHeight clamps it. VStack (not Lazy) so the ideal height
+                // is the full content — sessions are capped at 20 rows.
                 ScrollView {
-                    LazyVStack(spacing: 2) {
+                    VStack(spacing: 2) {
                         ForEach(stats) { session in
                             sessionRow(session)
                         }
                     }
                 }
-                .frame(height: ProjectPaneLayout.drillDownScrollHeight)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxHeight: ProjectPaneLayout.drillDownMaxScrollHeight)
             }
         }
     }

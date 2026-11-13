@@ -22,12 +22,10 @@ enum ProjectPaneLayout {
         rowHeight * CGFloat(min(max(rowCount, 1), maxVisibleRows))
     }
 
-    // The drill-down viewport is fixed at the list-side cap rather than
-    // scaling with session count: the popover window sizes to content, so a
-    // per-count height made short-session projects collapse the whole pane.
-    // Every project drills into the same-height pane; short lists leave the
-    // space below empty.
-    static let drillDownScrollHeight: CGFloat = maxScrollHeight
+    // Drill-down list self-sizes to its sessions up to this cap, then
+    // scrolls; matches the list-side viewport so the chart does not make
+    // long-session drill-downs tower over the project list.
+    static let drillDownMaxScrollHeight: CGFloat = maxScrollHeight
 
     static func contentHeight(rowCount: Int, chromeHeight: CGFloat) -> CGFloat {
         min(maxContentHeight, chromeHeight + scrollHeight(rowCount: rowCount))
