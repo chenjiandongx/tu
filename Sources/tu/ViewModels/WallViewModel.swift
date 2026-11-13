@@ -34,6 +34,11 @@ final class WallViewModel {
     // (a midnight rollover would append a phantom trailing day).
     var modelTrendRows: [String: [ModelUsage]] = [:]
     var modelTrendBounds: (start: String, end: String)?
+    // Sparse per-date totals feeding the project drill-down trend chart;
+    // bounds snapshotted with the query for the same reason as
+    // modelTrendBounds.
+    var projectTrendDaily: [String: Int] = [:]
+    var projectTrendBounds: (start: String, end: String)?
     var drilledProjectPath: String?
     private(set) var sessionsForProject: [SessionSummary] = []
     var hourlyData: [HourlyUsage] = []
@@ -295,6 +300,8 @@ final class WallViewModel {
         selectDate(WallDataBuilder.todayString())
         drilledProjectPath = nil
         sessionsForProject = []
+        projectTrendDaily = [:]
+        projectTrendBounds = nil
     }
 
     func openProjectSessions(_ path: String) {
@@ -305,6 +312,8 @@ final class WallViewModel {
     func backToProjects() {
         drilledProjectPath = nil
         sessionsForProject = []
+        projectTrendDaily = [:]
+        projectTrendBounds = nil
     }
 
     // Parallel fetch across all providers. Guards against re-entry (timer fires
@@ -407,8 +416,12 @@ final class WallViewModel {
                 // most recent to bound the drill-down view height.
                 let all = cache.sessionUsage(agent: agent, dateRange: bounds, projectPath: path)
                 sessionsForProject = Array(all.prefix(Self.maxSessionsPerProject))
+                projectTrendDaily = cache.projectDailyUsage(agent: agent, dateRange: bounds, projectPath: path)
+                projectTrendBounds = bounds
             } else {
                 sessionsForProject = []
+                projectTrendDaily = [:]
+                projectTrendBounds = nil
             }
         }
         if selectedTab == .model {

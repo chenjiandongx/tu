@@ -31,7 +31,8 @@ struct MenuBarView: View {
                     SessionsForProjectView(
                         projectPath: path,
                         stats: vm.sessionsForProject,
-                        projectRowCount: vm.projectStats.count,
+                        trendDaily: vm.projectTrendDaily,
+                        trendBounds: vm.projectTrendBounds,
                         onBack: { vm.backToProjects() }
                     )
                 } else {

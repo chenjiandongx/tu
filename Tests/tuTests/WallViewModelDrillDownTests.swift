@@ -45,6 +45,10 @@ private func seedMessage(
 
     #expect(vm.drilledProjectPath == "/alpha")
     #expect(vm.sessionsForProject.count == 2)
+    // Both messages land on today → one dense trend bucket of 200 tokens,
+    // with bounds snapshotted from the query window.
+    #expect(vm.projectTrendDaily[dateFormatter.string(from: .now)] == 200)
+    #expect(vm.projectTrendBounds != nil)
 }
 
 @Test @MainActor func testBackClearsDrilledPath() {
@@ -60,6 +64,8 @@ private func seedMessage(
 
     #expect(vm.drilledProjectPath == nil)
     #expect(vm.sessionsForProject.isEmpty)
+    #expect(vm.projectTrendDaily.isEmpty)
+    #expect(vm.projectTrendBounds == nil)
 }
 
 @Test @MainActor func testFilterChangeKeepsDrillDown() {

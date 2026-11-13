@@ -4,7 +4,8 @@ import SwiftUI
 struct SessionsForProjectView: View {
     let projectPath: String
     let stats: [SessionSummary]
-    let projectRowCount: Int
+    let trendDaily: [String: Int]
+    let trendBounds: (start: String, end: String)?
     let onBack: () -> Void
 
     // Session ID of the row whose ID was just copied; drives the transient
@@ -30,11 +31,10 @@ struct SessionsForProjectView: View {
     }()
 
     var body: some View {
-        let layoutRowCount = ProjectPaneLayout.drillDownRowCount(
-            projectRowCount: projectRowCount,
-            sessionRowCount: stats.count
-        )
-
+        // No outer fixed frame: the pane sizes intrinsically from the header,
+        // the trend card, and the fixed-height session scroll — the chart
+        // makes the drill-down inherently taller than the project list, so
+        // the old height-parity trick (drillDownRowCount) is gone.
         VStack(spacing: 2) {
             HStack(spacing: 4) {
                 Button(action: onBack) {
@@ -56,6 +56,8 @@ struct SessionsForProjectView: View {
             }
             .padding(.horizontal, 8)
 
+            ProjectTrendChartView(daily: trendDaily, bounds: trendBounds)
+
             if stats.isEmpty {
                 Text("No sessions in this range.")
                     .font(.caption)
@@ -70,13 +72,9 @@ struct SessionsForProjectView: View {
                         }
                     }
                 }
-                .frame(height: ProjectPaneLayout.scrollHeight(rowCount: layoutRowCount))
+                .frame(height: ProjectPaneLayout.drillDownScrollHeight(rowCount: stats.count))
             }
         }
-        .frame(height: ProjectPaneLayout.contentHeight(
-            rowCount: layoutRowCount,
-            chromeHeight: ProjectPaneLayout.sessionHeaderHeight
-        ))
     }
 
     private func sessionRow(_ session: SessionSummary) -> some View {
