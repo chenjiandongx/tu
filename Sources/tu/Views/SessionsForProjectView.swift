@@ -45,9 +45,8 @@ struct SessionsForProjectView: View {
 
     var body: some View {
         // No outer fixed frame: the pane sizes intrinsically from the header,
-        // the trend card, and the fixed-height session scroll — the chart
-        // makes the drill-down inherently taller than the project list, so
-        // the old height-parity trick (drillDownRowCount) is gone.
+        // the trend card, and the capped session scroll — the chart makes
+        // the drill-down inherently taller than the project list.
         VStack(spacing: 2) {
             HStack(spacing: 4) {
                 Button(action: onBack) {
@@ -97,7 +96,7 @@ struct SessionsForProjectView: View {
                         }
                     )
                 }
-                .frame(height: min(sessionListHeight, ProjectPaneLayout.drillDownMaxScrollHeight))
+                .frame(height: min(sessionListHeight, ProjectPaneLayout.maxScrollHeight))
                 .onPreferenceChange(SessionListHeightKey.self) { sessionListHeight = $0 }
             }
         }

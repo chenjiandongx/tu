@@ -287,7 +287,7 @@ extension CacheStore {
                 """
             let filter = agentDateRangeFilter(agent: agent, dateRange: dateRange)
             sql += filter.fragment
-            sql += " GROUP BY date ORDER BY date"
+            sql += " GROUP BY date"
 
             guard let stmt = prepare(sql) else { return [:] }
             defer { sqlite3_finalize(stmt) }

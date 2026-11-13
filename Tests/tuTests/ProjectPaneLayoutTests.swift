@@ -22,12 +22,6 @@ import Testing
     #expect(ProjectPaneLayout.scrollHeight(rowCount: 50) == ProjectPaneLayout.maxScrollHeight)
 }
 
-@Test func testProjectPaneLayoutDrillDownCapMatchesListViewport() {
-    // Drill-down self-sizes its session list up to the list-side scroll cap.
-    #expect(ProjectPaneLayout.drillDownMaxScrollHeight == ProjectPaneLayout.maxScrollHeight)
-    #expect(ProjectPaneLayout.drillDownMaxScrollHeight == ProjectPaneLayout.rowHeight * 14)
-}
-
 @Test func testModelPaneLayoutCapsScrollHeightAtMax() {
     let capped = ModelPaneLayout.listScrollHeight(rowCount: 50)
     #expect(ModelPaneLayout.maxVisibleRows == 13)

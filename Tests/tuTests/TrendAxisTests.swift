@@ -62,7 +62,8 @@ import Testing
 }
 
 @Test func testXLabelPlanJanuaryCarriesYear() {
-    // 2026-01-01 mid-axis: month mode triggers (stride 7 for 92 days... use 200d window).
+    // 2026-01-01 mid-axis over a 366-day window: month mode, so Jan gets
+    // the year suffix.
     let long = TrendAxis.axisDays(bounds: (start: "2025-06-01", end: "2026-06-01"), rowDates: [])
     let plan = TrendAxis.xLabelPlan(dates: long)
     #expect(plan.map(\.label).contains("Jan 26"))

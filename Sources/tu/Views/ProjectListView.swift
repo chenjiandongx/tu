@@ -9,7 +9,6 @@ enum ProjectPaneLayout {
     // Fixed trailing slot for the drill-down chevron; the header mirrors the
     // same width so value columns stay aligned despite the extra column.
     static let chevronSlotWidth: CGFloat = 18
-    static let sessionHeaderHeight: CGFloat = 22
     static let maxVisibleRows = 14
 
     static let maxContentHeight: CGFloat = projectHeaderHeight + maxScrollHeight
@@ -21,11 +20,6 @@ enum ProjectPaneLayout {
     static func scrollHeight(rowCount: Int) -> CGFloat {
         rowHeight * CGFloat(min(max(rowCount, 1), maxVisibleRows))
     }
-
-    // Drill-down list self-sizes to its sessions up to this cap, then
-    // scrolls; matches the list-side viewport so the chart does not make
-    // long-session drill-downs tower over the project list.
-    static let drillDownMaxScrollHeight: CGFloat = maxScrollHeight
 
     static func contentHeight(rowCount: Int, chromeHeight: CGFloat) -> CGFloat {
         min(maxContentHeight, chromeHeight + scrollHeight(rowCount: rowCount))
