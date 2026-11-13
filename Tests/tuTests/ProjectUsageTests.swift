@@ -19,8 +19,7 @@ import Testing
 
 // Pins projectDailyUsage SQL behavior: per-date aggregation over all four
 // token columns, project / agent / date-range filtering. Drives CacheStore
-// directly with AssistantMessage fixtures on :memory:, same as the
-// sessionUsage tests.
+// directly with AssistantMessage fixtures on :memory:.
 private func makeMessage(
     agent: Agent = .claudeCode,
     date: String = "2026-06-05",
