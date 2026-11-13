@@ -6,6 +6,18 @@ private struct ProviderError: Sendable {
     let message: String
 }
 
+/// Drill-down payload for the selected project. Replaced as a whole on every
+/// rebuild and dropped to nil on exit, so the session list and the trend
+/// chart can never show different projects' data — clearing them field by
+/// field at each exit site was the invariant this type removes. `trendBounds`
+/// is snapshotted with the query for the same reason as `modelTrendBounds`.
+struct ProjectDrillDown {
+    let path: String
+    var sessions: [SessionSummary] = []
+    var trendDaily: [String: Int] = [:]
+    var trendBounds: (start: String, end: String)?
+}
+
 /// `@MainActor` observable driving all popover tabs. Two caches (tokens vs cost) so a price refresh invalidates only cost rows.
 @MainActor
 @Observable
@@ -34,8 +46,8 @@ final class WallViewModel {
     // (a midnight rollover would append a phantom trailing day).
     var modelTrendRows: [String: [ModelUsage]] = [:]
     var modelTrendBounds: (start: String, end: String)?
-    var drilledProjectPath: String?
-    private(set) var sessionsForProject: [SessionSummary] = []
+    // Non-nil while the Projects tab is drilled into one project.
+    private(set) var projectDrillDown: ProjectDrillDown?
     var hourlyData: [HourlyUsage] = []
     var selectedDayModelUsage: [Agent: [ModelUsage]] = [:]
 
@@ -293,18 +305,16 @@ final class WallViewModel {
     func resetToActivityOnOpen() {
         selectedTab = .activity
         selectDate(WallDataBuilder.todayString())
-        drilledProjectPath = nil
-        sessionsForProject = []
+        projectDrillDown = nil
     }
 
     func openProjectSessions(_ path: String) {
-        drilledProjectPath = path
+        projectDrillDown = ProjectDrillDown(path: path)
         rebuildTabData()
     }
 
     func backToProjects() {
-        drilledProjectPath = nil
-        sessionsForProject = []
+        projectDrillDown = nil
     }
 
     // Parallel fetch across all providers. Guards against re-entry (timer fires
@@ -402,13 +412,16 @@ final class WallViewModel {
         let bounds = selectedTimeRange.dateBounds()
         if selectedTab == .project {
             projectStats = cache.projectUsage(agent: agent, dateRange: bounds)
-            if let path = drilledProjectPath {
+            if let path = projectDrillDown?.path {
                 // sessionUsage returns sorted-by-startedAt-desc; cap at the 20
                 // most recent to bound the drill-down view height.
                 let all = cache.sessionUsage(agent: agent, dateRange: bounds, projectPath: path)
-                sessionsForProject = Array(all.prefix(Self.maxSessionsPerProject))
-            } else {
-                sessionsForProject = []
+                projectDrillDown = ProjectDrillDown(
+                    path: path,
+                    sessions: Array(all.prefix(Self.maxSessionsPerProject)),
+                    trendDaily: cache.projectDailyUsage(agent: agent, dateRange: bounds, projectPath: path),
+                    trendBounds: bounds
+                )
             }
         }
         if selectedTab == .model {

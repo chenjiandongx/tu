@@ -268,6 +268,42 @@ extension CacheStore {
         }
     }
 
+    // MARK: - Project daily usage read
+
+    // Daily total-token aggregates for one project, feeding the drill-down
+    // trend chart. Mirrors projectUsage semantics (no session predicate) so
+    // the chart's totals reconcile with the project list row.
+    func projectDailyUsage(
+        agent: Agent?,
+        dateRange: (start: String, end: String)?,
+        projectPath: String
+    ) -> [String: Int] {
+        queue.sync {
+            var sql = """
+                SELECT date,
+                       SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens)
+                FROM parsed_messages
+                WHERE project_path = ?
+                """
+            let filter = agentDateRangeFilter(agent: agent, dateRange: dateRange)
+            sql += filter.fragment
+            sql += " GROUP BY date"
+
+            guard let stmt = prepare(sql) else { return [:] }
+            defer { sqlite3_finalize(stmt) }
+
+            sqlite3_bind_text(stmt, 1, projectPath, -1, sqliteTransient)
+            filter.bind(to: stmt, startingAt: 2)
+
+            var result = [String: Int]()
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                let date = String(cString: sqlite3_column_text(stmt, 0))
+                result[date] = Int(sqlite3_column_int64(stmt, 1))
+            }
+            return result
+        }
+    }
+
     // MARK: - Model usage read
 
     // Shared by modelUsage / modelUsageByAgent / modelDailyUsage — three reads

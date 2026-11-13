@@ -9,7 +9,6 @@ enum ProjectPaneLayout {
     // Fixed trailing slot for the drill-down chevron; the header mirrors the
     // same width so value columns stay aligned despite the extra column.
     static let chevronSlotWidth: CGFloat = 18
-    static let sessionHeaderHeight: CGFloat = 22
     static let maxVisibleRows = 14
 
     static let maxContentHeight: CGFloat = projectHeaderHeight + maxScrollHeight
@@ -22,20 +21,14 @@ enum ProjectPaneLayout {
         rowHeight * CGFloat(min(max(rowCount, 1), maxVisibleRows))
     }
 
-    static func contentHeight(rowCount: Int, chromeHeight: CGFloat) -> CGFloat {
-        min(maxContentHeight, chromeHeight + scrollHeight(rowCount: rowCount))
-    }
-
     static func listScrollHeight(rowCount: Int) -> CGFloat {
         scrollHeight(rowCount: rowCount)
     }
 
+    // scrollHeight caps itself at maxVisibleRows, so header + scroll never
+    // exceeds maxContentHeight.
     static func listContentHeight(rowCount: Int) -> CGFloat {
-        contentHeight(rowCount: rowCount, chromeHeight: projectHeaderHeight)
-    }
-
-    static func drillDownRowCount(projectRowCount: Int, sessionRowCount: Int) -> Int {
-        max(projectRowCount, sessionRowCount)
+        projectHeaderHeight + scrollHeight(rowCount: rowCount)
     }
 }
 

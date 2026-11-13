@@ -1,15 +1,29 @@
 import AppKit
 import SwiftUI
 
+// Reports the session list's laid-out content height to the owning view so
+// the scroll viewport can size to it up to its cap.
+private struct SessionListHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
 struct SessionsForProjectView: View {
     let projectPath: String
     let stats: [SessionSummary]
-    let projectRowCount: Int
+    let trendDaily: [String: Int]
+    let trendBounds: (start: String, end: String)?
     let onBack: () -> Void
 
     // Session ID of the row whose ID was just copied; drives the transient
     // "Copied" swap on that row's trailing metrics.
     @State private var copiedSessionID: String?
+
+    // Laid-out height of the session list content, reported via
+    // SessionListHeightKey; 0 until the first content pass completes.
+    @State private var sessionListHeight: CGFloat = 0
     private static let copiedIndicatorDuration = Duration.seconds(1.2)
 
     // Tooltip date-time uses full year + time; user's local tz since these are
@@ -30,11 +44,9 @@ struct SessionsForProjectView: View {
     }()
 
     var body: some View {
-        let layoutRowCount = ProjectPaneLayout.drillDownRowCount(
-            projectRowCount: projectRowCount,
-            sessionRowCount: stats.count
-        )
-
+        // No outer fixed frame: the pane sizes intrinsically from the header,
+        // the trend card, and the capped session scroll — the chart makes
+        // the drill-down inherently taller than the project list.
         VStack(spacing: 2) {
             HStack(spacing: 4) {
                 Button(action: onBack) {
@@ -56,6 +68,8 @@ struct SessionsForProjectView: View {
             }
             .padding(.horizontal, 8)
 
+            ProjectTrendChartView(daily: trendDaily, bounds: trendBounds)
+
             if stats.isEmpty {
                 Text("No sessions in this range.")
                     .font(.caption)
@@ -63,20 +77,29 @@ struct SessionsForProjectView: View {
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.vertical, 8)
             } else {
+                // Viewport = measured content height up to the cap, then
+                // scroll. A plain ScrollView is greedily tall and fixedSize
+                // overflows a maxHeight frame (frames don't clip), so the
+                // content height is measured and applied to the viewport.
                 ScrollView {
-                    LazyVStack(spacing: 2) {
+                    VStack(spacing: 2) {
                         ForEach(stats) { session in
                             sessionRow(session)
                         }
                     }
+                    .background(
+                        GeometryReader { proxy in
+                            Color.clear.preference(
+                                key: SessionListHeightKey.self,
+                                value: proxy.size.height
+                            )
+                        }
+                    )
                 }
-                .frame(height: ProjectPaneLayout.scrollHeight(rowCount: layoutRowCount))
+                .frame(height: min(sessionListHeight, ProjectPaneLayout.maxScrollHeight))
+                .onPreferenceChange(SessionListHeightKey.self) { sessionListHeight = $0 }
             }
         }
-        .frame(height: ProjectPaneLayout.contentHeight(
-            rowCount: layoutRowCount,
-            chromeHeight: ProjectPaneLayout.sessionHeaderHeight
-        ))
     }
 
     private func sessionRow(_ session: SessionSummary) -> some View {

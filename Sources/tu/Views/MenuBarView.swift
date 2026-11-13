@@ -27,11 +27,12 @@ struct MenuBarView: View {
             case .activity:
                 tokenTabContent
             case .project:
-                if let path = vm.drilledProjectPath {
+                if let drill = vm.projectDrillDown {
                     SessionsForProjectView(
-                        projectPath: path,
-                        stats: vm.sessionsForProject,
-                        projectRowCount: vm.projectStats.count,
+                        projectPath: drill.path,
+                        stats: drill.sessions,
+                        trendDaily: drill.trendDaily,
+                        trendBounds: drill.trendBounds,
                         onBack: { vm.backToProjects() }
                     )
                 } else {

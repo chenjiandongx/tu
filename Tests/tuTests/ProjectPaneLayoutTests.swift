@@ -2,8 +2,8 @@ import Testing
 @testable import tu
 
 @Test func testProjectPaneLayoutAllowsMoreRowsThanOriginalCap() {
-    let shortListHeight = ProjectPaneLayout.contentHeight(rowCount: 2, chromeHeight: ProjectPaneLayout.projectHeaderHeight)
-    let longListHeight = ProjectPaneLayout.contentHeight(rowCount: 50, chromeHeight: ProjectPaneLayout.projectHeaderHeight)
+    let shortListHeight = ProjectPaneLayout.listContentHeight(rowCount: 2)
+    let longListHeight = ProjectPaneLayout.listContentHeight(rowCount: 50)
 
     #expect(shortListHeight < ProjectPaneLayout.maxContentHeight)
     #expect(shortListHeight == ProjectPaneLayout.projectHeaderHeight + ProjectPaneLayout.rowHeight * 2)
@@ -20,11 +20,6 @@ import Testing
 @Test func testProjectPaneLayoutScrollHeightTracksVisibleRows() {
     #expect(ProjectPaneLayout.scrollHeight(rowCount: 2) == ProjectPaneLayout.rowHeight * 2)
     #expect(ProjectPaneLayout.scrollHeight(rowCount: 50) == ProjectPaneLayout.maxScrollHeight)
-}
-
-@Test func testProjectPaneLayoutDrillDownDoesNotShrinkBelowProjectList() {
-    #expect(ProjectPaneLayout.drillDownRowCount(projectRowCount: 8, sessionRowCount: 2) == 8)
-    #expect(ProjectPaneLayout.drillDownRowCount(projectRowCount: 2, sessionRowCount: 8) == 8)
 }
 
 @Test func testModelPaneLayoutCapsScrollHeightAtMax() {

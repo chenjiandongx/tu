@@ -43,8 +43,12 @@ private func seedMessage(
 
     vm.openProjectSessions("/alpha")
 
-    #expect(vm.drilledProjectPath == "/alpha")
-    #expect(vm.sessionsForProject.count == 2)
+    #expect(vm.projectDrillDown?.path == "/alpha")
+    #expect(vm.projectDrillDown?.sessions.count == 2)
+    // Both messages land on today → one dense trend bucket of 200 tokens,
+    // with bounds snapshotted from the query window.
+    #expect(vm.projectDrillDown?.trendDaily[dateFormatter.string(from: .now)] == 200)
+    #expect(vm.projectDrillDown?.trendBounds != nil)
 }
 
 @Test @MainActor func testBackClearsDrilledPath() {
@@ -58,8 +62,8 @@ private func seedMessage(
 
     vm.backToProjects()
 
-    #expect(vm.drilledProjectPath == nil)
-    #expect(vm.sessionsForProject.isEmpty)
+    // The payload is one value: nil covers sessions + trend alike.
+    #expect(vm.projectDrillDown?.path == nil)
 }
 
 @Test @MainActor func testFilterChangeKeepsDrillDown() {
@@ -73,14 +77,14 @@ private func seedMessage(
     let vm = WallViewModel(providers: [], cache: cache)
     vm.changeTab(.project)
     vm.openProjectSessions("/alpha")
-    #expect(vm.drilledProjectPath == "/alpha")
+    #expect(vm.projectDrillDown?.path == "/alpha")
 
     // Switching to .codex agent must re-filter but must NOT auto-pop.
     vm.changeAgent(.agent(.codex))
 
-    #expect(vm.drilledProjectPath == "/alpha")
-    #expect(vm.sessionsForProject.count == 1)
-    #expect(vm.sessionsForProject[0].agent == .codex)
+    #expect(vm.projectDrillDown?.path == "/alpha")
+    #expect(vm.projectDrillDown?.sessions.count == 1)
+    #expect(vm.projectDrillDown?.sessions.first?.agent == .codex)
 }
 
 @Test @MainActor func testOpenProjectCapsSessionsAtTwenty() {
@@ -98,7 +102,7 @@ private func seedMessage(
 
     vm.openProjectSessions("/alpha")
 
-    #expect(vm.sessionsForProject.count == 20)
-    #expect(vm.sessionsForProject.first?.sessionId == "s21")
-    #expect(vm.sessionsForProject.last?.sessionId == "s2")
+    #expect(vm.projectDrillDown?.sessions.count == 20)
+    #expect(vm.projectDrillDown?.sessions.first?.sessionId == "s21")
+    #expect(vm.projectDrillDown?.sessions.last?.sessionId == "s2")
 }
