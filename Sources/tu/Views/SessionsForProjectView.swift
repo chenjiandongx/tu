@@ -1,6 +1,15 @@
 import AppKit
 import SwiftUI
 
+// Reports the session list's laid-out content height to the owning view so
+// the scroll viewport can size to it up to its cap.
+private struct SessionListHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
 struct SessionsForProjectView: View {
     let projectPath: String
     let stats: [SessionSummary]
@@ -11,6 +20,10 @@ struct SessionsForProjectView: View {
     // Session ID of the row whose ID was just copied; drives the transient
     // "Copied" swap on that row's trailing metrics.
     @State private var copiedSessionID: String?
+
+    // Laid-out height of the session list content, reported via
+    // SessionListHeightKey; 0 until the first content pass completes.
+    @State private var sessionListHeight: CGFloat = 0
     private static let copiedIndicatorDuration = Duration.seconds(1.2)
 
     // Tooltip date-time uses full year + time; user's local tz since these are
@@ -65,19 +78,27 @@ struct SessionsForProjectView: View {
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.vertical, 8)
             } else {
-                // Self-size to the sessions up to the cap, then scroll:
-                // fixedSize makes the ScrollView report its content height,
-                // maxHeight clamps it. VStack (not Lazy) so the ideal height
-                // is the full content — sessions are capped at 20 rows.
+                // Viewport = measured content height up to the cap, then
+                // scroll. A plain ScrollView is greedily tall and fixedSize
+                // overflows a maxHeight frame (frames don't clip), so the
+                // content height is measured and applied to the viewport.
                 ScrollView {
                     VStack(spacing: 2) {
                         ForEach(stats) { session in
                             sessionRow(session)
                         }
                     }
+                    .background(
+                        GeometryReader { proxy in
+                            Color.clear.preference(
+                                key: SessionListHeightKey.self,
+                                value: proxy.size.height
+                            )
+                        }
+                    )
                 }
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxHeight: ProjectPaneLayout.drillDownMaxScrollHeight)
+                .frame(height: min(sessionListHeight, ProjectPaneLayout.drillDownMaxScrollHeight))
+                .onPreferenceChange(SessionListHeightKey.self) { sessionListHeight = $0 }
             }
         }
     }
