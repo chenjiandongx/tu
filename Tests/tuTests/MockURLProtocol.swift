@@ -82,17 +82,16 @@ func withTestSerializer<T>(_ body: () async throws -> T) async rethrows -> T {
     }
 }
 
-// Pins PricingEngine.shared to the repo-bundled table under the cross-suite
-// gate — the engine otherwise prefers the machine's App Support override,
-// making costUSD assertions host-dependent. Without the gate, parallel suites
-// that reload the shared engine (PricingSyncerTests, PricingEngineTests)
-// can swap the table mid-query and price models at 0.
-func withBundledPricing<T>(_ body: () throws -> T) async rethrows -> T {
+// Pins PricingEngine.shared to a deterministic fixture table under the
+// cross-suite gate so cost tests never depend on host App Support overrides or
+// live OpenRouter catalog churn, and parallel suites can't swap the table
+// mid-query.
+func withPricing<T>(_ table: [String: ModelPricing], _ body: () async throws -> T) async rethrows -> T {
     try await withTestSerializer {
         let engine = PricingEngine.shared
         let original = engine.snapshot()
         defer { engine.reload(original) }
-        engine.reload(PricingEngine.loadBundled())
-        return try body()
+        engine.reload(table)
+        return try await body()
     }
 }

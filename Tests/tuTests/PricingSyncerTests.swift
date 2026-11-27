@@ -77,6 +77,7 @@ struct PricingSyncerTests {
             let engine = PricingEngine.shared
             let original = PricingEngine.loadBundled()
             defer { engine.reload(original) }
+            engine.reload(["fixture-model": ModelPricing(input: 3, output: 15, cacheCreation: 0, cacheRead: 0)])
 
             let syncer = PricingSyncer(apiClient: APIClient(session: makeStubbedSession()), store: store)
             do {
@@ -88,7 +89,7 @@ struct PricingSyncerTests {
                 Issue.record("wrong error: \(error)")
             }
             // In-memory table untouched.
-            #expect(engine.pricing(for: "claude-sonnet-4.5") != nil)
+            #expect(engine.pricing(for: "fixture-model")?.input == 3)
             // File not written either.
             #expect(store.load() == nil)
         }

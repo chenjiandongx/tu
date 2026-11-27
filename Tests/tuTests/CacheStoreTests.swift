@@ -5,6 +5,12 @@ import SQLite3
 
 // swiftlint:disable file_length
 
+private let cacheStoreFixturePricing: [String: ModelPricing] = [
+    "claude-sonnet-4": ModelPricing(input: 3e-6, output: 1.5e-5, cacheCreation: 0, cacheRead: 0),
+    "claude-opus-4": ModelPricing(input: 1.5e-5, output: 7.5e-5, cacheCreation: 0, cacheRead: 0),
+    "gpt-4.1": ModelPricing(input: 2e-6, output: 8e-6, cacheCreation: 0, cacheRead: 0)
+]
+
 @Test func testCacheStoreMergeAndGet() throws {
     let cache = CacheStore(dbPath: ":memory:")
 
@@ -178,7 +184,7 @@ import SQLite3
 
     // Query and expected-value snapshot must observe the same engine table;
     // gate + pin so a parallel suite's reload can't swap it between the two.
-    try await withBundledPricing {
+    try await withPricing(cacheStoreFixturePricing) {
         let all = cache.modelUsageByAgent(date: "2026-06-05", agent: nil)
         #expect(all.count == 2)
         let claude = try #require(all[.claudeCode])
@@ -276,7 +282,7 @@ import SQLite3
     #expect(combined.keys.sorted() == ["2026-06-01"])
 
     // Cost follows the engine table like every other model query
-    await withBundledPricing {
+    await withPricing(cacheStoreFixturePricing) {
         let priced = cache.modelDailyUsage(agent: nil, dateRange: (start: "2026-06-03", end: "2026-06-03"))
         let prices = PricingEngine.shared.snapshot()
         let expectedOpusCost = prices["claude-opus-4"]?.cost(input: 200, output: 20, cacheCreation: 0, cacheRead: 0) ?? 0
@@ -285,22 +291,22 @@ import SQLite3
 }
 
 @Test func testProjectUsageQuery() async throws {
-    try await withBundledPricing {
+    try await withPricing(cacheStoreFixturePricing) {
         let cache = CacheStore(dbPath: ":memory:")
 
         let claudeMsgs = [
             AssistantMessage(
-                agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/repos/project-a", model: "claude-sonnet-4.5-20250929",
+                agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/repos/project-a", model: "claude-sonnet-4-20250514",
                 inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
                 dedupKey: "pu-d1", filePath: "/f1", timestamp: 0
             ),
             AssistantMessage(
-                agent: .claudeCode, date: "2026-06-05", hour: 14, sessionId: "s2", projectPath: "/repos/project-a", model: "claude-sonnet-4.5-20250929",
+                agent: .claudeCode, date: "2026-06-05", hour: 14, sessionId: "s2", projectPath: "/repos/project-a", model: "claude-sonnet-4-20250514",
                 inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0,
                 dedupKey: "pu-d2", filePath: "/f1", timestamp: 0
             ),
             AssistantMessage(
-                agent: .claudeCode, date: "2026-06-05", hour: 16, sessionId: "s3", projectPath: "/repos/project-b", model: "claude-opus-4.5-20251101",
+                agent: .claudeCode, date: "2026-06-05", hour: 16, sessionId: "s3", projectPath: "/repos/project-b", model: "claude-opus-4-20250514",
                 inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0,
                 dedupKey: "pu-d3", filePath: "/f2", timestamp: 0
             )
@@ -344,23 +350,23 @@ import SQLite3
 }
 
 @Test func testProjectUsageDateRange() async throws {
-    try await withBundledPricing {
+    try await withPricing(cacheStoreFixturePricing) {
         let cache = CacheStore(dbPath: ":memory:")
 
         // Three dates, two projects, two models
         let msgs = [
             AssistantMessage(
-                agent: .claudeCode, date: "2026-06-01", hour: 10, sessionId: "s1", projectPath: "/p1", model: "claude-sonnet-4.5-20250929",
+                agent: .claudeCode, date: "2026-06-01", hour: 10, sessionId: "s1", projectPath: "/p1", model: "claude-sonnet-4-20250514",
                 inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
                 dedupKey: "pdr-d1", filePath: "/f1", timestamp: 0
             ),
             AssistantMessage(
-                agent: .claudeCode, date: "2026-06-05", hour: 11, sessionId: "s2", projectPath: "/p1", model: "claude-opus-4.5-20251101",
+                agent: .claudeCode, date: "2026-06-05", hour: 11, sessionId: "s2", projectPath: "/p1", model: "claude-opus-4-20250514",
                 inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0,
                 dedupKey: "pdr-d2", filePath: "/f2", timestamp: 0
             ),
             AssistantMessage(
-                agent: .claudeCode, date: "2026-06-10", hour: 12, sessionId: "s3", projectPath: "/p2", model: "claude-sonnet-4.5-20250929",
+                agent: .claudeCode, date: "2026-06-10", hour: 12, sessionId: "s3", projectPath: "/p2", model: "claude-sonnet-4-20250514",
                 inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0,
                 dedupKey: "pdr-d3", filePath: "/f3", timestamp: 0
             )
