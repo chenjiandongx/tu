@@ -255,3 +255,57 @@ private final class EmptyFileProvider: AgentProvider, @unchecked Sendable {
     #expect(cache.lastScanTime(agent: .zcode) != nil)
     #expect(cache.modelUsage(agent: .zcode, dateRange: nil).first?.requestCount == 1)
 }
+
+@Test @MainActor func testAGYRefreshAddsDesktopWithoutReplacingCLIHistory() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let cli = dir.appendingPathComponent("cli")
+    let desktop = dir.appendingPathComponent("desktop")
+    let initialDate = Date.now.addingTimeInterval(-3_600)
+    let cliTranscript = try makeAGYTranscript(at: cli, conversationId: "cli", lines: agyDemoLines)
+    try FileManager.default.setAttributes([.modificationDate: initialDate], ofItemAtPath: cliTranscript.path)
+    try makeAGYSummariesDB(at: cli, rows: [AGYFixtureSummary(conversationId: "cli", title: "CLI")])
+    let cache = CacheStore(dbPath: ":memory:")
+    let vm = WallViewModel(providers: [AGYProvider(baseURL: cli, desktopBaseURL: desktop)], cache: cache, fetchers: [])
+    await vm.refreshLocal()
+    let cliUsage = try #require(cache.modelUsage(agent: .agy, dateRange: nil).first)
+    #expect(cliUsage.requestCount == 2)
+
+    let desktopTranscript = try makeAGYTranscript(at: desktop, conversationId: "desktop", lines: agyDemoLines)
+    try FileManager.default.setAttributes([.modificationDate: initialDate], ofItemAtPath: desktopTranscript.path)
+    let db = try makeAGYSummariesDB(at: desktop, rows: [
+        AGYFixtureSummary(conversationId: "desktop", title: "Desktop", workspaceURIs: #"["file:///repos/desktop"]"#, appDataDir: "antigravity")
+    ])
+    try FileManager.default.setAttributes([.modificationDate: initialDate], ofItemAtPath: db.path)
+    await vm.refreshLocal()
+    await vm.refreshLocal()
+    var usage = try #require(cache.modelUsage(agent: .agy, dateRange: nil).first)
+    #expect(usage.requestCount == 4)
+    #expect(usage.inputTokens == cliUsage.inputTokens * 2)
+    #expect(cache.sessionUsage(agent: .agy, dateRange: nil, projectPath: "/repos/desktop").first?.title == "Desktop")
+    #expect(cache.sessionUsage(agent: .agy, dateRange: nil, projectPath: "/repos/agy-demo").first?.title == "CLI")
+
+    // Metadata-only refresh must read Desktop's index rather than the unchanged CLI index.
+    try executeAGYSQL("UPDATE conversation_summaries SET title = 'Renamed Desktop', last_modified_time = '2026-11-28 00:00:00+00:00'", at: db)
+    try FileManager.default.setAttributes([.modificationDate: initialDate.addingTimeInterval(10)], ofItemAtPath: db.path)
+    await vm.refreshLocal()
+    #expect(cache.sessionUsage(agent: .agy, dateRange: nil, projectPath: "/repos/desktop").first?.title == "Renamed Desktop")
+
+    let line = makeAGYStepLine(
+        stepIndex: 6, createdAt: "2026-11-27T05:00:00Z", model: "gemini-4-neon-high", inputTokens: 100, outputTokens: 20
+    )
+    try (agyDemoLines + [line]).joined(separator: "\n").write(to: desktopTranscript, atomically: true, encoding: .utf8)
+    try FileManager.default.setAttributes([.modificationDate: initialDate.addingTimeInterval(20)], ofItemAtPath: desktopTranscript.path)
+    await vm.refreshLocal()
+    usage = try #require(cache.modelUsage(agent: .agy, dateRange: nil).first)
+    #expect(usage.requestCount == 5)
+    #expect(usage.inputTokens == cliUsage.inputTokens * 2 + 100)
+
+    // Source pruning preserves already cached history, as it does for every agent.
+    try FileManager.default.removeItem(at: cliTranscript)
+    await vm.refreshLocal()
+    await vm.refreshLocal()
+    #expect(cache.modelUsage(agent: .agy, dateRange: nil).first?.requestCount == 5)
+    #expect(cache.sessionUsage(agent: .agy, dateRange: nil, projectPath: "/repos/agy-demo").first?.title == "CLI")
+    #expect(vm.errorMessage == nil)
+}

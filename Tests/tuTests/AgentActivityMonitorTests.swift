@@ -104,3 +104,33 @@ private struct MockProvider: AgentProvider {
     await monitor.refresh()
     #expect(monitor.isActive)
 }
+
+@MainActor
+@Test(arguments: [false, true])
+func testMonitorUsesDesktopTranscriptWithoutSummaryActivity(includeCLI: Bool) async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let cli = dir.appendingPathComponent("cli")
+    let desktop = dir.appendingPathComponent("desktop")
+    let oldDate = Date.now.addingTimeInterval(-3_600)
+    let transcript = try makeAGYTranscript(at: desktop, conversationId: "desktop", lines: [])
+    try FileManager.default.setAttributes([.modificationDate: oldDate], ofItemAtPath: transcript.path)
+    if includeCLI {
+        let cliTranscript = try makeAGYTranscript(at: cli, conversationId: "cli", lines: [])
+        try FileManager.default.setAttributes([.modificationDate: oldDate], ofItemAtPath: cliTranscript.path)
+    }
+    let monitor = AgentActivityMonitor(providers: [AGYProvider(baseURL: cli, desktopBaseURL: desktop)])
+    monitor.stopPolling()
+    try makeAGYSummariesDB(at: desktop, rows: [])
+    try writeFile(desktop, name: "conversation_summaries.db-wal", content: "metadata-only")
+    await monitor.refresh()
+    #expect(!monitor.isActive)
+
+    try FileManager.default.setAttributes([.modificationDate: Date.now], ofItemAtPath: transcript.path)
+    await monitor.refresh()
+    #expect(monitor.isActive)
+
+    try FileManager.default.setAttributes([.modificationDate: oldDate], ofItemAtPath: transcript.path)
+    await monitor.refresh()
+    #expect(!monitor.isActive)
+}
