@@ -5,7 +5,7 @@
 </h1>
 
 <p align="center">
-  <strong>T</strong>oken <strong>U</strong>sage analytics for Claude Code, Codex, OpenCode, Kimi Code, ZCode, and DSH.<br/>
+  <strong>T</strong>oken <strong>U</strong>sage analytics for Claude Code, Codex, OpenCode, Kimi Code, ZCode, DSH, and AGY.<br/>
   Local-first, in your menu bar. No setup.
 </p>
 
@@ -144,6 +144,7 @@ The only outbound call is quota refresh, which hits the provider's usage API wit
 | Kimi Code | `~/.kimi-code/sessions/wd_*/session_*/agents/*/wire.jsonl` |
 | ZCode | `~/.zcode/cli/db/db.sqlite` (including its WAL) |
 | DSH | `~/.dsh/sessions/*/session-*/session.v4.jsonl(.zstd)` |
+| AGY | `~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl`, `~/.gemini/antigravity-cli/conversation_summaries.db` |
 
 ## Development
 

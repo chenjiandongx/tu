@@ -85,3 +85,22 @@ private struct MockProvider: AgentProvider {
     await monitor.refresh()
     #expect(monitor.isActive)
 }
+
+@MainActor
+@Test func testMonitorUsesAGYTranscriptActivity() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let transcriptURL = try makeAGYTranscript(at: dir, conversationId: "active-conv", lines: [])
+    try FileManager.default.setAttributes(
+        [.modificationDate: Date.now.addingTimeInterval(-3_600)], ofItemAtPath: transcriptURL.path
+    )
+    let monitor = AgentActivityMonitor(providers: [AGYProvider(baseURL: dir)])
+    defer { monitor.stopPolling() }
+
+    await monitor.refresh()
+    #expect(!monitor.isActive)
+
+    try FileManager.default.setAttributes([.modificationDate: Date.now], ofItemAtPath: transcriptURL.path)
+    await monitor.refresh()
+    #expect(monitor.isActive)
+}

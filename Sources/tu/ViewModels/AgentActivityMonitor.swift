@@ -20,7 +20,8 @@ final class AgentActivityMonitor {
             OpenCodeProvider(),
             KimiCodeProvider(),
             ZCodeProvider(),
-            DSHProvider()
+            DSHProvider(),
+            AGYProvider()
         ]
         startPolling()
     }
