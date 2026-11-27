@@ -18,6 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.release.tag_name }}
+          fetch-depth: 0
 
       - name: Select newest Xcode
         run: |
@@ -36,8 +37,10 @@ jobs:
           for arch in arm64 x86_64; do
             plist=".build/release/$arch/tu.app/Contents/Info.plist"
             stamped=$(plutil -extract CFBundleShortVersionString raw "$plist")
-            echo "$arch: tag=$TAG stamped=$stamped"
+            sha=$(plutil -extract GitSHA raw "$plist")
+            echo "$arch: tag=$TAG stamped=$stamped sha=$sha"
             test "$stamped" = "${TAG#v}"
+            test "${#sha}" -eq 8
             test "$(lipo -info -arch "$arch" "${plist%Info.plist}MacOS/tu")" = "$arch"
           done
 

@@ -6,13 +6,15 @@ INSTALL_DIR := /Applications
 RESOURCES   := Resources
 SCREENSHOT  := /tmp/$(APP_NAME)-screenshot.png
 
-# VERSION is the exact tag on HEAD (stripped of leading v), accepting any shape
-# (SemVer or date-sha). Falls back to 0.0.0 when HEAD is not on a tag, so dev
-# builds between releases stay unambiguous.
+# VERSION is the exact tag on HEAD (stripped of optional leading v) when
+# tagged — keeping CI release builds deterministic across midnight rollovers —
+# and defaults to YYYYMMDD-<8-char-sha> (build date + HEAD hash) otherwise.
+BUILD_DATE  := $(shell date +%Y%m%d)
+GIT_SHA     := $(shell git rev-parse HEAD 2>/dev/null | cut -c1-8)
+GIT_SHA     := $(if $(GIT_SHA),$(GIT_SHA),unknown)
 VERSION_RAW := $(shell git describe --tags --exact-match 2>/dev/null)
-VERSION     := $(if $(VERSION_RAW),$(patsubst v%,%,$(VERSION_RAW)),0.0.0)
+VERSION     := $(if $(VERSION_RAW),$(patsubst v%,%,$(VERSION_RAW)),$(BUILD_DATE)-$(GIT_SHA))
 BUILD       := $(shell git rev-list --count HEAD 2>/dev/null || echo 0)
-GIT_SHA     := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 
 .PHONY: help build install dev reload test check clean \
         lint kill restart status dropdb screenshot sync-pricing generate-info-plist \
@@ -149,13 +151,15 @@ release-bundles: generate-info-plist ## Build per-arch .app bundles for release
 		echo "Built $$app_dir"; \
 	done
 
-release: ## Tag and publish a GitHub Release. Usage: make release TAG=vX.Y.Z
-	@if [ -z "$(TAG)" ]; then echo "Usage: make release TAG=vX.Y.Z"; exit 1; fi; \
-	echo "$(TAG)" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$$' || { \
-		echo "Tag must look like vX.Y.Z (e.g. v1.2.3), got: $(TAG)"; exit 1; }; \
-	if git rev-parse -q --verify "refs/tags/$(TAG)" >/dev/null; then \
-		echo "Tag $(TAG) already exists"; exit 1; fi; \
+release: ## Tag and publish a GitHub Release. Usage: make release [TAG=YYYYMMDD-xxxxxxxx]
+	@RELEASE_TAG="$(if $(TAG),$(TAG),$(BUILD_DATE)-$(GIT_SHA))"; \
+	if ! git diff --quiet || ! git diff --cached --quiet; then \
+		echo "Working tree has uncommitted changes; commit or stash before releasing."; exit 1; fi; \
+	echo "$$RELEASE_TAG" | grep -Eq '^[0-9]{8}-[0-9a-f]{8}$$' || { \
+		echo "Tag must look like YYYYMMDD-xxxxxxxx (e.g. 20261127-add48f9d), got: $$RELEASE_TAG"; exit 1; }; \
+	if git rev-parse -q --verify "refs/tags/$$RELEASE_TAG" >/dev/null; then \
+		echo "Tag $$RELEASE_TAG already exists"; exit 1; fi; \
 	TARGET=$$(git symbolic-ref --short HEAD 2>/dev/null || echo HEAD); \
-	git tag "$(TAG)" && git push origin "$(TAG)" && \
-	gh release create "$(TAG)" --target "$$TARGET" --generate-notes && \
-	echo "Published $(TAG). The release workflow will attach tu-arm64-$(TAG).zip and tu-x86_64-$(TAG).zip."
+	git tag "$$RELEASE_TAG" && git push origin "$$RELEASE_TAG" && \
+	gh release create "$$RELEASE_TAG" --target "$$TARGET" --generate-notes && \
+	echo "Published $$RELEASE_TAG. The release workflow will attach tu-arm64-$$RELEASE_TAG.zip and tu-x86_64-$$RELEASE_TAG.zip."

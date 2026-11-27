@@ -5,13 +5,22 @@ import Testing
 @Suite struct AppInfoTests {
     @Test func readsVersionFromBundle() throws {
         let bundle = try makeTestBundle(plist: [
-            "CFBundleShortVersionString": "1.2.3",
+            "CFBundleShortVersionString": "20261127-abc12345",
             "CFBundleVersion": "42",
-            "GitSHA": "abc1234"
+            "GitSHA": "abc12345"
         ])
-        #expect(AppInfo.version(in: bundle) == "1.2.3")
+        #expect(AppInfo.version(in: bundle) == "20261127-abc12345")
         #expect(AppInfo.build(in: bundle) == "42")
-        #expect(AppInfo.gitSHA(in: bundle) == "abc1234")
+        #expect(AppInfo.gitSHA(in: bundle) == "abc12345")
+        #expect(AppInfo.displayVersion(in: bundle) == "20261127-abc12345")
+    }
+
+    @Test func displayVersionAppendsSHAWhenNotEmbedded() throws {
+        let bundle = try makeTestBundle(plist: [
+            "CFBundleShortVersionString": "1.2.3",
+            "GitSHA": "abc12345"
+        ])
+        #expect(AppInfo.displayVersion(in: bundle) == "1.2.3 (abc12345)")
     }
 
     @Test func versionFallsBackOnMissingKey() throws {
@@ -19,6 +28,7 @@ import Testing
         #expect(AppInfo.version(in: bundle) == "0.0.0")
         #expect(AppInfo.build(in: bundle) == "0")
         #expect(AppInfo.gitSHA(in: bundle) == "unknown")
+        #expect(AppInfo.displayVersion(in: bundle) == "0.0.0")
     }
 }
 

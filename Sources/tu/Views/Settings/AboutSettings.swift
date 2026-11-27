@@ -13,7 +13,7 @@ struct AboutSettings: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("tu")
                             .font(.system(size: 21, weight: .semibold))
-                        Text("Version \(AppInfo.version) (\(AppInfo.gitSHA))")
+                        Text("Version \(AppInfo.displayVersion)")
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                     }
