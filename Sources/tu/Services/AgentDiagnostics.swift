@@ -295,6 +295,7 @@ struct AgentDiagnosticsService: Sendable {
         let agent: Agent
         let executableName: String
         let sessionsLocation: URL
+        var additionalSessionsLocations: [URL] = []
     }
 
     private let environment: [String: String]
@@ -322,7 +323,7 @@ struct AgentDiagnosticsService: Sendable {
         await withTaskGroup(of: AgentDiagnosticRow.self) { group in
             for definition in definitions() {
                 group.addTask {
-                    let versionText = await versionText(for: definition.executableName)
+                    let versionText = await versionText(for: definition)
                     return row(for: definition, versionText: versionText)
                 }
             }
@@ -336,21 +337,22 @@ struct AgentDiagnosticsService: Sendable {
     }
 
     private func row(for definition: Definition, versionText: String) -> AgentDiagnosticRow {
-        AgentDiagnosticRow(
+        let locations = [definition.sessionsLocation] + definition.additionalSessionsLocations
+        return AgentDiagnosticRow(
             agent: definition.agent,
             name: definition.agent.displayName,
             versionText: versionText,
-            sessionsLocation: displayPath(definition.sessionsLocation),
-            sessionsExist: fileExists(definition.sessionsLocation.path)
+            sessionsLocation: locations.map(displayPath).joined(separator: "\n"),
+            sessionsExist: locations.contains { fileExists($0.path) }
         )
     }
 
-    private func versionText(for executableName: String) async -> String {
-        switch await commandRunner.probeVersion(toolName: executableName) {
+    private func versionText(for definition: Definition) async -> String {
+        switch await commandRunner.probeVersion(toolName: definition.executableName) {
         case .found(let version):
-            return version
+            return definition.agent == .agy ? "CLI \(version)" : version
         case .installedButBroken:
-            return "Version unavailable"
+            return definition.agent == .agy ? "CLI version unavailable" : "Version unavailable"
         case .notFound:
             return "CLI not found"
         }
@@ -394,7 +396,8 @@ struct AgentDiagnosticsService: Sendable {
             Definition(
                 agent: .agy,
                 executableName: "agy",
-                sessionsLocation: home.appendingPathComponent(".gemini/antigravity-cli/brain")
+                sessionsLocation: home.appendingPathComponent(".gemini/antigravity-cli/brain"),
+                additionalSessionsLocations: [home.appendingPathComponent(".gemini/antigravity/brain")]
             )
         ]
     }
