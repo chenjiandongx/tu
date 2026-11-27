@@ -116,8 +116,8 @@ The badge lives on the Activity tab, above the heatmap.
 ## Install
 
 1. Download the right zip for your Mac from [Releases](https://github.com/chenjiandongx/tu/releases):
-   - **Apple Silicon** (M1/M2/M3/...) → `tu-arm64-vX.Y.Z.zip`
-   - **Intel** → `tu-x86_64-vX.Y.Z.zip`
+   - **Apple Silicon** (M1/M2/M3/...) → `tu-arm64-YYYYMMDD-xxxxxxxx.zip`
+   - **Intel** → `tu-x86_64-YYYYMMDD-xxxxxxxx.zip`
 
 2. Unzip and drag `tu.app` to `/Applications/`.
 
