@@ -221,7 +221,7 @@ extension CacheStore {
 
             filter.bind(to: stmt)
 
-            let prices = PricingEngine.shared.snapshot()
+            let prices = pricing.snapshot()
             var grouped = [String: ProjectUsage]()
             while sqlite3_step(stmt) == SQLITE_ROW {
                 let path = String(cString: sqlite3_column_text(stmt, 0))
@@ -359,7 +359,7 @@ extension CacheStore {
 
             filter.bind(to: stmt)
 
-            let prices = PricingEngine.shared.snapshot()
+            let prices = pricing.snapshot()
             var result = [ModelUsage]()
             while sqlite3_step(stmt) == SQLITE_ROW {
                 result.append(modelUsageRow(stmt, modelCol: 0, sumsCol: 1, prices: prices))
@@ -392,7 +392,7 @@ extension CacheStore {
 
             filter.bind(to: stmt)
 
-            let prices = PricingEngine.shared.snapshot()
+            let prices = pricing.snapshot()
             var result: [Agent: [ModelUsage]] = [:]
             while sqlite3_step(stmt) == SQLITE_ROW {
                 let agentName = String(cString: sqlite3_column_text(stmt, 0))
@@ -432,7 +432,7 @@ extension CacheStore {
 
             filter.bind(to: stmt)
 
-            let prices = PricingEngine.shared.snapshot()
+            let prices = pricing.snapshot()
             var result = [String: [ModelUsage]]()
             while sqlite3_step(stmt) == SQLITE_ROW {
                 let date = String(cString: sqlite3_column_text(stmt, 0))
@@ -480,7 +480,7 @@ extension CacheStore {
                 sqlite3_bind_text(stmt, 2, agent.rawValue, -1, sqliteTransient)
             }
 
-            let prices = PricingEngine.shared.snapshot()
+            let prices = pricing.snapshot()
             var hourlyMap = [Int: (input: Int, output: Int, cacheCreate: Int, cacheRead: Int, requests: Int, cost: Double)]()
 
             while sqlite3_step(stmt) == SQLITE_ROW {

@@ -56,7 +56,7 @@ extension CacheStore {
 
         // model column is normalized_model, already normalized — skip per-row
         // lock + normalize inside the loop.
-        let prices = PricingEngine.shared.snapshot()
+        let prices = pricing.snapshot()
         var result = [String: [Agent: Double]]()
         while sqlite3_step(stmt) == SQLITE_ROW {
             let date = String(cString: sqlite3_column_text(stmt, 0))

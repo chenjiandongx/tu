@@ -21,7 +21,7 @@ extension CacheStore {
             sqlite3_bind_text(stmt, 1, projectPath, -1, sqliteTransient)
             filter.bind(to: stmt, startingAt: 2)
 
-            let prices = PricingEngine.shared.snapshot()
+            let prices = pricing.snapshot()
             var grouped = [SessionKey: SessionPartial]()
             while sqlite3_step(stmt) == SQLITE_ROW {
                 guard let row = decodeSessionRow(stmt, prices: prices) else { continue }

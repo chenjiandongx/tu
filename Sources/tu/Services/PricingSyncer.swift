@@ -22,10 +22,12 @@ actor PricingSyncer {
     private static let endpoint = URL(string: "https://openrouter.ai/api/v1/models")!
     private let apiClient: APIClient
     private let store: PricingStore
+    private let engine: PricingEngine
 
-    init(apiClient: APIClient = APIClient(), store: PricingStore = .shared) {
+    init(apiClient: APIClient = APIClient(), store: PricingStore = .shared, engine: PricingEngine = .shared) {
         self.apiClient = apiClient
         self.store = store
+        self.engine = engine
     }
 
     // Returns nil when OpenRouter returned byte-identical pricing (no disk
@@ -50,11 +52,11 @@ actor PricingSyncer {
 
         // Short-circuit when OpenRouter returned byte-identical pricing. Skips
         // disk write, in-memory reload, and (via the caller) cache invalidation.
-        if PricingEngine.shared.matches(table) { return nil }
+        if engine.matches(table) { return nil }
 
         // Save before reload: if save throws, neither disk nor memory changed.
         try await store.save(table)
-        PricingEngine.shared.reload(table)
+        engine.reload(table)
         return Date()
     }
 

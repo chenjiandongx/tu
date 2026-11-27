@@ -9,6 +9,7 @@ let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 /// Thread-safe SQLite wrapper. Schema is FNV-1a hashed, so any schema change triggers a wipe-and-rebuild on next launch.
 final class CacheStore: @unchecked Sendable {
     let db: OpaquePointer?
+    let pricing: PricingEngine
     let queue = DispatchQueue(label: "com.tu.cachestore")
 
     static let logger = Logger(subsystem: "com.tu.app", category: "CacheStore")
@@ -94,7 +95,8 @@ CREATE INDEX IF NOT EXISTS idx_session_meta_agent ON session_meta (agent);
     // Shared across read paths; LEFT JOINs qualify with `pm.`.
     static let nonSyntheticSessionPredicate = "session_id != ''"
 
-    init(dbPath: String? = nil) {
+    init(dbPath: String? = nil, pricing: PricingEngine = .shared) {
+        self.pricing = pricing
         let path: String
         if let dbPath {
             path = dbPath
