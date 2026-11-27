@@ -41,12 +41,12 @@ extension CacheStore {
         // and the optional WHERE clause keeps the filtered path just as cheap.
         let agentFilter = agent.map { _ in "AND agent = ?" } ?? ""
         let sql = """
-            SELECT date, agent, normalized_model,
+            SELECT date, agent, model,
                    SUM(input_tokens), SUM(output_tokens),
                    SUM(cache_creation_tokens), SUM(cache_read_tokens)
             FROM parsed_messages
-            WHERE normalized_model != '' \(agentFilter)
-            GROUP BY date, agent, normalized_model
+            WHERE model != '' \(agentFilter)
+            GROUP BY date, agent, model
             """
         guard let stmt = prepare(sql) else { return [:] }
         defer { sqlite3_finalize(stmt) }
@@ -54,8 +54,7 @@ extension CacheStore {
             sqlite3_bind_text(stmt, 1, agent.rawValue, -1, sqliteTransient)
         }
 
-        // model column is normalized_model, already normalized — skip per-row
-        // lock + normalize inside the loop.
+        // Raw identities must be priced before merging display-normalized groups.
         let prices = pricing.snapshot()
         var result = [String: [Agent: Double]]()
         while sqlite3_step(stmt) == SQLITE_ROW {
@@ -63,7 +62,7 @@ extension CacheStore {
             let agentStr = String(cString: sqlite3_column_text(stmt, 1))
             guard let agentValue = Agent(rawValue: agentStr) else { continue }
             let model = String(cString: sqlite3_column_text(stmt, 2))
-            guard let p = prices[model] else { continue }
+            guard let p = PricingEngine.lookup(model, in: prices) else { continue }
             let input = Int(sqlite3_column_int64(stmt, 3))
             let output = Int(sqlite3_column_int64(stmt, 4))
             let cacheCreate = Int(sqlite3_column_int64(stmt, 5))

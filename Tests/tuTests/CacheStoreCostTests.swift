@@ -62,3 +62,26 @@ private func costMessage(id: String, model: String = "alias", date: String = "20
     #expect(first.modelUsage(agent: .claudeCode, dateRange: ("2026-06-05", "2026-06-05")).first?.costUSD == 78)
     #expect(second.modelUsage(agent: .claudeCode, dateRange: nil).first?.costUSD == 0)
 }
+
+@Test func testCachedRawIdentitiesPriceBeforeNormalizedGroupsMerge() throws {
+    let engine = PricingEngine(table: [
+        "one/model-20260101": cacheRates,
+        "two/model-20260102": ModelPricing(input: 2, output: 4, cacheCreation: 6, cacheRead: 8)
+    ])
+    let cache = CacheStore(dbPath: ":memory:", pricing: engine)
+    cache.insertMessages([
+        costMessage(id: "first", model: "one/model-20260101"),
+        costMessage(id: "second", model: "two/model-20260102")
+    ])
+    cache.rebuildAggregates(agent: .claudeCode)
+    let models = cache.modelUsage(agent: .claudeCode, dateRange: nil)
+    #expect(models.count == 1 && models.first?.model == "model")
+    #expect(models.first?.isPriced == true && models.first?.costUSD == 234)
+    #expect(cache.dailyUsageWithBreakdown()["2026-06-05"]?.costUSD == 234)
+    #expect(cache.projectUsage(agent: .claudeCode, dateRange: nil).first?.costUSD == 234)
+    #expect(cache.sessionUsage(agent: .claudeCode, dateRange: nil, projectPath: "/project").first?.costUSD == 234)
+    #expect(cache.modelUsageByAgent(date: "2026-06-05", agent: nil)[.claudeCode]?.first?.costUSD == 234)
+    #expect(cache.modelDailyUsage(agent: .claudeCode, dateRange: nil)["2026-06-05"]?.first?.costUSD == 234)
+    #expect(cache.hourlyUsage(date: "2026-06-05", agent: .claudeCode).first?.costUSD == 234)
+    #expect(engine.pricing(for: "model") == nil)
+}

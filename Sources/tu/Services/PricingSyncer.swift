@@ -77,25 +77,23 @@ actor PricingSyncer {
     }
 
     // Mirrors scripts/sync_pricing.py. Filter on positive input/output,
-    // normalize id via PricingEngine.normalize, dedupe first-wins. Must
-    // byte-match the bundled file's normalization.
+    // retain exact catalog identities and reject conflicting duplicate IDs.
+    // Qualified/date variants must survive until ambiguity-aware resolution.
     private static func buildTable(from models: [Model]) -> [String: ModelPricing] {
-        var result = [String: ModelPricing]()
+        var entries: [(String, ModelPricing)] = []
         for m in models {
             guard let p = m.pricing,
                   let input = Double(p.prompt ?? ""),
                   let output = Double(p.completion ?? ""),
                   input > 0, output > 0
             else { continue }
-            let norm = PricingEngine.normalize(m.id)
-            if result[norm] != nil { continue }
-            result[norm] = ModelPricing(
+            entries.append((m.id, ModelPricing(
                 input: input,
                 output: output,
                 cacheCreation: Double(p.inputCacheWrite ?? "0") ?? 0,
                 cacheRead: Double(p.inputCacheRead ?? "0") ?? 0
-            )
+            )))
         }
-        return result
+        return PricingEngine.canonicalCatalog(entries)
     }
 }

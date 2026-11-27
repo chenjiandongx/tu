@@ -13,7 +13,7 @@ extension CacheStore {
             var sql = Self.sessionUsageBaseSQL
             let filter = agentDateRangeFilter(agent: agent, dateRange: dateRange, alias: "pm.")
             sql += filter.fragment
-            sql += " GROUP BY pm.session_id, pm.agent, pm.project_path, pm.normalized_model"
+            sql += " GROUP BY pm.session_id, pm.agent, pm.project_path, pm.model"
 
             guard let stmt = prepare(sql) else { return [] }
             defer { sqlite3_finalize(stmt) }
@@ -39,7 +39,7 @@ extension CacheStore {
         }
     }
 
-    // GROUP BY includes normalized_model so each row carries a single model,
+    // GROUP BY includes model so each row carries a single model,
     // letting per-row cost be computed via PricingEngine before Swift merges
     // rows that share (session_id, agent, project_path) across models.
     // Qualify every column with `pm.` because the LEFT JOIN with session_meta
@@ -53,7 +53,7 @@ extension CacheStore {
                SUM(pm.input_tokens), SUM(pm.output_tokens),
                SUM(pm.cache_creation_tokens), SUM(pm.cache_read_tokens),
                COUNT(*),
-               pm.normalized_model,
+               pm.model,
                sm.title
         FROM parsed_messages pm
         LEFT JOIN session_meta sm
@@ -77,11 +77,11 @@ extension CacheStore {
         let titleText = sqlite3_column_text(stmt, 12).map { String(cString: $0) }
         let title = (titleText?.isEmpty ?? true) ? nil : titleText
 
-        let normalizedModel = String(cString: modelPtr)
+        let rawModel = String(cString: modelPtr)
         let inputTokens = Int(sqlite3_column_int64(stmt, 6))
         let cacheCreationTokens = Int(sqlite3_column_int64(stmt, 8))
         let cacheReadTokens = Int(sqlite3_column_int64(stmt, 9))
-        let cost = prices[normalizedModel]?.cost(
+        let cost = PricingEngine.lookup(rawModel, in: prices)?.cost(
             input: inputTokens,
             output: Int(sqlite3_column_int64(stmt, 7)),
             cacheCreation: cacheCreationTokens,
@@ -100,7 +100,7 @@ extension CacheStore {
             cacheCreationTokens: cacheCreationTokens,
             cacheReadTokens: cacheReadTokens,
             requestCount: Int(sqlite3_column_int64(stmt, 10)),
-            model: String(cString: modelPtr),
+            model: PricingEngine.normalize(String(cString: modelPtr)),
             title: title,
             cost: cost
         )

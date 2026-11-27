@@ -35,7 +35,7 @@ struct PricingEngineTests {
         let engine = PricingEngine(table: ["model": ruleRates], aliases: ["vendor/ALIAS-latest": "vendor/MODEL"])
         #expect(engine.pricing(for: "ALIAS") == ruleRates)
         #expect(engine.snapshot()["alias"] == ruleRates)
-        #expect(engine.matches(["vendor/MODEL-latest": ruleRates]))
+        #expect(engine.matches(["MODEL": ruleRates]))
         engine.reload(["model": otherRates])
         #expect(engine.pricing(for: "alias") == otherRates)
         #expect(engine.snapshot()["alias"] == otherRates)
@@ -94,6 +94,30 @@ struct PricingEngineTests {
             variants: [PricingVariant(prefix: "family-", suffixes: ["high"])]
         )
         #expect(engine.pricing(for: "family-model-high") == otherRates)
+    }
+
+    @Test func exactIdentitiesSurviveConflictingNormalizedCandidates() {
+        let first = ["one/model-20260101": ruleRates, "two/model-20260102": otherRates]
+        let second = ["two/model-20260102": otherRates, "one/model-20260101": ruleRates]
+        let engine = PricingEngine(table: first)
+        #expect(engine.pricing(for: "one/MODEL-20260101") == ruleRates)
+        #expect(engine.pricing(for: "two/model-20260102") == otherRates)
+        #expect(engine.pricing(for: "model") == nil)
+        #expect(engine.matches(second))
+        let original = engine.catalogSnapshot()
+        engine.reload(original)
+        #expect(engine.catalogSnapshot() == first)
+        #expect(engine.pricing(for: "model") == nil)
+        engine.reload(["one/model": ruleRates, "two/model": ruleRates])
+        #expect(engine.pricing(for: "model") == ruleRates)
+    }
+
+    @Test func automaticNamesDoNotChainOrCrossPricingTiers() {
+        let engine = PricingEngine(table: ["vendor-multi-name": ruleRates, "model:batch": ruleRates])
+        #expect(engine.pricing(for: "multi-name") == ruleRates)
+        #expect(engine.pricing(for: "name") == nil)
+        #expect(engine.pricing(for: "model") == nil)
+        #expect(engine.pricing(for: "model:batch") == ruleRates)
     }
 
     @Test func instancesDoNotShareTablesOrAliases() {

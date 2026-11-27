@@ -28,13 +28,13 @@ struct PricingSyncerTests {
             #expect(date != nil)
             #expect(date! <= Date())
 
-            // File written with expected keys (normalized — no provider prefix).
+            // Persist exact catalog IDs so colliding providers remain distinguishable.
             let loaded = store.load()
             #expect(loaded != nil)
-            #expect(loaded?["model"]?.input == 3)
-            #expect(loaded?["model"]?.output == 15)
-            #expect(loaded?["second-model"]?.input == 2)
-            #expect(loaded?["should-be-skipped"] == nil)
+            #expect(loaded?["vendor/model"]?.input == 3)
+            #expect(loaded?["vendor/model"]?.output == 15)
+            #expect(loaded?["vendor/second-model"]?.input == 2)
+            #expect(loaded?["zero-pricing/should-be-skipped"] == nil)
 
             // Successful sync must update the same engine used by cost readers.
             #expect(engine.pricing(for: "model")?.input == 3)
@@ -142,7 +142,33 @@ struct PricingSyncerTests {
             _ = try await (first, second)
 
             #expect(engine.pricing(for: "model")?.input == 3)
-            #expect(store.load()?["model"]?.input == 3)
+            #expect(store.load()?["vendor/model"]?.input == 3)
+        }
+    }
+
+    @Test func refreshPreservesExactIdentitiesAndRejectsConflictingDuplicates() async throws {
+        try await withTestSerializer {
+            let (dir, store) = try makeIsolatedStore()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let engine = PricingEngine(table: [:])
+            let fixture = """
+            {"data": [
+                {"id": "one/model-20260101", "pricing": {"prompt": "1", "completion": "2"}},
+                {"id": "two/model-20260102", "pricing": {"prompt": "3", "completion": "4"}},
+                {"id": "vendor/conflict", "pricing": {"prompt": "1", "completion": "2"}},
+                {"id": "VENDOR/CONFLICT", "pricing": {"prompt": "3", "completion": "4"}}
+            ]}
+            """
+            MockURLProtocol.handler = { request in
+                (Data(fixture.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+            }
+            let syncer = PricingSyncer(apiClient: APIClient(session: makeStubbedSession()), store: store, engine: engine)
+            _ = try await syncer.refresh()
+            #expect(store.load()?.count == 2)
+            #expect(engine.pricing(for: "one/model-20260101")?.input == 1)
+            #expect(engine.pricing(for: "two/model-20260102")?.input == 3)
+            #expect(engine.pricing(for: "model") == nil)
+            #expect(engine.pricing(for: "vendor/conflict") == nil)
         }
     }
 
