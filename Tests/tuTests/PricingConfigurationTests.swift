@@ -35,4 +35,21 @@ struct PricingConfigurationTests {
             #expect(snapshot[key] == expected, "Snapshot failed for \(alias)")
         }
     }
+    @Test func everyConfiguredFamilyAutomaticallyCoversFutureCatalogModels() throws {
+        let variants = PricingEngine.loadBundledVariants()
+        try #require(!variants.isEmpty)
+        #expect(Set(variants.map(\.prefix)).count == variants.count)
+        let rate = ModelPricing(input: 1, output: 2, cacheCreation: 3, cacheRead: 4)
+        for rule in variants {
+            #expect(!rule.prefix.isEmpty && rule.prefix == rule.prefix.lowercased())
+            #expect(!rule.suffixes.isEmpty && Set(rule.suffixes).count == rule.suffixes.count)
+            let base = rule.prefix + "future-fixture"
+            let engine = PricingEngine(table: [base: rate], variants: [rule])
+            for suffix in rule.suffixes {
+                #expect(!suffix.isEmpty && suffix == suffix.lowercased() && !suffix.contains(":"))
+                #expect(engine.pricing(for: base + "-" + suffix) == rate)
+                #expect(engine.snapshot()[base + "-" + suffix] == rate)
+            }
+        }
+    }
 }

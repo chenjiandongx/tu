@@ -18,6 +18,11 @@ struct ModelPricing: Codable, Sendable, Equatable {
     }
 }
 
+struct PricingVariant: Codable, Sendable {
+    let prefix: String
+    let suffixes: [String]
+}
+
 /// Maps normalized model name → per-token rates. `normalize()` collapses aliases like `claude-3-opus-20240229` → `claude-3-opus`.
 final class PricingEngine: Sendable {
     static let shared = PricingEngine()
@@ -31,15 +36,20 @@ final class PricingEngine: Sendable {
     // Support override (per-key, override wins), so hand-adding one alias
     // never drops the built-ins.
     private let aliases: [String: String]
+    private let variants: [PricingVariant]
 
     convenience init(store: PricingStore = .shared) {
         let aliases = Self.loadBundledAliases().merging(store.loadAliases() ?? [:]) { _, new in new }
         self.init(table: store.load() ?? Self.loadBundled(), aliases: aliases)
     }
 
-    init(table: [String: ModelPricing], aliases: [String: String] = [:]) {
+    init(
+        table: [String: ModelPricing], aliases: [String: String] = [:],
+        variants: [PricingVariant] = PricingEngine.loadBundledVariants()
+    ) {
         self.aliases = aliases
-        state.withLock { $0 = Self.normalizeTable(table, aliases: aliases) }
+        self.variants = variants
+        state.withLock { $0 = Self.normalizeTable(table, aliases: aliases, variants: variants) }
     }
 
     // Collapses variant strings (prefix/-YYYYMMDD/-latest) to one pricing key.
@@ -74,14 +84,14 @@ final class PricingEngine: Sendable {
     // key in `state` is normalized" holds regardless of source (syncer-saved,
     // hand-edited App Support file, or bundled).
     func reload(_ table: [String: ModelPricing]) {
-        let normalized = Self.normalizeTable(table, aliases: aliases)
+        let normalized = Self.normalizeTable(table, aliases: aliases, variants: variants)
         state.withLock { $0 = normalized }
     }
 
     // True if `reload(table)` would leave state unchanged. Normalizes inside
     // so callers can pass raw (pre-normalized) tables; single lock acquire.
     internal func matches(_ table: [String: ModelPricing]) -> Bool {
-        state.withLock { $0 == Self.normalizeTable(table, aliases: aliases) }
+        state.withLock { $0 == Self.normalizeTable(table, aliases: aliases, variants: variants) }
     }
 
     // Internal so tests can restore the process-global PricingEngine.shared
@@ -104,17 +114,38 @@ final class PricingEngine: Sendable {
         return entries
     }
 
+    internal static func loadBundledVariants() -> [PricingVariant] {
+        let url = Bundle.module.url(forResource: "PricingVariants", withExtension: "json")
+            ?? Bundle.main.url(forResource: "PricingVariants", withExtension: "json")
+        guard let url, let data = try? Data(contentsOf: url),
+              let entries = try? JSONDecoder().decode([PricingVariant].self, from: data)
+        else { return [] }
+        return entries
+    }
+
     // Inject after normalization so both snapshot() and pricing(for:) resolve
     // bare log names; alias keys and targets are normalized too, keeping
     // hand-edited alias files forgiving. A real table entry always wins over
     // an alias, and injection is symmetric on both sides of `matches`.
-    private static func normalizeTable(_ raw: [String: ModelPricing], aliases: [String: String]) -> [String: ModelPricing] {
+    private static func normalizeTable(
+        _ raw: [String: ModelPricing], aliases: [String: String], variants: [PricingVariant]
+    ) -> [String: ModelPricing] {
         var result = [String: ModelPricing]()
         for (k, v) in raw { result[normalize(k)] = v }
+        let catalog = result
         for (alias, target) in aliases {
             let key = normalize(alias)
             guard result[key] == nil, let pricing = result[normalize(target)] else { continue }
             result[key] = pricing
+        }
+        for rule in variants where !rule.prefix.isEmpty {
+            for (base, rate) in catalog where base.hasPrefix(rule.prefix) && !base.contains(":") && !base.contains("/") {
+                guard !rule.suffixes.contains(where: { base.hasSuffix("-" + $0) }) else { continue }
+                for suffix in rule.suffixes where !suffix.isEmpty {
+                    let key = base + "-" + suffix
+                    if result[key] == nil { result[key] = rate }
+                }
+            }
         }
         mergeDerivedSuffixes(into: &result)
         return result

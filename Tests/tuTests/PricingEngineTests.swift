@@ -67,6 +67,35 @@ struct PricingEngineTests {
         #expect(engine.pricing(for: suffix) == otherRates)
     }
 
+    @Test(arguments: ["future-one", "future-two"])
+    func configuredFamilyVariantsFollowCatalogBases(base: String) {
+        let rule = PricingVariant(prefix: "family-", suffixes: ["low", "high"])
+        let model = "family-" + base
+        let engine = PricingEngine(table: [model: ruleRates], variants: [rule])
+        for suffix in rule.suffixes {
+            #expect(engine.pricing(for: model + "-" + suffix) == ruleRates)
+            #expect(engine.snapshot()[model + "-" + suffix] == ruleRates)
+        }
+        #expect(engine.pricing(for: model + "-unknown") == nil)
+        #expect(engine.pricing(for: "other-" + base + "-high") == nil)
+        engine.reload([model: otherRates, model + "-high": ruleRates, model + ":batch": ruleRates])
+        #expect(engine.pricing(for: model + "-high") == ruleRates)
+        #expect(engine.pricing(for: model + "-low") == otherRates)
+        #expect(engine.pricing(for: model + ":batch-high") == nil)
+        #expect(engine.pricing(for: model + "-high-low") == nil)
+        engine.reload([:])
+        #expect(engine.pricing(for: model + "-high") == nil)
+    }
+
+    @Test func explicitAliasesOverrideGeneratedVariants() {
+        let engine = PricingEngine(
+            table: ["family-model": ruleRates, "override": otherRates],
+            aliases: ["family-model-high": "override"],
+            variants: [PricingVariant(prefix: "family-", suffixes: ["high"])]
+        )
+        #expect(engine.pricing(for: "family-model-high") == otherRates)
+    }
+
     @Test func instancesDoNotShareTablesOrAliases() {
         let first = PricingEngine(table: ["model": ruleRates], aliases: ["alias": "model"])
         let second = PricingEngine(table: ["model": otherRates])

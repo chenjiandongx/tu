@@ -19,7 +19,8 @@ let package = Package(
                 .copy("Resources/Icons"),
                 .copy("Resources/ModelNameRules.json"),
                 .copy("Resources/Pricing.json"),
-                .copy("Resources/PricingAliases.json")
+                .copy("Resources/PricingAliases.json"),
+                .copy("Resources/PricingVariants.json")
             ]
         ),
         .testTarget(
