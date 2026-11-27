@@ -97,7 +97,7 @@ func testEngineFallsBackToBundledCatalogWhenLocalTableIsUnavailable(corrupt: Boo
     #expect(engine.matches(PricingEngine.loadBundled()))
 }
 
-@Test func testEngineLocalTableReplacesBundledCatalogUntilRefreshed() async throws {
+@Test func testEngineLocalTableOverridesRatesAndKeepsBundledOnlyModels() async throws {
     let dir = makeTempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
     let store = PricingStore(url: dir.appendingPathComponent("pricing.json"), aliasesURL: dir.appendingPathComponent("aliases.json"))
@@ -106,7 +106,7 @@ func testEngineFallsBackToBundledCatalogWhenLocalTableIsUnavailable(corrupt: Boo
     let engine = PricingEngine(store: store)
     let bundledKey = try #require(PricingEngine.loadBundled().keys.sorted().first)
     #expect(engine.pricing(for: "fixture-model") == rate)
-    #expect(engine.pricing(for: bundledKey) == nil)
+    #expect(engine.pricing(for: bundledKey) != nil)
     engine.reload(PricingEngine.loadBundled())
     #expect(engine.pricing(for: bundledKey) != nil)
     #expect(engine.pricing(for: "fixture-model") == nil)
@@ -118,7 +118,8 @@ func testEngineFallsBackToBundledCatalogWhenLocalTableIsUnavailable(corrupt: Boo
     let aliasURL = dir.appendingPathComponent("aliases.json")
     let store = PricingStore(url: dir.appendingPathComponent("pricing.json"), aliasesURL: aliasURL)
     let aliases = PricingEngine.loadBundledAliases()
-    let overridden = try #require(aliases.keys.sorted().first)
+    let bundled = PricingEngine.loadBundled()
+    let overridden = try #require(aliases.keys.sorted().first { bundled[PricingEngine.normalize($0)] == nil })
     let overrideRate = ModelPricing(input: 99, output: 98, cacheCreation: 97, cacheRead: 96)
     var catalog = PricingEngine.loadBundled().filter { PricingEngine.normalize($0.key) != PricingEngine.normalize(overridden) }
     catalog["fixture-target"] = overrideRate

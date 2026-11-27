@@ -120,6 +120,21 @@ struct PricingEngineTests {
         #expect(engine.pricing(for: "model:batch") == ruleRates)
     }
 
+    @Test func bundledFallbackFillsOnlyMissingModelGroupsAcrossReloads() {
+        let fallback = ["model": ruleRates, "bundled-only": ruleRates]
+        let engine = PricingEngine(table: ["vendor/model": otherRates], fallback: fallback)
+        #expect(engine.pricing(for: "vendor/model") == otherRates)
+        #expect(engine.pricing(for: "model") == otherRates)
+        #expect(engine.pricing(for: "bundled-only") == ruleRates)
+        #expect(engine.matches(["vendor/model": otherRates]))
+        engine.reload(["one/model": ruleRates, "two/model": otherRates])
+        #expect(engine.pricing(for: "model") == nil)
+        #expect(engine.pricing(for: "bundled-only") == ruleRates)
+        engine.reload([:])
+        #expect(engine.pricing(for: "model") == ruleRates)
+        #expect(engine.matches([:]))
+    }
+
     @Test func instancesDoNotShareTablesOrAliases() {
         let first = PricingEngine(table: ["model": ruleRates], aliases: ["alias": "model"])
         let second = PricingEngine(table: ["model": otherRates])

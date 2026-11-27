@@ -10,7 +10,7 @@ struct PricingSyncerTests {
         try await withTestSerializer {
             let (dir, store) = try makeIsolatedStore()
             defer { try? FileManager.default.removeItem(at: dir) }
-            let engine = PricingEngine(table: [:])
+            let engine = PricingEngine(table: [:], fallback: ["bundled-only": ModelPricing(input: 7, output: 8, cacheCreation: 0, cacheRead: 0)])
             let fixture = """
             {"data": [
                 {"id": "vendor/model", "pricing": {"prompt": "3", "completion": "15", "input_cache_write": "3.75", "input_cache_read": "0.3"}},
@@ -96,7 +96,7 @@ struct PricingSyncerTests {
         try await withTestSerializer {
             let (dir, store) = try makeIsolatedStore()
             defer { try? FileManager.default.removeItem(at: dir) }
-            let engine = PricingEngine(table: [:])
+            let engine = PricingEngine(table: [:], fallback: ["bundled-only": ModelPricing(input: 7, output: 8, cacheCreation: 0, cacheRead: 0)])
             let fixture = """
             {"data": [
                 {"id": "vendor/model", "pricing": {"prompt": "3", "completion": "15", "input_cache_write": "3.75", "input_cache_read": "0.3"}}
@@ -114,6 +114,7 @@ struct PricingSyncerTests {
             // Second call: state now matches fixture → short-circuit.
             let second = try await syncer.refresh()
             #expect(second == nil)
+            #expect(engine.pricing(for: "bundled-only")?.input == 7)
         }
     }
 

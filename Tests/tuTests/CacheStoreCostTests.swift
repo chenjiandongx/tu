@@ -85,3 +85,16 @@ private func costMessage(id: String, model: String = "alias", date: String = "20
     #expect(cache.hourlyUsage(date: "2026-06-05", agent: .claudeCode).first?.costUSD == 234)
     #expect(engine.pricing(for: "model") == nil)
 }
+
+@Test func testFutureFamilyPricesReachCachedRowsWithoutReparse() {
+    let rule = PricingVariant(prefix: "family-", suffixes: ["low", "high"])
+    let engine = PricingEngine(table: [:], variants: [rule])
+    let cache = CacheStore(dbPath: ":memory:", pricing: engine)
+    cache.insertMessages([costMessage(id: "future", model: "family-next-high")])
+    cache.rebuildAggregates(agent: .claudeCode)
+    #expect(cache.modelUsage(agent: .claudeCode, dateRange: nil).first?.isPriced == false)
+    engine.reload(["family-next": cacheRates])
+    #expect(cache.modelUsage(agent: .claudeCode, dateRange: nil).first?.costUSD == 78)
+    #expect(cache.dailyUsageWithBreakdown()["2026-06-05"]?.costUSD == 78)
+    #expect(cache.sessionUsage(agent: .claudeCode, dateRange: nil, projectPath: "/project").first?.costUSD == 78)
+}

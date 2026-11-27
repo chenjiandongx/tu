@@ -41,20 +41,22 @@ final class PricingEngine: Sendable {
     // never drops the built-ins.
     private let aliases: [String: String]
     private let variants: [PricingVariant]
+    private let fallback: [String: ModelPricing]
 
     convenience init(store: PricingStore = .shared) {
         let aliases = Self.loadBundledAliases().merging(store.loadAliases() ?? [:]) { _, new in new }
-        self.init(table: store.load() ?? Self.loadBundled(), aliases: aliases)
+        self.init(table: store.load() ?? [:], aliases: aliases, fallback: Self.loadBundled())
     }
 
     init(
         table: [String: ModelPricing], aliases: [String: String] = [:],
-        variants: [PricingVariant] = PricingEngine.loadBundledVariants()
+        variants: [PricingVariant] = PricingEngine.loadBundledVariants(), fallback: [String: ModelPricing] = [:]
     ) {
         self.aliases = aliases
         self.variants = variants
+        self.fallback = fallback
         state.withLock {
-            $0 = State(catalog: table, prices: Self.normalizeTable(table, aliases: aliases, variants: variants))
+            $0 = State(catalog: table, prices: Self.normalizeTable(Self.overlay(table, on: fallback), aliases: aliases, variants: variants))
         }
     }
 
@@ -97,14 +99,14 @@ final class PricingEngine: Sendable {
 
     // Build exact and derived lookups together before atomically replacing state.
     func reload(_ table: [String: ModelPricing]) {
-        let normalized = Self.normalizeTable(table, aliases: aliases, variants: variants)
+        let normalized = Self.normalizeTable(Self.overlay(table, on: fallback), aliases: aliases, variants: variants)
         state.withLock { $0 = State(catalog: table, prices: normalized) }
     }
 
     // True if `reload(table)` would leave state unchanged. Normalizes inside
     // so callers can pass raw (pre-normalized) tables; single lock acquire.
     internal func matches(_ table: [String: ModelPricing]) -> Bool {
-        state.withLock { $0.prices == Self.normalizeTable(table, aliases: aliases, variants: variants) }
+        state.withLock { $0.prices == Self.normalizeTable(Self.overlay(table, on: fallback), aliases: aliases, variants: variants) }
     }
 
     // Internal so tests can restore the process-global PricingEngine.shared
@@ -134,6 +136,14 @@ final class PricingEngine: Sendable {
               let entries = try? JSONDecoder().decode([PricingVariant].self, from: data)
         else { return [] }
         return entries
+    }
+
+    // Saved catalogs can use legacy bare keys while refreshed catalogs use
+    // qualified IDs. A local identity replaces its bundled normalized group so
+    // a stale bare fallback cannot override fresh qualified rates or ambiguity.
+    private static func overlay(_ table: [String: ModelPricing], on fallback: [String: ModelPricing]) -> [String: ModelPricing] {
+        let localNames = Set(table.keys.map(normalize))
+        return fallback.filter { !localNames.contains(normalize($0.key)) }.merging(table) { _, local in local }
     }
 
     // Exact catalog identities win. Automatic names require agreement on all
