@@ -32,11 +32,14 @@ final class PricingEngine: Sendable {
     // never drops the built-ins.
     private let aliases: [String: String]
 
-    private init() {
-        let store = PricingStore.shared
+    convenience init(store: PricingStore = .shared) {
         let aliases = Self.loadBundledAliases().merging(store.loadAliases() ?? [:]) { _, new in new }
+        self.init(table: store.load() ?? Self.loadBundled(), aliases: aliases)
+    }
+
+    init(table: [String: ModelPricing], aliases: [String: String] = [:]) {
         self.aliases = aliases
-        state.withLock { $0 = Self.normalizeTable(store.load() ?? Self.loadBundled(), aliases: aliases) }
+        state.withLock { $0 = Self.normalizeTable(table, aliases: aliases) }
     }
 
     // Collapses variant strings (prefix/-YYYYMMDD/-latest) to one pricing key.
@@ -92,7 +95,7 @@ final class PricingEngine: Sendable {
         return entries
     }
 
-    private static func loadBundledAliases() -> [String: String] {
+    internal static func loadBundledAliases() -> [String: String] {
         let url = Bundle.module.url(forResource: "PricingAliases", withExtension: "json")
             ?? Bundle.main.url(forResource: "PricingAliases", withExtension: "json")
         guard let url, let data = try? Data(contentsOf: url),
