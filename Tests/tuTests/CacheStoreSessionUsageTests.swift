@@ -20,7 +20,7 @@ private func makeMessage(
     outputTokens: Int = 0,
     cacheCreationTokens: Int = 0,
     cacheReadTokens: Int = 0,
-    model: String = "claude-sonnet-4",
+    model: String = "claude-sonnet-4.5",
     timestamp: Double
 ) -> AssistantMessage {
     AssistantMessage(
@@ -168,7 +168,7 @@ private func makeMessage(
 
         let sessions = cache.sessionUsage(agent: nil, dateRange: nil, projectPath: "/alpha")
         #expect(sessions.count == 1)
-        // claude-sonnet-4 rates (Pricing.json): input=3e-6, output=1.5e-5.
+        // claude-sonnet-4.5 rates (Pricing.json): input=3e-6, output=1.5e-5.
         // expected = 1000 * 3e-6 + 100 * 1.5e-5 = 0.003 + 0.0015 = 0.0045 USD.
         #expect(abs(sessions[0].costUSD - 0.0045) < 1e-9)
     }

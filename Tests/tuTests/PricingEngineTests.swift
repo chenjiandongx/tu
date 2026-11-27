@@ -32,7 +32,7 @@ struct PricingEngineTests {
 
     @Test func testKnownModelPricing() async {
         await withTestSerializer {
-            let p = PricingEngine.shared.pricing(for: "claude-sonnet-4")
+            let p = PricingEngine.shared.pricing(for: "claude-sonnet-4.5")
             #expect(p != nil)
             #expect(p!.input > 0)
             #expect(p!.output > p!.input)
@@ -51,10 +51,10 @@ struct PricingEngineTests {
             let cost = PricingEngine.shared.cost(
                 input: 1_000_000, output: 1_000_000,
                 cacheCreation: 0, cacheRead: 0,
-                model: "claude-sonnet-4"
+                model: "claude-sonnet-4.5"
             )
             #expect(cost > 0)
-            let p = PricingEngine.shared.pricing(for: "claude-sonnet-4")!
+            let p = PricingEngine.shared.pricing(for: "claude-sonnet-4.5")!
             let expected = 1_000_000.0 * (p.input + p.output)
             #expect(abs(cost - expected) < 0.0001)
         }
@@ -80,7 +80,7 @@ struct PricingEngineTests {
             engine.reload(["totally-fake-model-xyz": ModelPricing(input: 1, output: 2, cacheCreation: 0, cacheRead: 0)])
             #expect(engine.pricing(for: "totally-fake-model-xyz")?.input == 1)
             // Reload fully replaces; bundled keys no longer resolve.
-            #expect(engine.pricing(for: "claude-sonnet-4") == nil)
+            #expect(engine.pricing(for: "claude-sonnet-4.5") == nil)
         }
     }
 
@@ -165,11 +165,10 @@ struct PricingEngineTests {
             let bundled = PricingEngine.loadBundled()
             defer { engine.reload(bundled) }
 
-            // Official rates: $2/M in, $10/M out, $0.20/M cache-read.
-            // The bare k3.1-pro log name resolves via the derived-suffix path.
+            // OpenRouter moonshotai/kimi-k3.1-pro rates; bare k3.1-pro resolves via derived-suffix.
             let rates = engine.pricing(for: "kimi-code/k3.1-pro")
-            #expect(rates?.input == 2e-06)
-            #expect(rates?.output == 1e-05)
+            #expect(rates?.input == 2.403e-07)
+            #expect(rates?.output == 8.4023e-06)
             #expect(rates?.cacheRead == 2e-07)
         }
     }

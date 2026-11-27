@@ -290,17 +290,17 @@ import SQLite3
 
         let claudeMsgs = [
             AssistantMessage(
-                agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/repos/project-a", model: "claude-sonnet-4-20250514",
+                agent: .claudeCode, date: "2026-06-05", hour: 10, sessionId: "s1", projectPath: "/repos/project-a", model: "claude-sonnet-4.5-20250929",
                 inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
                 dedupKey: "pu-d1", filePath: "/f1", timestamp: 0
             ),
             AssistantMessage(
-                agent: .claudeCode, date: "2026-06-05", hour: 14, sessionId: "s2", projectPath: "/repos/project-a", model: "claude-sonnet-4-20250514",
+                agent: .claudeCode, date: "2026-06-05", hour: 14, sessionId: "s2", projectPath: "/repos/project-a", model: "claude-sonnet-4.5-20250929",
                 inputTokens: 50, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0,
                 dedupKey: "pu-d2", filePath: "/f1", timestamp: 0
             ),
             AssistantMessage(
-                agent: .claudeCode, date: "2026-06-05", hour: 16, sessionId: "s3", projectPath: "/repos/project-b", model: "claude-opus-4-20250514",
+                agent: .claudeCode, date: "2026-06-05", hour: 16, sessionId: "s3", projectPath: "/repos/project-b", model: "claude-opus-4.5-20251101",
                 inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0,
                 dedupKey: "pu-d3", filePath: "/f2", timestamp: 0
             )
@@ -350,17 +350,17 @@ import SQLite3
         // Three dates, two projects, two models
         let msgs = [
             AssistantMessage(
-                agent: .claudeCode, date: "2026-06-01", hour: 10, sessionId: "s1", projectPath: "/p1", model: "claude-sonnet-4-20250514",
+                agent: .claudeCode, date: "2026-06-01", hour: 10, sessionId: "s1", projectPath: "/p1", model: "claude-sonnet-4.5-20250929",
                 inputTokens: 100, outputTokens: 10, cacheCreationTokens: 0, cacheReadTokens: 0,
                 dedupKey: "pdr-d1", filePath: "/f1", timestamp: 0
             ),
             AssistantMessage(
-                agent: .claudeCode, date: "2026-06-05", hour: 11, sessionId: "s2", projectPath: "/p1", model: "claude-opus-4-20250514",
+                agent: .claudeCode, date: "2026-06-05", hour: 11, sessionId: "s2", projectPath: "/p1", model: "claude-opus-4.5-20251101",
                 inputTokens: 200, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0,
                 dedupKey: "pdr-d2", filePath: "/f2", timestamp: 0
             ),
             AssistantMessage(
-                agent: .claudeCode, date: "2026-06-10", hour: 12, sessionId: "s3", projectPath: "/p2", model: "claude-sonnet-4-20250514",
+                agent: .claudeCode, date: "2026-06-10", hour: 12, sessionId: "s3", projectPath: "/p2", model: "claude-sonnet-4.5-20250929",
                 inputTokens: 300, outputTokens: 30, cacheCreationTokens: 0, cacheReadTokens: 0,
                 dedupKey: "pdr-d3", filePath: "/f3", timestamp: 0
             )

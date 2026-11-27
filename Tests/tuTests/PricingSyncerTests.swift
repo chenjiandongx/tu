@@ -88,7 +88,7 @@ struct PricingSyncerTests {
                 Issue.record("wrong error: \(error)")
             }
             // In-memory table untouched.
-            #expect(engine.pricing(for: "claude-sonnet-4") != nil)
+            #expect(engine.pricing(for: "claude-sonnet-4.5") != nil)
             // File not written either.
             #expect(store.load() == nil)
         }
