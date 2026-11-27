@@ -2,12 +2,15 @@ import Foundation
 
 enum PricingError: LocalizedError, Equatable {
     case emptyResult
+    case conflictingIDs
     case nonOKStatus(Int)
 
     var errorDescription: String? {
         switch self {
         case .emptyResult:
             return "OpenRouter returned no usable pricing data"
+        case .conflictingIDs:
+            return "OpenRouter returned conflicting prices for the same model ID"
         case .nonOKStatus(let code):
             return "OpenRouter returned HTTP \(code)"
         }
@@ -22,10 +25,12 @@ actor PricingSyncer {
     private static let endpoint = URL(string: "https://openrouter.ai/api/v1/models")!
     private let apiClient: APIClient
     private let store: PricingStore
+    private let engine: PricingEngine
 
-    init(apiClient: APIClient = APIClient(), store: PricingStore = .shared) {
+    init(apiClient: APIClient = APIClient(), store: PricingStore = .shared, engine: PricingEngine = .shared) {
         self.apiClient = apiClient
         self.store = store
+        self.engine = engine
     }
 
     // Returns nil when OpenRouter returned byte-identical pricing (no disk
@@ -41,7 +46,7 @@ actor PricingSyncer {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         let decoded = try decoder.decode(OpenRouterResponse.self, from: data)
-        let table = Self.buildTable(from: decoded.data)
+        let table = try Self.buildTable(from: decoded.data)
         // Schema drift or a transient empty 200 OK must NOT wipe the in-memory
         // table — guard before save/reload.
         guard !table.isEmpty else {
@@ -50,11 +55,11 @@ actor PricingSyncer {
 
         // Short-circuit when OpenRouter returned byte-identical pricing. Skips
         // disk write, in-memory reload, and (via the caller) cache invalidation.
-        if PricingEngine.shared.matches(table) { return nil }
+        if engine.matches(table) { return nil }
 
         // Save before reload: if save throws, neither disk nor memory changed.
         try await store.save(table)
-        PricingEngine.shared.reload(table)
+        engine.reload(table)
         return Date()
     }
 
@@ -75,25 +80,26 @@ actor PricingSyncer {
     }
 
     // Mirrors scripts/sync_pricing.py. Filter on positive input/output,
-    // normalize id via PricingEngine.normalize, dedupe first-wins. Must
-    // byte-match the bundled file's normalization.
-    private static func buildTable(from models: [Model]) -> [String: ModelPricing] {
-        var result = [String: ModelPricing]()
+    // retain exact catalog identities and reject conflicting duplicate IDs.
+    // Qualified/date variants must survive until ambiguity-aware resolution.
+    private static func buildTable(from models: [Model]) throws -> [String: ModelPricing] {
+        var entries: [(String, ModelPricing)] = []
         for m in models {
             guard let p = m.pricing,
                   let input = Double(p.prompt ?? ""),
                   let output = Double(p.completion ?? ""),
                   input > 0, output > 0
             else { continue }
-            let norm = PricingEngine.normalize(m.id)
-            if result[norm] != nil { continue }
-            result[norm] = ModelPricing(
+            entries.append((m.id, ModelPricing(
                 input: input,
                 output: output,
                 cacheCreation: Double(p.inputCacheWrite ?? "0") ?? 0,
                 cacheRead: Double(p.inputCacheRead ?? "0") ?? 0
-            )
+            )))
         }
-        return result
+        let table = PricingEngine.canonicalCatalog(entries)
+        let keys = Set(entries.map { $0.0.lowercased() }.filter { !$0.isEmpty })
+        guard table.count == keys.count else { throw PricingError.conflictingIDs }
+        return table
     }
 }

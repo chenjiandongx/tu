@@ -5,7 +5,6 @@ Fetches all models from OpenRouter, normalizes their IDs, skips entries with
 non-positive pricing, and writes the result sorted by key.
 """
 import json
-import re
 import sys
 import urllib.request
 
@@ -13,16 +12,13 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/models"
 
 
 def normalize(model_id: str) -> str:
-    name = model_id.lower().split("/")[-1]
-    name = re.sub(r"-\d{8}$", "", name)
-    name = re.sub(r"-latest$", "", name)
-    return name
+    return model_id.lower()
 
 
-def main(path: str) -> None:
-    data = json.loads(urllib.request.urlopen(OPENROUTER_URL).read())
+def build_table(models: list) -> dict:
     result = {}
-    for m in data.get("data", []):
+    conflicts = set()
+    for m in models:
         p = m.get("pricing", {})
         try:
             input_price = float(p.get("prompt", ""))
@@ -31,17 +27,26 @@ def main(path: str) -> None:
             continue
         if input_price <= 0 or output_price <= 0:
             continue
-        norm = normalize(m.get("id", ""))
-        if norm in result:
+        key = normalize(m.get("id", ""))
+        if not key:
             continue
-        result[norm] = {
+        price = {
             "input": input_price,
             "output": output_price,
             "cacheCreation": float(p.get("input_cache_write") or 0),
             "cacheRead": float(p.get("input_cache_read") or 0),
         }
+        if key in result and result[key] != price:
+            conflicts.add(key)
+        result[key] = price
+    if conflicts:
+        raise ValueError("Conflicting catalog prices for: " + ", ".join(sorted(conflicts)))
+    return {key: result[key] for key in sorted(result)}
 
-    result = {k: result[k] for k in sorted(result)}
+
+def main(path: str) -> None:
+    data = json.loads(urllib.request.urlopen(OPENROUTER_URL).read())
+    result = build_table(data.get("data", []))
     with open(path, "w") as f:
         json.dump(result, f, indent=2)
         f.write("\n")

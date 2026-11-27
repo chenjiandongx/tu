@@ -89,7 +89,7 @@ func withTestSerializer<T>(_ body: () async throws -> T) async rethrows -> T {
 func withPricing<T>(_ table: [String: ModelPricing], _ body: () async throws -> T) async rethrows -> T {
     try await withTestSerializer {
         let engine = PricingEngine.shared
-        let original = engine.snapshot()
+        let original = engine.catalogSnapshot()
         defer { engine.reload(original) }
         engine.reload(table)
         return try await body()

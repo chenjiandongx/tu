@@ -18,25 +18,46 @@ struct ModelPricing: Codable, Sendable, Equatable {
     }
 }
 
+struct PricingVariant: Codable, Sendable {
+    let prefix: String
+    let suffixes: [String]
+}
+
 /// Maps normalized model name → per-token rates. `normalize()` collapses aliases like `claude-3-opus-20240229` → `claude-3-opus`.
 final class PricingEngine: Sendable {
     static let shared = PricingEngine()
 
     // OSAllocatedUnfairLock itself is Sendable when its State is Sendable, so
     // the class no longer needs @unchecked Sendable.
-    private let state = OSAllocatedUnfairLock(initialState: [String: ModelPricing]())
+    private struct State {
+        var catalog: [String: ModelPricing] = [:]
+        var prices: [String: ModelPricing] = [:]
+    }
+    private let state = OSAllocatedUnfairLock(initialState: State())
 
     // Bare-name → pricing-key aliases (Kimi's endpoint logs `k3`; OpenRouter
     // keys normalize to `kimi-k3`). Bundled defaults merged with the App
     // Support override (per-key, override wins), so hand-adding one alias
     // never drops the built-ins.
     private let aliases: [String: String]
+    private let variants: [PricingVariant]
+    private let fallback: [String: ModelPricing]
 
-    private init() {
-        let store = PricingStore.shared
+    convenience init(store: PricingStore = .shared) {
         let aliases = Self.loadBundledAliases().merging(store.loadAliases() ?? [:]) { _, new in new }
+        self.init(table: store.load() ?? [:], aliases: aliases, fallback: Self.loadBundled())
+    }
+
+    init(
+        table: [String: ModelPricing], aliases: [String: String] = [:],
+        variants: [PricingVariant] = PricingEngine.loadBundledVariants(), fallback: [String: ModelPricing] = [:]
+    ) {
         self.aliases = aliases
-        state.withLock { $0 = Self.normalizeTable(store.load() ?? Self.loadBundled(), aliases: aliases) }
+        self.variants = variants
+        self.fallback = fallback
+        state.withLock {
+            $0 = State(catalog: table, prices: Self.normalizeTable(Self.overlay(table, on: fallback), aliases: aliases, variants: variants))
+        }
     }
 
     // Collapses variant strings (prefix/-YYYYMMDD/-latest) to one pricing key.
@@ -52,7 +73,7 @@ final class PricingEngine: Sendable {
     }
 
     func pricing(for model: String) -> ModelPricing? {
-        state.withLock { $0[Self.normalize(model)] }
+        state.withLock { Self.lookup(model, in: $0.prices) }
     }
 
     func cost(input: Int, output: Int, cacheCreation: Int, cacheRead: Int, model: String) -> Double {
@@ -60,83 +81,117 @@ final class PricingEngine: Sendable {
         return p.cost(input: input, output: output, cacheCreation: cacheCreation, cacheRead: cacheRead)
     }
 
-    // Snapshot for batch cost computation: callers that already hold
-    // pre-normalized model strings (e.g. `normalized_model` from the DB) can
-    // skip the per-row lock acquire + normalize.
+    // Batch readers resolve raw identities against one immutable rate snapshot
+    // without taking the engine lock for each grouped row.
     internal func snapshot() -> [String: ModelPricing] {
-        state.withLock { $0 }
+        state.withLock { $0.prices }
     }
 
-    // Swap the in-memory table. Keys are normalized so the invariant "every
-    // key in `state` is normalized" holds regardless of source (syncer-saved,
-    // hand-edited App Support file, or bundled).
+    // Restoring resolved snapshots would promote generated aliases into catalog
+    // entries and let repeated reloads chain automatic derivations.
+    internal func catalogSnapshot() -> [String: ModelPricing] {
+        state.withLock { $0.catalog }
+    }
+
+    internal static func lookup(_ model: String, in prices: [String: ModelPricing]) -> ModelPricing? {
+        prices[model.lowercased()] ?? prices[normalize(model)]
+    }
+
+    // Build exact and derived lookups together before atomically replacing state.
     func reload(_ table: [String: ModelPricing]) {
-        let normalized = Self.normalizeTable(table, aliases: aliases)
-        state.withLock { $0 = normalized }
+        let normalized = Self.normalizeTable(Self.overlay(table, on: fallback), aliases: aliases, variants: variants)
+        state.withLock { $0 = State(catalog: table, prices: normalized) }
     }
 
     // True if `reload(table)` would leave state unchanged. Normalizes inside
     // so callers can pass raw (pre-normalized) tables; single lock acquire.
     internal func matches(_ table: [String: ModelPricing]) -> Bool {
-        state.withLock { $0 == Self.normalizeTable(table, aliases: aliases) }
+        state.withLock { $0.prices == Self.normalizeTable(Self.overlay(table, on: fallback), aliases: aliases, variants: variants) }
     }
 
-    // Internal so tests can restore the process-global PricingEngine.shared
-    // after mutating it via reload(_:).
     internal static func loadBundled() -> [String: ModelPricing] {
-        let url = Bundle.module.url(forResource: "Pricing", withExtension: "json")
-            ?? Bundle.main.url(forResource: "Pricing", withExtension: "json")
-        guard let url, let data = try? Data(contentsOf: url),
-              let entries = try? JSONDecoder().decode([String: ModelPricing].self, from: data)
-        else { return [:] }
-        return entries
+        loadResource("Pricing") ?? [:]
     }
 
-    private static func loadBundledAliases() -> [String: String] {
-        let url = Bundle.module.url(forResource: "PricingAliases", withExtension: "json")
-            ?? Bundle.main.url(forResource: "PricingAliases", withExtension: "json")
-        guard let url, let data = try? Data(contentsOf: url),
-              let entries = try? JSONDecoder().decode([String: String].self, from: data)
-        else { return [:] }
-        return entries
+    internal static func loadBundledAliases() -> [String: String] {
+        loadResource("PricingAliases") ?? [:]
     }
 
-    // Inject after normalization so both snapshot() and pricing(for:) resolve
-    // bare log names; alias keys and targets are normalized too, keeping
-    // hand-edited alias files forgiving. A real table entry always wins over
-    // an alias, and injection is symmetric on both sides of `matches`.
-    private static func normalizeTable(_ raw: [String: ModelPricing], aliases: [String: String]) -> [String: ModelPricing] {
-        var result = [String: ModelPricing]()
-        for (k, v) in raw { result[normalize(k)] = v }
+    internal static func loadBundledVariants() -> [PricingVariant] {
+        loadResource("PricingVariants") ?? []
+    }
+
+    private static func loadResource<T: Decodable>(_ name: String) -> T? {
+        let url = Bundle.module.url(forResource: name, withExtension: "json")
+            ?? Bundle.main.url(forResource: name, withExtension: "json")
+        guard let url, let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(T.self, from: data)
+    }
+
+    // Saved catalogs can use legacy bare keys while refreshed catalogs use
+    // qualified IDs. A local identity replaces its bundled normalized group so
+    // a stale bare fallback cannot override fresh qualified rates or ambiguity.
+    private static func overlay(_ table: [String: ModelPricing], on fallback: [String: ModelPricing]) -> [String: ModelPricing] {
+        let localNames = Set(table.keys.map(normalize))
+        return fallback.filter { !localNames.contains(normalize($0.key)) }.merging(table) { _, local in local }
+    }
+
+    // Exact catalog identities win. Automatic names require agreement on all
+    // rates; dictionary order must never decide which price a collision uses.
+    private static func normalizeTable(
+        _ raw: [String: ModelPricing], aliases: [String: String], variants: [PricingVariant]
+    ) -> [String: ModelPricing] {
+        let exact = canonicalCatalog(raw.map { ($0.key, $0.value) })
+        let normalizedInputs = raw.map { (normalize($0.key), $0.value) }
+        let normalized = agreedPrices(normalizedInputs)
+        var blocked = Set(normalizedInputs.map { $0.0 }).subtracting(normalized.keys)
+        let catalog = exact.merging(normalized) { exact, _ in exact }
+        var result = catalog
+        var candidates: [(String, ModelPricing)] = []
         for (alias, target) in aliases {
-            let key = normalize(alias)
-            guard result[key] == nil, let pricing = result[normalize(target)] else { continue }
-            result[key] = pricing
+            guard let rate = lookup(target, in: catalog) else { continue }
+            candidates.append((alias.lowercased(), rate))
+            candidates.append((normalize(alias), rate))
         }
-        mergeDerivedSuffixes(into: &result)
+        let aliasPrices = agreedPrices(candidates)
+        blocked.formUnion(Set(candidates.map { $0.0 }).subtracting(aliasPrices.keys))
+        result.merge(aliasPrices) { existing, _ in existing }
+
+        candidates = []
+        for rule in variants where !rule.prefix.isEmpty {
+            for (base, rate) in normalized where base.hasPrefix(rule.prefix) && !base.contains(":") && !base.contains("/") {
+                guard !rule.suffixes.contains(where: { base.hasSuffix("-" + $0) }) else { continue }
+                for suffix in rule.suffixes where !suffix.isEmpty {
+                    candidates.append((base + "-" + suffix, rate))
+                }
+            }
+        }
+        let familyPrices = agreedPrices(candidates)
+        blocked.formUnion(Set(candidates.map { $0.0 }).subtracting(familyPrices.keys))
+        result.merge(familyPrices.filter { !blocked.contains($0.key) }) { existing, _ in existing }
+
+        // Only catalog keys seed prefix elision, never generated names or aliases.
+        candidates = normalized.compactMap { key, rate in
+            guard let index = key.firstIndex(of: "-") else { return nil }
+            let suffix = String(key[key.index(after: index)...])
+            return suffix.isEmpty ? nil : (suffix, rate)
+        }
+        result.merge(agreedPrices(candidates).filter { !blocked.contains($0.key) }) { existing, _ in existing }
         return result
     }
 
-    // Some CLIs log bare names with the vendor prefix elided (Kimi logs
-    // `k3.1-pro`; the catalog key is `kimi-k3.1-pro`). A first-hyphen suffix
-    // of a catalog key inherits its pricing when exactly one key derives it,
-    // so future model releases resolve without new mappings. Ambiguity stays
-    // unpriced rather than risking a wrong match — money must never be wrong,
-    // only visibly missing.
-    private static func mergeDerivedSuffixes(into result: inout [String: ModelPricing]) {
-        var counts = [String: Int]()
-        for key in result.keys {
-            guard let idx = key.firstIndex(of: "-") else { continue }
-            let suffix = String(key[key.index(after: idx)...])
-            guard !suffix.isEmpty else { continue }
-            counts[suffix, default: 0] += 1
+    internal static func canonicalCatalog(_ entries: [(String, ModelPricing)]) -> [String: ModelPricing] {
+        agreedPrices(entries.map { ($0.0.lowercased(), $0.1) })
+    }
+
+    private static func agreedPrices(_ candidates: [(String, ModelPricing)]) -> [String: ModelPricing] {
+        var result: [String: ModelPricing] = [:]
+        var conflicts: Set<String> = []
+        for (key, rate) in candidates where !key.isEmpty {
+            if let existing = result[key], existing != rate { conflicts.insert(key) }
+            result[key] = rate
         }
-        // Snapshot keys: the loop inserts entries, mutating iteration in place.
-        for key in Array(result.keys) {
-            guard let idx = key.firstIndex(of: "-") else { continue }
-            let suffix = String(key[key.index(after: idx)...])
-            guard counts[suffix] == 1, result[suffix] == nil else { continue }
-            result[suffix] = result[key]
-        }
+        for key in conflicts { result.removeValue(forKey: key) }
+        return result
     }
 }

@@ -152,6 +152,18 @@ The menu bar icon checks for recent session-log writes every 15 seconds and stay
 while a monitored source has written within the last 30 seconds. A running task that does
 not write logs for longer than that window can appear idle.
 
+Pricing follows exact catalog IDs, explicit spelling aliases, configured family variants,
+and unambiguous vendor-prefix elision, in that order. `PricingVariants.json` defines
+family-wide effort suffixes, so new Gemini base models automatically price their
+low/medium/high/xhigh variants when the catalog is refreshed. Service tiers such as
+`:batch` remain separate, and unrelated suffixes are not guessed.
+
+Saved or refreshed prices override bundled model groups; bundled-only models remain
+available when a local catalog is older or incomplete. Conflicting candidates remain
+unpriced. Costs are catalog estimates. Raw cached model IDs determine costs before
+statistics are merged into their existing normalized display groups; no cache reset
+is needed for new mappings.
+
 ## Development
 
 From source:
