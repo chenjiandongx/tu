@@ -1,0 +1,168 @@
+import Foundation
+import Testing
+@testable import tu
+
+@Test func testAGYParsesPlannerAndCheckpointWithModelInheritance() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    let convId = "11111111-2222-4333-8444-555555555555"
+    _ = try makeAGYTranscript(at: dir, conversationId: convId, lines: agyDemoLines)
+    // Sibling full transcript must be ignored so steps aren't double-scanned.
+    _ = try makeAGYTranscript(at: dir, conversationId: convId, lines: agyDemoLines, fileName: "transcript_full.jsonl")
+    try makeAGYSummariesDB(at: dir, rows: [
+        AGYFixtureSummary(
+            conversationId: convId,
+            title: "Build AGY Parser",
+            workspaceURIs: #"["file:///repos/my%20app"]"#,
+            lastModifiedTime: "2026-11-27 04:33:50.117438+00:00"
+        ),
+        // Desktop antigravity row should be excluded from CLI session titles.
+        AGYFixtureSummary(
+            conversationId: "desktop-only-id",
+            title: "Desktop Session",
+            appDataDir: "antigravity"
+        )
+    ])
+
+    let provider = AGYProvider(baseURL: dir)
+    #expect(provider.isAvailable)
+
+    let files = provider.enumerateFiles()
+    #expect(files.count == 1)
+    #expect(files.first?.path.hasSuffix("\(convId)/.system_generated/logs/transcript.jsonl") == true)
+
+    let metaFiles = provider.enumerateSessionMetaFiles()
+    #expect(metaFiles.count == 1)
+
+    let (messages, metas) = try await provider.parseFilesAndMeta(
+        messageFiles: files,
+        metadataFiles: metaFiles
+    )
+
+    #expect(messages.count == 2)
+    let first = try #require(messages.first)
+    #expect(first.agent == .agy)
+    #expect(first.sessionId == convId)
+    #expect(first.projectPath == "/repos/my app")
+    #expect(first.model == "gemini-4-neon-high")
+    #expect(first.inputTokens == 18_459)
+    #expect(first.outputTokens == 506)
+    #expect(first.cacheReadTokens == 0)
+    #expect(first.cacheCreationTokens == 0)
+    #expect(first.dedupKey == "\(convId)|1")
+    #expect(first.filePath == files.first?.path)
+
+    let checkpoint = try #require(messages.last)
+    #expect(checkpoint.model == "gemini-4-neon-high")
+    #expect(checkpoint.inputTokens == 9_706)
+    #expect(checkpoint.cacheReadTokens == 512_348)
+    #expect(checkpoint.outputTokens == 4_261)
+    #expect(checkpoint.dedupKey == "\(convId)|5")
+
+    #expect(metas.count == 1)
+    let meta = try #require(metas.first)
+    #expect(meta.sessionId == convId)
+    #expect(meta.agent == .agy)
+    #expect(meta.title == "Build AGY Parser")
+    let expectedCaptured = TimestampFormatters.full.date(from: "2026-11-27T04:33:50.117438+00:00")!.timeIntervalSince1970
+    #expect(abs(meta.capturedAt - expectedCaptured) < 0.001)
+}
+
+@Test func testAGYCheckpointWithoutPriorModelFallsBackToUnknown() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    let convId = "conv-ckpt-first"
+    try makeAGYTranscript(at: dir, conversationId: convId, lines: [
+        makeAGYStepLine(
+            stepIndex: 0,
+            source: "SYSTEM",
+            type: "CHECKPOINT",
+            createdAt: "2026-11-27T04:33:50Z",
+            inputTokens: 100,
+            cacheReadTokens: 200,
+            outputTokens: 50
+        )
+    ])
+
+    let provider = AGYProvider(baseURL: dir)
+    let messages = try await provider.parseFiles(provider.enumerateFiles())
+    #expect(messages.count == 1)
+    #expect(messages.first?.model == "unknown")
+    #expect(messages.first?.projectPath == "")
+}
+
+@Test func testAGYSubagentInheritsParentWorkspace() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    let parentId = "parent-conv"
+    let childId = "child-conv"
+    try makeAGYTranscript(at: dir, conversationId: childId, lines: [
+        makeAGYStepLine(
+            stepIndex: 1,
+            createdAt: "2026-11-27T04:34:00Z",
+            model: "gemini-3-flash-preview",
+            inputTokens: 500,
+            cacheReadTokens: 100,
+            outputTokens: 80
+        )
+    ])
+    try makeAGYSummariesDB(at: dir, rows: [
+        AGYFixtureSummary(
+            conversationId: parentId,
+            title: "Parent",
+            workspaceURIs: #"["file:///repos/parent-proj"]"#
+        ),
+        AGYFixtureSummary(
+            conversationId: childId,
+            title: "Child",
+            workspaceURIs: "",
+            parentConversationId: parentId
+        )
+    ])
+
+    let provider = AGYProvider(baseURL: dir)
+    let messages = try await provider.parseFiles(provider.enumerateFiles())
+    #expect(messages.count == 1)
+    #expect(messages.first?.projectPath == "/repos/parent-proj")
+}
+
+@Test func testAGYSQLiteTimestampAndWALInvalidation() throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    try FileManager.default.createDirectory(at: dir.appendingPathComponent("brain"), withIntermediateDirectories: true)
+
+    let dbURL = try makeAGYSummariesDB(at: dir, rows: [])
+    try FileManager.default.setAttributes(
+        [.modificationDate: Date.now.addingTimeInterval(-3_600)],
+        ofItemAtPath: dbURL.path
+    )
+    let provider = AGYProvider(baseURL: dir)
+    let before = try #require(provider.enumerateSessionMetaFiles().first?.mtime)
+
+    _ = try writeFile(dir, name: "conversation_summaries.db-wal", content: "wal-update")
+    let after = try #require(provider.enumerateSessionMetaFiles().first?.mtime)
+    #expect(after > before)
+
+    let fmtFull = TimestampFormatters.full
+    let fmtBasic = TimestampFormatters.basic
+    #expect(AGYProvider.parseSQLiteTimestamp("2026-11-26 15:01:32.03088+00:00", fmtFull: fmtFull, fmtBasic: fmtBasic) != nil)
+    #expect(AGYProvider.parseSQLiteTimestamp("2026-11-27 04:33:48+00:00", fmtFull: fmtFull, fmtBasic: fmtBasic) != nil)
+}
+
+@Test func testAGYUnavailableAndIgnoresNonConversationDirs() {
+    let missing = AGYProvider(baseURL: makeTempDir().appendingPathComponent("nope"))
+    #expect(!missing.isAvailable)
+    #expect(missing.enumerateFiles().isEmpty)
+    #expect(missing.enumerateSessionMetaFiles().isEmpty)
+
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let mediaDir = dir.appendingPathComponent("brain/tempmediaStorage", isDirectory: true)
+    try? FileManager.default.createDirectory(at: mediaDir, withIntermediateDirectories: true)
+    let provider = AGYProvider(baseURL: dir)
+    #expect(provider.isAvailable)
+    #expect(provider.enumerateFiles().isEmpty)
+}
