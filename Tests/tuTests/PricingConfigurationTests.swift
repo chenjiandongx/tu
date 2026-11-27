@@ -1,0 +1,38 @@
+import Testing
+@testable import tu
+
+struct PricingConfigurationTests {
+    @Test func catalogHasValidRatesAndDistinctNormalizedKeys() throws {
+        let catalog = PricingEngine.loadBundled()
+        try #require(!catalog.isEmpty)
+        let keys = catalog.keys.map(PricingEngine.normalize)
+        #expect(Set(keys).count == catalog.count)
+        for (model, price) in catalog {
+            #expect(!PricingEngine.normalize(model).isEmpty)
+            #expect(price.input.isFinite && price.input > 0, "Invalid input rate for \(model)")
+            #expect(price.output.isFinite && price.output > 0, "Invalid output rate for \(model)")
+            #expect(price.cacheCreation.isFinite && price.cacheCreation >= 0, "Invalid cache creation rate for \(model)")
+            #expect(price.cacheRead.isFinite && price.cacheRead >= 0, "Invalid cache read rate for \(model)")
+        }
+    }
+
+    @Test func everyBundledAliasHasADirectTargetAndResolvesInAllReaders() throws {
+        let catalog = PricingEngine.loadBundled()
+        let aliases = PricingEngine.loadBundledAliases()
+        try #require(!aliases.isEmpty)
+        let keys = aliases.keys.map(PricingEngine.normalize)
+        #expect(Set(keys).count == aliases.count)
+        let normalized = Dictionary(catalog.map { (PricingEngine.normalize($0.key), $0.value) }, uniquingKeysWith: { first, _ in first })
+        let engine = PricingEngine(table: catalog, aliases: aliases)
+        let snapshot = engine.snapshot()
+        for (alias, target) in aliases {
+            let key = PricingEngine.normalize(alias)
+            let targetKey = PricingEngine.normalize(target)
+            #expect(!key.isEmpty && key != targetKey, "Invalid alias \(alias)")
+            let targetRate = try #require(normalized[targetKey], "Missing catalog target for \(alias): \(target)")
+            let expected = normalized[key] ?? targetRate
+            #expect(engine.pricing(for: alias) == expected, "Lookup failed for \(alias)")
+            #expect(snapshot[key] == expected, "Snapshot failed for \(alias)")
+        }
+    }
+}
