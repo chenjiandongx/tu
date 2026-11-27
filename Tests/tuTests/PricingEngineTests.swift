@@ -31,10 +31,10 @@ struct PricingEngineTests {
     }
 
     @Test func testKnownModelPricing() async {
-        await withTestSerializer {
-            let p = PricingEngine.shared.pricing(for: "claude-sonnet-4")
+        await withPricing(["test-sonnet": ModelPricing(input: 3e-6, output: 1.5e-5, cacheCreation: 0, cacheRead: 0)]) {
+            let p = PricingEngine.shared.pricing(for: "test-sonnet")
             #expect(p != nil)
-            #expect(p!.input > 0)
+            #expect(p!.input == 3e-6)
             #expect(p!.output > p!.input)
         }
     }
@@ -47,16 +47,13 @@ struct PricingEngineTests {
     }
 
     @Test func testCostCalculation() async {
-        await withTestSerializer {
+        await withPricing(["test-sonnet": ModelPricing(input: 3e-6, output: 1.5e-5, cacheCreation: 0, cacheRead: 0)]) {
             let cost = PricingEngine.shared.cost(
                 input: 1_000_000, output: 1_000_000,
                 cacheCreation: 0, cacheRead: 0,
-                model: "claude-sonnet-4"
+                model: "test-sonnet"
             )
-            #expect(cost > 0)
-            let p = PricingEngine.shared.pricing(for: "claude-sonnet-4")!
-            let expected = 1_000_000.0 * (p.input + p.output)
-            #expect(abs(cost - expected) < 0.0001)
+            #expect(abs(cost - 18.0) < 0.0001)
         }
     }
 
@@ -77,10 +74,11 @@ struct PricingEngineTests {
             let original = PricingEngine.loadBundled()
             defer { engine.reload(original) }
 
+            engine.reload(["prior-model": ModelPricing(input: 3, output: 15, cacheCreation: 0, cacheRead: 0)])
             engine.reload(["totally-fake-model-xyz": ModelPricing(input: 1, output: 2, cacheCreation: 0, cacheRead: 0)])
             #expect(engine.pricing(for: "totally-fake-model-xyz")?.input == 1)
-            // Reload fully replaces; bundled keys no longer resolve.
-            #expect(engine.pricing(for: "claude-sonnet-4") == nil)
+            // Reload fully replaces; prior keys no longer resolve.
+            #expect(engine.pricing(for: "prior-model") == nil)
         }
     }
 
@@ -159,32 +157,16 @@ struct PricingEngineTests {
         }
     }
 
-    @Test func testBundledPricingCoversKimiK31Pro() async {
+    @Test func testBundledPricingLoadsValidCatalog() async {
         await withTestSerializer {
-            let engine = PricingEngine.shared
             let bundled = PricingEngine.loadBundled()
-            defer { engine.reload(bundled) }
-
-            // Official rates: $2/M in, $10/M out, $0.20/M cache-read.
-            // The bare k3.1-pro log name resolves via the derived-suffix path.
-            let rates = engine.pricing(for: "kimi-code/k3.1-pro")
-            #expect(rates?.input == 2e-06)
-            #expect(rates?.output == 1e-05)
-            #expect(rates?.cacheRead == 2e-07)
-        }
-    }
-
-    @Test func testBundledPricingCoversGLM53() async {
-        await withTestSerializer {
-            let engine = PricingEngine.shared
-            let bundled = PricingEngine.loadBundled()
-            defer { engine.reload(bundled) }
-
-            // OpenRouter z-ai/glm-5.3 rates; ZCode logs the bare GLM-5.3 name.
-            let rates = engine.pricing(for: "GLM-5.3")
-            #expect(rates?.input == 6.99e-08)
-            #expect(rates?.output == 1.4e-06)
-            #expect(rates?.cacheRead == 6.89e-08)
+            #expect(!bundled.isEmpty)
+            for (model, rates) in bundled {
+                #expect(rates.input > 0, "non-positive input rate for \(model)")
+                #expect(rates.output > 0, "non-positive output rate for \(model)")
+                #expect(rates.cacheCreation >= 0, "negative cacheCreation rate for \(model)")
+                #expect(rates.cacheRead >= 0, "negative cacheRead rate for \(model)")
+            }
         }
     }
 

@@ -7,9 +7,12 @@ import Testing
 // column binding (sqlite3_column_int64(stmt, N)) or a broken normalized_model
 // join would slip through.
 
-// claude-sonnet-4 rates in Pricing.json (USD per token):
-//   input=3e-6, output=1.5e-5, cacheCreation=3.75e-6, cacheRead=3e-7
 private let sonnet4Input = 3e-6
+private let costFixturePricing: [String: ModelPricing] = [
+    "claude-sonnet-4": ModelPricing(
+        input: sonnet4Input, output: 1.5e-5, cacheCreation: 3.75e-6, cacheRead: 3e-7
+    )
+]
 
 private func makeMessage(
     date: String, hour: Int, sessionId: String, dedupKey: String,
@@ -26,7 +29,7 @@ private func makeMessage(
 }
 
 @Test func testComputeCostsMatchesExpectedForKnownModel() async {
-    await withBundledPricing {
+    await withPricing(costFixturePricing) {
         let cache = CacheStore(dbPath: ":memory:")
         cache.insertMessages([makeMessage(
             date: "2026-06-05", hour: 10, sessionId: "s1", dedupKey: "c1",
@@ -54,7 +57,7 @@ private func makeMessage(
 }
 
 @Test func testComputeCostsAggregatesAcrossRows() async {
-    await withBundledPricing {
+    await withPricing(costFixturePricing) {
         let cache = CacheStore(dbPath: ":memory:")
         cache.insertMessages([
             makeMessage(date: "2026-06-05", hour: 9, sessionId: "s1", dedupKey: "a1",
@@ -71,7 +74,7 @@ private func makeMessage(
 }
 
 @Test func testComputeCostsUsesNormalizedModel() async {
-    await withBundledPricing {
+    await withPricing(costFixturePricing) {
         let cache = CacheStore(dbPath: ":memory:")
         // All three variants normalize to claude-sonnet-4 (strip date suffix + -latest).
         cache.insertMessages([
@@ -94,7 +97,7 @@ private func makeMessage(
 }
 
 @Test func testModelUsageFlagsUnpricedModels() async {
-    await withBundledPricing {
+    await withPricing(costFixturePricing) {
         let cache = CacheStore(dbPath: ":memory:")
         cache.insertMessages([
             makeMessage(date: "2026-06-05", hour: 10, sessionId: "s1", dedupKey: "p1",

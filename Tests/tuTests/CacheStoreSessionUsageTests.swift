@@ -159,7 +159,10 @@ private func makeMessage(
 }
 
 @Test func testSessionUsageCostComputedPerRowThenSummed() async {
-    await withBundledPricing {
+    let pricing: [String: ModelPricing] = [
+        "claude-sonnet-4": ModelPricing(input: 3e-6, output: 1.5e-5, cacheCreation: 0, cacheRead: 0)
+    ]
+    await withPricing(pricing) {
         let cache = CacheStore(dbPath: ":memory:")
         cache.insertMessages([
             makeMessage(sessionId: "cost-1", projectPath: "/alpha", dedupKey: "c1",
@@ -168,7 +171,6 @@ private func makeMessage(
 
         let sessions = cache.sessionUsage(agent: nil, dateRange: nil, projectPath: "/alpha")
         #expect(sessions.count == 1)
-        // claude-sonnet-4 rates (Pricing.json): input=3e-6, output=1.5e-5.
         // expected = 1000 * 3e-6 + 100 * 1.5e-5 = 0.003 + 0.0015 = 0.0045 USD.
         #expect(abs(sessions[0].costUSD - 0.0045) < 1e-9)
     }
