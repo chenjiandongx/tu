@@ -2,12 +2,15 @@ import Foundation
 
 enum PricingError: LocalizedError, Equatable {
     case emptyResult
+    case conflictingIDs
     case nonOKStatus(Int)
 
     var errorDescription: String? {
         switch self {
         case .emptyResult:
             return "OpenRouter returned no usable pricing data"
+        case .conflictingIDs:
+            return "OpenRouter returned conflicting prices for the same model ID"
         case .nonOKStatus(let code):
             return "OpenRouter returned HTTP \(code)"
         }
@@ -43,7 +46,7 @@ actor PricingSyncer {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         let decoded = try decoder.decode(OpenRouterResponse.self, from: data)
-        let table = Self.buildTable(from: decoded.data)
+        let table = try Self.buildTable(from: decoded.data)
         // Schema drift or a transient empty 200 OK must NOT wipe the in-memory
         // table — guard before save/reload.
         guard !table.isEmpty else {
@@ -79,7 +82,7 @@ actor PricingSyncer {
     // Mirrors scripts/sync_pricing.py. Filter on positive input/output,
     // retain exact catalog identities and reject conflicting duplicate IDs.
     // Qualified/date variants must survive until ambiguity-aware resolution.
-    private static func buildTable(from models: [Model]) -> [String: ModelPricing] {
+    private static func buildTable(from models: [Model]) throws -> [String: ModelPricing] {
         var entries: [(String, ModelPricing)] = []
         for m in models {
             guard let p = m.pricing,
@@ -94,6 +97,9 @@ actor PricingSyncer {
                 cacheRead: Double(p.inputCacheRead ?? "0") ?? 0
             )))
         }
-        return PricingEngine.canonicalCatalog(entries)
+        let table = PricingEngine.canonicalCatalog(entries)
+        let keys = Set(entries.map { $0.0.lowercased() }.filter { !$0.isEmpty })
+        guard table.count == keys.count else { throw PricingError.conflictingIDs }
+        return table
     }
 }

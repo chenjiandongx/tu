@@ -152,7 +152,9 @@ final class PricingEngine: Sendable {
         _ raw: [String: ModelPricing], aliases: [String: String], variants: [PricingVariant]
     ) -> [String: ModelPricing] {
         let exact = canonicalCatalog(raw.map { ($0.key, $0.value) })
-        let normalized = agreedPrices(raw.map { (normalize($0.key), $0.value) })
+        let normalizedInputs = raw.map { (normalize($0.key), $0.value) }
+        let normalized = agreedPrices(normalizedInputs)
+        var blocked = Set(normalizedInputs.map { $0.0 }).subtracting(normalized.keys)
         let catalog = exact.merging(normalized) { exact, _ in exact }
         var result = catalog
         var candidates: [(String, ModelPricing)] = []
@@ -161,7 +163,9 @@ final class PricingEngine: Sendable {
             candidates.append((alias.lowercased(), rate))
             candidates.append((normalize(alias), rate))
         }
-        result.merge(agreedPrices(candidates)) { existing, _ in existing }
+        let aliasPrices = agreedPrices(candidates)
+        blocked.formUnion(Set(candidates.map { $0.0 }).subtracting(aliasPrices.keys))
+        result.merge(aliasPrices) { existing, _ in existing }
 
         candidates = []
         for rule in variants where !rule.prefix.isEmpty {
@@ -172,7 +176,9 @@ final class PricingEngine: Sendable {
                 }
             }
         }
-        result.merge(agreedPrices(candidates)) { existing, _ in existing }
+        let familyPrices = agreedPrices(candidates)
+        blocked.formUnion(Set(candidates.map { $0.0 }).subtracting(familyPrices.keys))
+        result.merge(familyPrices.filter { !blocked.contains($0.key) }) { existing, _ in existing }
 
         // Only catalog keys seed prefix elision, never generated names or aliases.
         candidates = normalized.compactMap { key, rate in
@@ -180,7 +186,7 @@ final class PricingEngine: Sendable {
             let suffix = String(key[key.index(after: index)...])
             return suffix.isEmpty ? nil : (suffix, rate)
         }
-        result.merge(agreedPrices(candidates)) { existing, _ in existing }
+        result.merge(agreedPrices(candidates).filter { !blocked.contains($0.key) }) { existing, _ in existing }
         return result
     }
 

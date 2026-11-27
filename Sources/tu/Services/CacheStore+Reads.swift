@@ -369,7 +369,7 @@ extension CacheStore {
                        SUM(input_tokens), SUM(output_tokens),
                        SUM(cache_creation_tokens), SUM(cache_read_tokens),
                        COUNT(*)
-                FROM parsed_messages WHERE model != ''
+                FROM parsed_messages WHERE normalized_model != ''
                 """
             let filter = agentDateRangeFilter(agent: agent, dateRange: dateRange)
             sql += filter.fragment
@@ -399,7 +399,7 @@ extension CacheStore {
                        SUM(input_tokens), SUM(output_tokens),
                        SUM(cache_creation_tokens), SUM(cache_read_tokens),
                        COUNT(*)
-                FROM parsed_messages WHERE model != ''
+                FROM parsed_messages WHERE normalized_model != ''
                 """
             let filter = agentDateRangeFilter(agent: agent, dateRange: (start: date, end: date))
             sql += filter.fragment
@@ -440,7 +440,7 @@ extension CacheStore {
                        SUM(input_tokens), SUM(output_tokens),
                        SUM(cache_creation_tokens), SUM(cache_read_tokens),
                        COUNT(*)
-                FROM parsed_messages WHERE model != ''
+                FROM parsed_messages WHERE normalized_model != ''
                 """
             let filter = agentDateRangeFilter(agent: agent, dateRange: dateRange)
             sql += filter.fragment

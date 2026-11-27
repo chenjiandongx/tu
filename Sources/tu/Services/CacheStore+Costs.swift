@@ -45,7 +45,7 @@ extension CacheStore {
                    SUM(input_tokens), SUM(output_tokens),
                    SUM(cache_creation_tokens), SUM(cache_read_tokens)
             FROM parsed_messages
-            WHERE model != '' \(agentFilter)
+            WHERE normalized_model != '' \(agentFilter)
             GROUP BY date, agent, model
             """
         guard let stmt = prepare(sql) else { return [:] }

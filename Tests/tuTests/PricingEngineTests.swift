@@ -135,6 +135,20 @@ struct PricingEngineTests {
         #expect(engine.matches([:]))
     }
 
+    @Test func automaticStagesCannotRefillAmbiguousNames() {
+        let engine = PricingEngine(table: [
+            "one/model": ruleRates, "two/model": otherRates, "vendor-model": ruleRates,
+            "one/family-next-high": ruleRates, "two/family-next-high": otherRates,
+            "family-next": ruleRates
+        ], variants: [PricingVariant(prefix: "family-", suffixes: ["high"])])
+        #expect(engine.pricing(for: "model") == nil)
+        #expect(engine.pricing(for: "family-next-high") == nil)
+        let explicit = PricingEngine(
+            table: engine.catalogSnapshot(), aliases: ["model": "vendor-model"]
+        )
+        #expect(explicit.pricing(for: "model") == ruleRates)
+    }
+
     @Test func instancesDoNotShareTablesOrAliases() {
         let first = PricingEngine(table: ["model": ruleRates], aliases: ["alias": "model"])
         let second = PricingEngine(table: ["model": otherRates])

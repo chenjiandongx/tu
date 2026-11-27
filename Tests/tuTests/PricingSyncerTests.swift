@@ -13,7 +13,7 @@ struct PricingSyncerTests {
             let engine = PricingEngine(table: [:], fallback: ["bundled-only": ModelPricing(input: 7, output: 8, cacheCreation: 0, cacheRead: 0)])
             let fixture = """
             {"data": [
-                {"id": "vendor/model", "pricing": {"prompt": "3", "completion": "15", "input_cache_write": "3.75", "input_cache_read": "0.3"}},
+                {"id": "vendor/model-20260101", "pricing": {"prompt": "3", "completion": "15", "input_cache_write": "3.75", "input_cache_read": "0.3"}},
                 {"id": "vendor/second-model", "pricing": {"prompt": "2", "completion": "8", "input_cache_write": "0", "input_cache_read": "0"}},
                 {"id": "zero-pricing/should-be-skipped", "pricing": {"prompt": "0", "completion": "0"}}
             ]}
@@ -31,8 +31,8 @@ struct PricingSyncerTests {
             // Persist exact catalog IDs so colliding providers remain distinguishable.
             let loaded = store.load()
             #expect(loaded != nil)
-            #expect(loaded?["vendor/model"]?.input == 3)
-            #expect(loaded?["vendor/model"]?.output == 15)
+            #expect(loaded?["vendor/model-20260101"]?.input == 3)
+            #expect(loaded?["vendor/model-20260101"]?.output == 15)
             #expect(loaded?["vendor/second-model"]?.input == 2)
             #expect(loaded?["zero-pricing/should-be-skipped"] == nil)
 
@@ -99,7 +99,7 @@ struct PricingSyncerTests {
             let engine = PricingEngine(table: [:], fallback: ["bundled-only": ModelPricing(input: 7, output: 8, cacheCreation: 0, cacheRead: 0)])
             let fixture = """
             {"data": [
-                {"id": "vendor/model", "pricing": {"prompt": "3", "completion": "15", "input_cache_write": "3.75", "input_cache_read": "0.3"}}
+                {"id": "vendor/model-20260101", "pricing": {"prompt": "3", "completion": "15", "input_cache_write": "3.75", "input_cache_read": "0.3"}}
             ]}
             """
             MockURLProtocol.handler = { req in
@@ -125,7 +125,7 @@ struct PricingSyncerTests {
             let engine = PricingEngine(table: [:])
             let fixture = """
             {"data": [
-                {"id": "vendor/model", "pricing": {"prompt": "3", "completion": "15", "input_cache_write": "0", "input_cache_read": "0"}}
+                {"id": "vendor/model-20260101", "pricing": {"prompt": "3", "completion": "15", "input_cache_write": "0", "input_cache_read": "0"}}
             ]}
             """
             MockURLProtocol.handler = { req in
@@ -143,15 +143,16 @@ struct PricingSyncerTests {
             _ = try await (first, second)
 
             #expect(engine.pricing(for: "model")?.input == 3)
-            #expect(store.load()?["vendor/model"]?.input == 3)
+            #expect(store.load()?["vendor/model-20260101"]?.input == 3)
         }
     }
 
-    @Test func refreshPreservesExactIdentitiesAndRejectsConflictingDuplicates() async throws {
+    @Test func refreshRejectsConflictingDuplicatesWithoutChangingFallbackOrSavedState() async throws {
         try await withTestSerializer {
             let (dir, store) = try makeIsolatedStore()
             defer { try? FileManager.default.removeItem(at: dir) }
-            let engine = PricingEngine(table: [:])
+            let prior = ModelPricing(input: 9, output: 10, cacheCreation: 0, cacheRead: 0)
+            let engine = PricingEngine(table: ["prior": prior], fallback: ["vendor/conflict": prior])
             let fixture = """
             {"data": [
                 {"id": "one/model-20260101", "pricing": {"prompt": "1", "completion": "2"}},
@@ -164,12 +165,16 @@ struct PricingSyncerTests {
                 (Data(fixture.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
             }
             let syncer = PricingSyncer(apiClient: APIClient(session: makeStubbedSession()), store: store, engine: engine)
-            _ = try await syncer.refresh()
-            #expect(store.load()?.count == 2)
-            #expect(engine.pricing(for: "one/model-20260101")?.input == 1)
-            #expect(engine.pricing(for: "two/model-20260102")?.input == 3)
-            #expect(engine.pricing(for: "model") == nil)
-            #expect(engine.pricing(for: "vendor/conflict") == nil)
+            do {
+                _ = try await syncer.refresh()
+                Issue.record("Expected conflicting catalog rejection")
+            } catch let error as PricingError {
+                #expect(error == .conflictingIDs)
+            }
+            #expect(store.load() == nil)
+            #expect(engine.matches(["prior": prior]))
+            #expect(engine.pricing(for: "vendor/conflict") == prior)
+            #expect(engine.pricing(for: "one/model-20260101") == nil)
         }
     }
 

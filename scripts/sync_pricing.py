@@ -39,7 +39,9 @@ def build_table(models: list) -> dict:
         if key in result and result[key] != price:
             conflicts.add(key)
         result[key] = price
-    return {key: result[key] for key in sorted(result) if key not in conflicts}
+    if conflicts:
+        raise ValueError("Conflicting catalog prices for: " + ", ".join(sorted(conflicts)))
+    return {key: result[key] for key in sorted(result)}
 
 
 def main(path: str) -> None:
