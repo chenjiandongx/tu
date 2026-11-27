@@ -109,33 +109,23 @@ final class PricingEngine: Sendable {
         state.withLock { $0.prices == Self.normalizeTable(Self.overlay(table, on: fallback), aliases: aliases, variants: variants) }
     }
 
-    // Internal so tests can restore the process-global PricingEngine.shared
-    // after mutating it via reload(_:).
     internal static func loadBundled() -> [String: ModelPricing] {
-        let url = Bundle.module.url(forResource: "Pricing", withExtension: "json")
-            ?? Bundle.main.url(forResource: "Pricing", withExtension: "json")
-        guard let url, let data = try? Data(contentsOf: url),
-              let entries = try? JSONDecoder().decode([String: ModelPricing].self, from: data)
-        else { return [:] }
-        return entries
+        loadResource("Pricing") ?? [:]
     }
 
     internal static func loadBundledAliases() -> [String: String] {
-        let url = Bundle.module.url(forResource: "PricingAliases", withExtension: "json")
-            ?? Bundle.main.url(forResource: "PricingAliases", withExtension: "json")
-        guard let url, let data = try? Data(contentsOf: url),
-              let entries = try? JSONDecoder().decode([String: String].self, from: data)
-        else { return [:] }
-        return entries
+        loadResource("PricingAliases") ?? [:]
     }
 
     internal static func loadBundledVariants() -> [PricingVariant] {
-        let url = Bundle.module.url(forResource: "PricingVariants", withExtension: "json")
-            ?? Bundle.main.url(forResource: "PricingVariants", withExtension: "json")
-        guard let url, let data = try? Data(contentsOf: url),
-              let entries = try? JSONDecoder().decode([PricingVariant].self, from: data)
-        else { return [] }
-        return entries
+        loadResource("PricingVariants") ?? []
+    }
+
+    private static func loadResource<T: Decodable>(_ name: String) -> T? {
+        let url = Bundle.module.url(forResource: name, withExtension: "json")
+            ?? Bundle.main.url(forResource: name, withExtension: "json")
+        guard let url, let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(T.self, from: data)
     }
 
     // Saved catalogs can use legacy bare keys while refreshed catalogs use

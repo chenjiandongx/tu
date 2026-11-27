@@ -373,7 +373,7 @@ extension CacheStore {
                 """
             let filter = agentDateRangeFilter(agent: agent, dateRange: dateRange)
             sql += filter.fragment
-            sql += " GROUP BY model ORDER BY SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) DESC"
+            sql += " GROUP BY model"
 
             var stmt: OpaquePointer?
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
@@ -405,7 +405,6 @@ extension CacheStore {
             sql += filter.fragment
             sql += """
                  GROUP BY agent, model
-                 ORDER BY agent, SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) DESC
                 """
 
             var stmt: OpaquePointer?
