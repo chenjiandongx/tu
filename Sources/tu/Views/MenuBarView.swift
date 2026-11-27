@@ -211,7 +211,7 @@ struct MenuBarView: View {
                 .foregroundStyle(.red)
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else if !vm.isLoading {
-            Text("No usage data found.\nSupported: Claude Code, Codex, OpenCode, Kimi Code, ZCode, DSH.")
+            Text("No usage data found.\nSupported: Claude Code, Codex, OpenCode, Kimi Code, ZCode, DSH, AGY.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

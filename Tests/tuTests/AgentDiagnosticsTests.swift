@@ -31,10 +31,10 @@ import Testing
 
         let rows = diagnostics.initialRows()
 
-        #expect(rows.map(\.agent) == [.claudeCode, .codex, .openCode, .kimiCode, .zcode, .dsh])
-        #expect(rows.map(\.name) == ["ClaudeCode", "Codex", "OpenCode", "KimiCode", "ZCode", "DSH"])
-        #expect(rows.map(\.versionText) == Array(repeating: "Checking...", count: 6))
-        #expect(rows.last?.sessionsLocation == "~/.dsh/sessions")
+        #expect(rows.map(\.agent) == [.claudeCode, .codex, .openCode, .kimiCode, .zcode, .dsh, .agy])
+        #expect(rows.map(\.name) == ["ClaudeCode", "Codex", "OpenCode", "KimiCode", "ZCode", "DSH", "AGY"])
+        #expect(rows.map(\.versionText) == Array(repeating: "Checking...", count: 7))
+        #expect(rows.last?.sessionsLocation == "~/.gemini/antigravity-cli/brain")
     }
 
     @Test func settingsCategoriesIncludeAgentsBetweenGeneralAndPricing() {
@@ -58,8 +58,12 @@ import Testing
 
         let rows = await diagnostics.loadRows()
 
-        #expect(rows.map(\.versionText) == ["Version 1.0.43", "Version unavailable", "CLI not found", "CLI not found", "CLI not found", "CLI not found"])
-        #expect(rows.map(\.sessionsExist) == [false, true, false, false, false, false])
+        let expectedVersions = [
+            "CLI not found", "Version 1.0.43", "Version unavailable",
+            "CLI not found", "CLI not found", "CLI not found", "CLI not found"
+        ]
+        #expect(rows.map(\.versionText) == expectedVersions)
+        #expect(rows.map(\.sessionsExist) == [false, false, true, false, false, false, false])
     }
 
     @Test func openCodeLocationKeepsExistingEnvironmentPrecedence() {

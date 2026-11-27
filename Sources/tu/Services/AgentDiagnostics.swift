@@ -390,6 +390,11 @@ struct AgentDiagnosticsService: Sendable {
                 agent: .dsh,
                 executableName: "dsh",
                 sessionsLocation: home.appendingPathComponent(".dsh/sessions")
+            ),
+            Definition(
+                agent: .agy,
+                executableName: "agy",
+                sessionsLocation: home.appendingPathComponent(".gemini/antigravity-cli/brain")
             )
         ]
     }
