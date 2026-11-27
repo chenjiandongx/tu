@@ -5,8 +5,8 @@ import SQLite3
 // Codable was benchmarked and rejected — per-key decode overhead doesn't
 // fit the budget for these high-volume JSONL parsers. Do not refactor.
 
-// Antigravity CLI (`agy`) writes one append-ordered transcript per conversation
-// under ~/.gemini/antigravity-cli/brain/<conversation-id>/.system_generated/logs/
+// Antigravity CLI and Desktop each write one append-ordered transcript per conversation
+// under their own ~/.gemini/antigravity{,-cli}/brain/<id>/.system_generated/logs/
 // transcript.jsonl. `transcript_full.jsonl` carries identical token fields with
 // untruncated tool outputs, so we read the compact `transcript.jsonl` only.
 //
@@ -17,16 +17,79 @@ import SQLite3
 // matching Claude Code and DSH bucket semantics.
 //
 // Workspace paths (`workspace_uris`) and session titles live in the sibling
-// SQLite index `~/.gemini/antigravity-cli/conversation_summaries.db`.
+// SQLite index `conversation_summaries.db` in each source directory.
 struct AGYProvider: AgentProvider {
     let agent: Agent = .agy
+    private let sources: [AGYSource]
 
-    private let baseURL: URL
+    init() {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        self.init(
+            baseURL: home.appendingPathComponent(".gemini/antigravity-cli"),
+            desktopBaseURL: home.appendingPathComponent(".gemini/antigravity")
+        )
+    }
+
+    init(baseURL: URL, desktopBaseURL: URL? = nil) {
+        var sources = [AGYSource(baseURL: baseURL, appDataDir: "antigravity-cli")]
+        if let desktopBaseURL {
+            sources.append(AGYSource(baseURL: desktopBaseURL, appDataDir: "antigravity"))
+        }
+        self.sources = sources
+    }
+
+    var isAvailable: Bool { sources.contains { $0.isAvailable } }
+
+    func enumerateFiles() -> [(path: String, mtime: Int)] {
+        sources.flatMap { $0.enumerateFiles() }
+    }
+
+    func enumerateSessionMetaFiles() -> [(path: String, mtime: Int)] {
+        sources.flatMap { $0.enumerateSessionMetaFiles() }
+    }
+
+    func parseFiles(_ files: [(path: String, mtime: Int)]) async throws -> [AssistantMessage] {
+        var messages: [AssistantMessage] = []
+        for source in sources {
+            let sourceFiles = files.filter { source.containsTranscript($0.path) }
+            guard !sourceFiles.isEmpty else { continue }
+            messages.append(contentsOf: try await source.parseFiles(sourceFiles))
+        }
+        return messages
+    }
+
+    func parseSessionMeta(_ files: [(path: String, mtime: Int)]) async throws -> [SessionMeta] {
+        var meta: [SessionMeta] = []
+        for source in sources {
+            meta.append(contentsOf: try await source.parseSessionMeta(files))
+        }
+        return meta
+    }
+
+    static func parseSQLiteTimestamp(
+        _ raw: String,
+        fmtFull: ISO8601DateFormatter,
+        fmtBasic: ISO8601DateFormatter
+    ) -> TimeInterval? {
+        AGYSource.parseSQLiteTimestamp(raw, fmtFull: fmtFull, fmtBasic: fmtBasic)
+    }
+}
+
+private struct AGYSource: AgentProvider {
+    let agent: Agent = .agy
+    let baseURL: URL
+    let appDataDir: String
     private let connection = SQLiteReadConnection()
 
-    init(baseURL: URL? = nil) {
-        self.baseURL = baseURL ?? FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".gemini/antigravity-cli")
+    init(baseURL: URL, appDataDir: String) {
+        self.baseURL = baseURL
+        self.appDataDir = appDataDir
+    }
+
+    func containsTranscript(_ path: String) -> Bool {
+        // Directory enumeration can resolve /var to /private/var on macOS.
+        URL(fileURLWithPath: path).resolvingSymlinksInPath().path
+            .hasPrefix(brainURL.resolvingSymlinksInPath().path + "/")
     }
 
     private var brainURL: URL {
@@ -90,16 +153,16 @@ struct AGYProvider: AgentProvider {
         let db = try openDatabase()
         guard try tableExists("conversation_summaries", db: db) else { return [] }
 
-        // conversation_summaries.db can also index desktop `~/.gemini/antigravity`
-        // rows (`app_data_dir = 'antigravity'`). Keep CLI rows only (NULL or empty
-        // `app_data_dir` tolerated for legacy/minimal rows).
+        // A source index can include the other app's conversations for import.
+        // Only its own rows (plus legacy rows without a source) belong here.
         let sql = """
             SELECT conversation_id, title, last_modified_time
             FROM conversation_summaries
-            WHERE title != '' AND (app_data_dir IS NULL OR app_data_dir IN ('antigravity-cli', ''))
+            WHERE title != '' AND (app_data_dir IS NULL OR app_data_dir IN (?, ''))
             """
         let stmt = try prepare(sql, db: db)
         defer { sqlite3_finalize(stmt) }
+        sqlite3_bind_text(stmt, 1, appDataDir, -1, sqliteTransient)
 
         let fmtFull = TimestampFormatters.full
         let fmtBasic = TimestampFormatters.basic
@@ -136,11 +199,16 @@ struct AGYProvider: AgentProvider {
         guard try tableExists("conversation_summaries", db: db) else { return [:] }
 
         let stmt = try prepare(
-            "SELECT conversation_id, workspace_uris, parent_conversation_id FROM conversation_summaries",
+            """
+            SELECT conversation_id, workspace_uris, parent_conversation_id
+            FROM conversation_summaries
+            WHERE app_data_dir IS NULL OR app_data_dir IN (?, '')
+            """,
             db: db
         )
         defer { sqlite3_finalize(stmt) }
 
+        sqlite3_bind_text(stmt, 1, appDataDir, -1, sqliteTransient)
         var map: [String: WorkspaceSummary] = [:]
         while true {
             let step = sqlite3_step(stmt)
