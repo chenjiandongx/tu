@@ -112,3 +112,33 @@ private func makeMessage(
         #expect(models.first(where: { $0.model == "totally-fake-model-xyz" })?.isPriced == false)
     }
 }
+
+@Test func testAGYCachedEffortVariantCostsUpdateWithoutReparse() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    try makeAGYTranscript(at: dir, conversationId: "priced", lines: [
+        makeAGYStepLine(
+            stepIndex: 1, model: "gemini-4-neon-high",
+            inputTokens: 1_000_000, cacheReadTokens: 1_000_000, outputTokens: 1_000_000
+        )
+    ])
+    let provider = AGYProvider(baseURL: dir)
+    let messages = try await provider.parseFiles(provider.enumerateFiles())
+    await withPricing([:]) {
+        let cache = CacheStore(dbPath: ":memory:")
+        cache.insertMessages(messages)
+        cache.rebuildAggregates(agent: .agy)
+        #expect(cache.modelUsage(agent: .agy, dateRange: nil).first?.isPriced == false)
+        PricingEngine.shared.reload([
+            "gemini-4-neon": ModelPricing(input: 3e-6, output: 15e-6, cacheCreation: 0, cacheRead: 0.15e-6)
+        ])
+        // The cached normalized key retains its effort suffix; all cost readers must resolve the alias.
+        let model = cache.modelUsage(agent: .agy, dateRange: nil).first
+        #expect(model?.isPriced == true)
+        #expect(abs((model?.costUSD ?? -1) - 18.15) < 1e-9)
+        #expect(abs((cache.perAgentDayCost(agent: .agy)["2026-11-27"]?[.agy] ?? -1) - 18.15) < 1e-9)
+        let session = cache.sessionUsage(agent: .agy, dateRange: nil, projectPath: "").first
+        #expect(abs((session?.costUSD ?? -1) - 18.15) < 1e-9)
+        #expect(model?.requestCount == 1)
+    }
+}

@@ -245,6 +245,33 @@ struct PricingEngineTests {
         }
     }
 
+    @Test(arguments: ["low", "medium", "high", "xhigh"])
+    func testGeminiNeonEffortAliasUsesCatalogRates(effort: String) async {
+        await withPricing(["gemini-4-neon": ModelPricing(input: 3e-6, output: 15e-6, cacheCreation: 0, cacheRead: 0.15e-6)]) {
+            let engine = PricingEngine.shared
+            let base = engine.pricing(for: "gemini-4-neon")
+            let variant = "gemini-4-neon-\(effort)"
+            #expect(engine.pricing(for: variant) == base)
+            #expect(engine.pricing(for: "google/\(variant.uppercased())") == base)
+            #expect(engine.snapshot()[variant] == base)
+            #expect(PricingEngine.normalize(variant) == variant)
+            #expect(engine.pricing(for: "gemini-4-neon-unknown") == nil)
+        }
+    }
+
+    @Test func testGeminiNeonAliasRequiresTargetAndYieldsToCatalogVariant() async {
+        await withPricing([:]) {
+            let engine = PricingEngine.shared
+            #expect(engine.pricing(for: "gemini-4-neon-high") == nil)
+            let base = ModelPricing(input: 1, output: 2, cacheCreation: 0, cacheRead: 0)
+            let variant = ModelPricing(input: 3, output: 4, cacheCreation: 0, cacheRead: 0)
+            engine.reload(["gemini-4-neon": base, "gemini-4-neon-high": variant])
+            #expect(engine.pricing(for: "gemini-4-neon-high") == variant)
+            engine.reload(["gemini-4-neon": base])
+            #expect(engine.pricing(for: "gemini-4-neon-high") == base)
+        }
+    }
+
     @Test func testConcurrentReadsAreSafe() async {
         await withTestSerializer {
             let engine = PricingEngine.shared
