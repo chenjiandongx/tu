@@ -9,11 +9,11 @@ SCREENSHOT  := /tmp/$(APP_NAME)-screenshot.png
 # VERSION is the exact tag on HEAD (stripped of optional leading v) when
 # tagged — keeping CI release builds deterministic across midnight rollovers —
 # and defaults to YYYYMMDD-<8-char-sha> (build date + HEAD hash) otherwise.
-BUILD_DATE  ?= $(shell date +%Y%m%d)
+BUILD_DATE  := $(shell date +%Y%m%d)
 GIT_SHA     := $(shell git rev-parse HEAD 2>/dev/null | cut -c1-8)
 GIT_SHA     := $(if $(GIT_SHA),$(GIT_SHA),unknown)
 VERSION_RAW := $(shell git describe --tags --exact-match 2>/dev/null)
-VERSION     ?= $(if $(VERSION_RAW),$(patsubst v%,%,$(VERSION_RAW)),$(BUILD_DATE)-$(GIT_SHA))
+VERSION     := $(if $(VERSION_RAW),$(patsubst v%,%,$(VERSION_RAW)),$(BUILD_DATE)-$(GIT_SHA))
 BUILD       := $(shell git rev-list --count HEAD 2>/dev/null || echo 0)
 
 .PHONY: help build install dev reload test check clean \
