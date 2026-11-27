@@ -107,9 +107,6 @@ struct PricingSyncerTests {
                 return (Data(fixture.utf8), resp)
             }
 
-            // Ensure first refresh sees a different state — clear the table.
-            engine.reload([:])
-
             let syncer = PricingSyncer(apiClient: APIClient(session: makeStubbedSession()), store: store, engine: engine)
             // First call: state is empty, fixture differs → full save+reload.
             let first = try await syncer.refresh()
@@ -134,8 +131,6 @@ struct PricingSyncerTests {
                 let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
                 return (Data(fixture.utf8), resp)
             }
-
-            engine.reload([:])
 
             let syncer = PricingSyncer(apiClient: APIClient(session: makeStubbedSession()), store: store, engine: engine)
             // Actor isolation serializes the post-fetch state mutation; both
