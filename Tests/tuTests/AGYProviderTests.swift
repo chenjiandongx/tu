@@ -217,3 +217,81 @@ import Testing
     #expect(metas.count == 1)
     #expect(metas.first?.title == "Legacy Row")
 }
+
+@Test(arguments: [false, true])
+func testAGYDesktopParsingAndSourceIsolation(includeCLI: Bool) async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let cli = dir.appendingPathComponent("antigravity-cli")
+    let desktop = dir.appendingPathComponent("antigravity")
+    try makeAGYTranscript(at: desktop, conversationId: "desktop-child", lines: agyDemoLines)
+    try makeAGYTranscript(at: desktop, conversationId: "desktop-child", lines: agyDemoLines, fileName: "transcript_full.jsonl")
+    try makeAGYSummariesDB(at: desktop, rows: [
+        AGYFixtureSummary(conversationId: "desktop-parent", workspaceURIs: #"["file:///repos/desktop"]"#, appDataDir: "antigravity"),
+        AGYFixtureSummary(
+            conversationId: "desktop-child", title: "Desktop", workspaceURIs: "",
+            parentConversationId: "desktop-parent", appDataDir: "antigravity"
+        ),
+        AGYFixtureSummary(conversationId: "cli-session", title: "Wrong source", appDataDir: "antigravity-cli")
+    ])
+    if includeCLI {
+        try makeAGYTranscript(at: cli, conversationId: "cli-session", lines: agyDemoLines)
+        try makeAGYSummariesDB(at: cli, rows: [
+            AGYFixtureSummary(conversationId: "cli-session", title: "CLI", workspaceURIs: #"["file:///repos/cli"]"#),
+            AGYFixtureSummary(conversationId: "desktop-child", title: "Wrong source", appDataDir: "antigravity")
+        ])
+    }
+    let provider = AGYProvider(baseURL: cli, desktopBaseURL: desktop)
+    #expect(provider.isAvailable)
+    #expect(provider.enumerateFiles().count == (includeCLI ? 2 : 1))
+    #expect(provider.enumerateSessionMetaFiles().count == (includeCLI ? 2 : 1))
+    let result = try await provider.parseFilesAndMeta(
+        messageFiles: provider.enumerateFiles(), metadataFiles: provider.enumerateSessionMetaFiles()
+    )
+    let desktopMessages = result.messages.filter { $0.sessionId == "desktop-child" }
+    #expect(desktopMessages.count == 2)
+    #expect(desktopMessages.allSatisfy { $0.projectPath == "/repos/desktop" })
+    #expect(desktopMessages.last?.model == "gemini-4-neon-high")
+    #expect(result.meta.first { $0.sessionId == "desktop-child" }?.title == "Desktop")
+    #expect(!result.meta.contains { $0.title == "Wrong source" })
+    if includeCLI {
+        #expect(result.messages.filter { $0.sessionId == "cli-session" }.allSatisfy { $0.projectPath == "/repos/cli" })
+        #expect(result.meta.first { $0.sessionId == "cli-session" }?.title == "CLI")
+    }
+    let desktopMeta = try await provider.parseSessionMeta(provider.enumerateSessionMetaFiles().filter { $0.path.hasPrefix(desktop.path + "/") })
+    #expect(desktopMeta.count == 2)
+    #expect(!desktopMeta.contains { $0.sessionId == "cli-session" })
+}
+
+@Test func testAGYBothMissingAndDesktopWithoutIndex() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let desktop = dir.appendingPathComponent("desktop")
+    let provider = AGYProvider(baseURL: dir.appendingPathComponent("cli"), desktopBaseURL: desktop)
+    #expect(!provider.isAvailable)
+    #expect(provider.enumerateFiles().isEmpty)
+    try makeAGYTranscript(at: desktop, conversationId: "no-index", lines: agyDemoLines)
+    #expect(provider.isAvailable)
+    let messages = try await provider.parseFiles(provider.enumerateFiles())
+    #expect(messages.count == 2)
+    #expect(messages.allSatisfy { $0.projectPath.isEmpty })
+    #expect(provider.enumerateSessionMetaFiles().isEmpty)
+}
+
+@Test func testAGYMetadataWALInvalidationIsSourceSpecific() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let cli = dir.appendingPathComponent("cli")
+    let desktop = dir.appendingPathComponent("desktop")
+    for root in [cli, desktop] {
+        try makeAGYTranscript(at: root, conversationId: "fixture", lines: [])
+        let db = try makeAGYSummariesDB(at: root, rows: [])
+        try FileManager.default.setAttributes([.modificationDate: Date.now.addingTimeInterval(-3_600)], ofItemAtPath: db.path)
+    }
+    let provider = AGYProvider(baseURL: cli, desktopBaseURL: desktop)
+    let before = provider.enumerateSessionMetaFiles()
+    try writeFile(desktop, name: "conversation_summaries.db-wal", content: "wal-update")
+    let after = provider.enumerateSessionMetaFiles()
+    #expect(after[0].mtime == before[0].mtime)
+    #expect(after[1].mtime > before[1].mtime)
+}
