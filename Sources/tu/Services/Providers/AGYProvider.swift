@@ -64,7 +64,7 @@ struct AGYProvider: AgentProvider {
     }
 
     func parseFiles(_ files: [(path: String, mtime: Int)]) async throws -> [AssistantMessage] {
-        let summaries = readWorkspaceSummaries()
+        let summaries = try readWorkspaceSummaries()
         var results: [AssistantMessage] = []
         await withTaskGroup(of: [AssistantMessage].self) { group in
             for file in files {
@@ -85,19 +85,20 @@ struct AGYProvider: AgentProvider {
     func parseSessionMeta(_ files: [(path: String, mtime: Int)]) async throws -> [SessionMeta] {
         let dbURL = summariesDBURL
         guard let metaFile = files.first(where: { $0.path == dbURL.path }),
-              FileManager.default.fileExists(atPath: dbURL.path),
-              let db = connection.open(path: dbURL.path) else { return [] }
+              FileManager.default.fileExists(atPath: dbURL.path) else { return [] }
+
+        let db = try openDatabase()
+        guard try tableExists("conversation_summaries", db: db) else { return [] }
 
         // conversation_summaries.db can also index desktop `~/.gemini/antigravity`
-        // rows (`app_data_dir = 'antigravity'`). Keep CLI rows only (empty
+        // rows (`app_data_dir = 'antigravity'`). Keep CLI rows only (NULL or empty
         // `app_data_dir` tolerated for legacy/minimal rows).
         let sql = """
             SELECT conversation_id, title, last_modified_time
             FROM conversation_summaries
-            WHERE title != '' AND (app_data_dir = 'antigravity-cli' OR app_data_dir = '')
+            WHERE title != '' AND (app_data_dir IS NULL OR app_data_dir IN ('antigravity-cli', ''))
             """
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
+        let stmt = try prepare(sql, db: db)
         defer { sqlite3_finalize(stmt) }
 
         let fmtFull = TimestampFormatters.full
@@ -105,7 +106,10 @@ struct AGYProvider: AgentProvider {
         let fallbackMtime = TimeInterval(metaFile.mtime)
 
         var results: [SessionMeta] = []
-        while sqlite3_step(stmt) == SQLITE_ROW {
+        while true {
+            let step = sqlite3_step(stmt)
+            if step == SQLITE_DONE { return results }
+            guard step == SQLITE_ROW else { throw queryError(db: db) }
             guard let idPtr = sqlite3_column_text(stmt, 0),
                   let titlePtr = sqlite3_column_text(stmt, 1) else { continue }
             let id = String(cString: idPtr)
@@ -117,7 +121,6 @@ struct AGYProvider: AgentProvider {
                 ?? fallbackMtime
             results.append(SessionMeta(sessionId: id, agent: .agy, title: title, capturedAt: capturedAt))
         }
-        return results
     }
 
     // MARK: - Summary index helpers
@@ -127,18 +130,22 @@ struct AGYProvider: AgentProvider {
         let parentId: String
     }
 
-    private func readWorkspaceSummaries() -> [String: WorkspaceSummary] {
-        let dbURL = summariesDBURL
-        guard FileManager.default.fileExists(atPath: dbURL.path),
-              let db = connection.open(path: dbURL.path) else { return [:] }
+    private func readWorkspaceSummaries() throws -> [String: WorkspaceSummary] {
+        guard FileManager.default.fileExists(atPath: summariesDBURL.path) else { return [:] }
+        let db = try openDatabase()
+        guard try tableExists("conversation_summaries", db: db) else { return [:] }
 
-        let sql = "SELECT conversation_id, workspace_uris, parent_conversation_id FROM conversation_summaries"
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [:] }
+        let stmt = try prepare(
+            "SELECT conversation_id, workspace_uris, parent_conversation_id FROM conversation_summaries",
+            db: db
+        )
         defer { sqlite3_finalize(stmt) }
 
         var map: [String: WorkspaceSummary] = [:]
-        while sqlite3_step(stmt) == SQLITE_ROW {
+        while true {
+            let step = sqlite3_step(stmt)
+            if step == SQLITE_DONE { return map }
+            guard step == SQLITE_ROW else { throw queryError(db: db) }
             guard let idPtr = sqlite3_column_text(stmt, 0) else { continue }
             let id = String(cString: idPtr)
             let rawURIs = sqlite3_column_text(stmt, 1).map { String(cString: $0) } ?? ""
@@ -148,7 +155,33 @@ struct AGYProvider: AgentProvider {
                 parentId: parentId
             )
         }
-        return map
+    }
+
+    private func tableExists(_ table: String, db: OpaquePointer) throws -> Bool {
+        let stmt = try prepare("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?)", db: db)
+        defer { sqlite3_finalize(stmt) }
+        sqlite3_bind_text(stmt, 1, table, -1, sqliteTransient)
+        guard sqlite3_step(stmt) == SQLITE_ROW else { throw queryError(db: db) }
+        return sqlite3_column_int(stmt, 0) == 1
+    }
+
+    private func openDatabase() throws -> OpaquePointer {
+        guard let db = connection.open(path: summariesDBURL.path) else {
+            throw AGYProviderError.openFailed(summariesDBURL.path)
+        }
+        return db
+    }
+
+    private func prepare(_ sql: String, db: OpaquePointer) throws -> OpaquePointer {
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {
+            throw queryError(db: db)
+        }
+        return stmt
+    }
+
+    private func queryError(db: OpaquePointer) -> AGYProviderError {
+        .queryFailed(String(cString: sqlite3_errmsg(db)))
     }
 
     // transcript.jsonl → logs → .system_generated → <conversation-id>
@@ -212,6 +245,18 @@ struct AGYProvider: AgentProvider {
     }
 }
 
+private enum AGYProviderError: LocalizedError {
+    case openFailed(String)
+    case queryFailed(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .openFailed(let path): "Could not open AGY database at \(path)"
+        case .queryFailed(let message): "Could not read AGY database: \(message)"
+        }
+    }
+}
+
 private enum FileParser {
     static func parseFile(_ url: URL, sessionId: String, projectPath: String) -> [AssistantMessage] {
         let fmtFull = TimestampFormatters.full
@@ -235,11 +280,11 @@ private enum FileParser {
                 model = lastKnownModel ?? "unknown"
             }
 
-            let input = json["input_tokens"] as? Int ?? 0
-            let output = json["output_tokens"] as? Int ?? 0
-            let cacheRead = json["cache_read_tokens"] as? Int ?? 0
-            let cacheCreation = json["cache_creation_tokens"] as? Int ?? 0
-            guard input + output + cacheRead + cacheCreation > 0 else { return true }
+            let input = max(0, json["input_tokens"] as? Int ?? 0)
+            let output = max(0, json["output_tokens"] as? Int ?? 0)
+            let cacheRead = max(0, json["cache_read_tokens"] as? Int ?? 0)
+            let cacheCreation = max(0, json["cache_creation_tokens"] as? Int ?? 0)
+            guard input > 0 || output > 0 || cacheRead > 0 || cacheCreation > 0 else { return true }
 
             guard let parsed = parseTimestamp(json["created_at"], formatterFull: fmtFull, formatterBasic: fmtBasic),
                   !parsed.date.isEmpty

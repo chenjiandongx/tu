@@ -15,6 +15,13 @@ private func agyTestError() -> NSError {
     NSError(domain: "AGYFixtures", code: 1)
 }
 
+func executeAGYSQL(_ sql: String, at dbURL: URL) throws {
+    var db: OpaquePointer?
+    guard sqlite3_open(dbURL.path, &db) == SQLITE_OK, let db else { throw agyTestError() }
+    defer { sqlite3_close(db) }
+    guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else { throw agyTestError() }
+}
+
 @discardableResult
 func makeAGYTranscript(
     at baseDir: URL,
@@ -113,7 +120,7 @@ func makeAGYSummariesDB(
             workspace_uris TEXT NOT NULL DEFAULT '',
             last_modified_time DATETIME NOT NULL DEFAULT '',
             parent_conversation_id TEXT NOT NULL DEFAULT '',
-            app_data_dir TEXT NOT NULL DEFAULT ''
+            app_data_dir TEXT DEFAULT ''
         );
         """
     guard sqlite3_exec(db, schema, nil, nil, nil) == SQLITE_OK else { throw agyTestError() }

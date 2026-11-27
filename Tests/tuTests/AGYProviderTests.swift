@@ -166,3 +166,54 @@ import Testing
     #expect(provider.isAvailable)
     #expect(provider.enumerateFiles().isEmpty)
 }
+
+@Test func testAGYIncompatibleSummarySchemaThrows() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    try makeAGYTranscript(at: dir, conversationId: "conv-1", lines: agyDemoLines)
+
+    // Create a broken table missing columns so SQLite prepare fails instead of silently swallowing.
+    let dbURL = dir.appendingPathComponent("conversation_summaries.db")
+    try executeAGYSQL("CREATE TABLE conversation_summaries (conversation_id TEXT)", at: dbURL)
+
+    let provider = AGYProvider(baseURL: dir)
+    do {
+        _ = try await provider.parseFiles(provider.enumerateFiles())
+        Issue.record("Expected AGYProvider to throw on incompatible schema")
+    } catch {
+        #expect(error.localizedDescription.contains("AGY"))
+    }
+}
+
+@Test func testAGYClampsNegativeTokensAndToleratesNullAppDataDir() async throws {
+    let dir = makeTempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    let convId = "conv-edge"
+    try makeAGYTranscript(at: dir, conversationId: convId, lines: [
+        makeAGYStepLine(
+            stepIndex: 1,
+            createdAt: "2026-11-27T04:34:00Z",
+            model: "gemini-3-flash-preview",
+            inputTokens: -50,
+            cacheReadTokens: 0,
+            outputTokens: 42
+        )
+    ])
+    let dbURL = try makeAGYSummariesDB(at: dir, rows: [])
+    try executeAGYSQL("""
+        INSERT INTO conversation_summaries (conversation_id, title, workspace_uris, last_modified_time, app_data_dir)
+        VALUES ('conv-edge', 'Legacy Row', '', '2026-11-27 04:34:00+00:00', NULL)
+        """, at: dbURL)
+
+    let provider = AGYProvider(baseURL: dir)
+    let (messages, metas) = try await provider.parseFilesAndMeta(
+        messageFiles: provider.enumerateFiles(),
+        metadataFiles: provider.enumerateSessionMetaFiles()
+    )
+    #expect(messages.count == 1)
+    #expect(messages.first?.inputTokens == 0)
+    #expect(messages.first?.outputTokens == 42)
+    #expect(metas.count == 1)
+    #expect(metas.first?.title == "Legacy Row")
+}
