@@ -51,7 +51,7 @@ struct AGYProvider: AgentProvider {
     func parseFiles(_ files: [(path: String, mtime: Int)]) async throws -> [AssistantMessage] {
         var messages: [AssistantMessage] = []
         for source in sources {
-            let sourceFiles = files.filter { source.containsTranscript($0.path) }
+            let sourceFiles = source.transcriptFiles(in: files)
             guard !sourceFiles.isEmpty else { continue }
             messages.append(contentsOf: try await source.parseFiles(sourceFiles))
         }
@@ -75,8 +75,7 @@ struct AGYProvider: AgentProvider {
     }
 }
 
-private struct AGYSource: AgentProvider {
-    let agent: Agent = .agy
+private struct AGYSource: Sendable {
     let baseURL: URL
     let appDataDir: String
     private let connection = SQLiteReadConnection()
@@ -86,10 +85,10 @@ private struct AGYSource: AgentProvider {
         self.appDataDir = appDataDir
     }
 
-    func containsTranscript(_ path: String) -> Bool {
+    func transcriptFiles(in files: [(path: String, mtime: Int)]) -> [(path: String, mtime: Int)] {
         // Directory enumeration can resolve /var to /private/var on macOS.
-        URL(fileURLWithPath: path).resolvingSymlinksInPath().path
-            .hasPrefix(brainURL.resolvingSymlinksInPath().path + "/")
+        let prefix = brainURL.resolvingSymlinksInPath().path + "/"
+        return files.filter { URL(fileURLWithPath: $0.path).resolvingSymlinksInPath().path.hasPrefix(prefix) }
     }
 
     private var brainURL: URL {
