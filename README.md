@@ -144,7 +144,13 @@ The only outbound call is quota refresh, which hits the provider's usage API wit
 | Kimi Code | `~/.kimi-code/sessions/wd_*/session_*/agents/*/wire.jsonl` |
 | ZCode | `~/.zcode/cli/db/db.sqlite` (including its WAL) |
 | DSH | `~/.dsh/sessions/*/session-*/session.v4.jsonl(.zstd)` |
-| AGY | `~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl`, `~/.gemini/antigravity-cli/conversation_summaries.db` |
+| AGY (CLI & Desktop) | `transcript.jsonl` under `~/.gemini/antigravity-cli/brain/*/.system_generated/logs/` and `~/.gemini/antigravity/brain/*/.system_generated/logs/`; `conversation_summaries.db` in each source directory |
+
+Antigravity CLI and Desktop usage appears together under AGY. Each source is read independently;
+imported conversation history is not deduplicated across different conversation IDs.
+The menu bar icon checks for recent session-log writes every 15 seconds and stays green
+while a monitored source has written within the last 30 seconds. A running task that does
+not write logs for longer than that window can appear idle.
 
 ## Development
 

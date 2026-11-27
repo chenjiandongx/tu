@@ -34,7 +34,7 @@ import Testing
         #expect(rows.map(\.agent) == [.claudeCode, .codex, .openCode, .kimiCode, .zcode, .dsh, .agy])
         #expect(rows.map(\.name) == ["ClaudeCode", "Codex", "OpenCode", "KimiCode", "ZCode", "DSH", "AGY"])
         #expect(rows.map(\.versionText) == Array(repeating: "Checking...", count: 7))
-        #expect(rows.last?.sessionsLocation == "~/.gemini/antigravity-cli/brain")
+        #expect(rows.last?.sessionsLocation == "~/.gemini/antigravity-cli/brain\n~/.gemini/antigravity/brain")
     }
 
     @Test func settingsCategoriesIncludeAgentsBetweenGeneralAndPricing() {
@@ -64,6 +64,22 @@ import Testing
         ]
         #expect(rows.map(\.versionText) == expectedVersions)
         #expect(rows.map(\.sessionsExist) == [false, false, true, false, false, false, false])
+    }
+
+    @Test(arguments: [[], ["antigravity-cli"], ["antigravity"], ["antigravity-cli", "antigravity"]])
+    func agyRecognizesEitherSessionsLocation(directories: [String]) async throws {
+        let diagnostics = AgentDiagnosticsService(
+            environment: [:],
+            homeDirectory: URL(fileURLWithPath: "/Users/tester"),
+            fileExists: { path in directories.contains { path == "/Users/tester/.gemini/\($0)/brain" } },
+            commandRunner: StubCommandRunner(probes: ["agy": .found("Version 1.5.18")])
+        )
+        let row = try #require(diagnostics.initialRows().last)
+        #expect(row.sessionsExist == !directories.isEmpty)
+        #expect(row.sessionsLocation.components(separatedBy: "\n").count == 2)
+        let loaded = await diagnostics.loadRows()
+        #expect(loaded.first { $0.agent == .agy }?.versionText == "CLI Version 1.5.18")
+        #expect(loaded.first { $0.agent == .agy }?.sessionsExist == !directories.isEmpty)
     }
 
     @Test func openCodeLocationKeepsExistingEnvironmentPrecedence() {

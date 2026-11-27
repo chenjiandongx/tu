@@ -12,7 +12,7 @@ struct AgentsSettings: View {
     var body: some View {
         SettingsPage(
             title: "Agents",
-            subtitle: "Installed command line tools and session locations."
+            subtitle: "Local agents and session locations."
         ) {
             SettingsGroup(title: "Supported Agents") {
                 ForEach(rows) { row in
