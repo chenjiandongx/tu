@@ -19,6 +19,12 @@ enum QuotaAgent: String, CaseIterable, Codable, Sendable {
         }
     }
 
+    func displayName(plan: String?) -> String {
+        guard let plan, !plan.isEmpty else { return displayName }
+        let tier = self == .codex && plan.lowercased() == "prolite" ? "Pro" : plan.capitalized
+        return "\(displayName) (\(tier))"
+    }
+
     var iconName: String {
         switch self {
         case .agy: "antigravity"

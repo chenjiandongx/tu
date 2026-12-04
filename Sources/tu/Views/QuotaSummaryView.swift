@@ -66,8 +66,7 @@ private struct QuotaSummaryRow: View {
     // GLM and ChatGPT surface a plan level via credentialMessage. Append it to
     // the display name so the user can tell which tier they're paying for.
     private var rowDisplayName: String {
-        guard let msg = quota.credentialMessage, !msg.isEmpty else { return agent.displayName }
-        return "\(agent.displayName) (\(msg.capitalized))"
+        agent.displayName(plan: quota.credentialMessage)
     }
 
     private var fiveHourTier: QuotaTier? {
