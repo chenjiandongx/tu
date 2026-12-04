@@ -5,10 +5,11 @@ import Foundation
 // them into `Agent` would pollute the heatmap/project/model tabs.
 /// Network-bound quota agents. Superset of `Agent` adding Kimi and MiniMax, which surface only via external credential stores.
 enum QuotaAgent: String, CaseIterable, Codable, Sendable {
-    case claudeCode, codex, glm, kimi, minimax, openCode
+    case agy, claudeCode, codex, glm, kimi, minimax, openCode
 
     var displayName: String {
         switch self {
+        case .agy: "AGY"
         case .claudeCode: "ClaudeCode"
         case .codex: "ChatGPT"
         case .glm: "GLM"
@@ -20,6 +21,7 @@ enum QuotaAgent: String, CaseIterable, Codable, Sendable {
 
     var iconName: String {
         switch self {
+        case .agy: "antigravity"
         case .claudeCode: "claude"
         case .codex: "openai"
         case .glm: "glm"
@@ -31,6 +33,7 @@ enum QuotaAgent: String, CaseIterable, Codable, Sendable {
 
     var sfSymbol: String {
         switch self {
+        case .agy: "a.square"
         case .claudeCode: "sparkles"
         case .codex: "cube"
         case .glm: "cpu"
