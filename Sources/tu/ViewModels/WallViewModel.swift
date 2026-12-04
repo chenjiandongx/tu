@@ -97,6 +97,7 @@ final class WallViewModel {
         ]
         self.cache = cache ?? CacheStore()
         self.fetchers = fetchers ?? [
+            AGYQuotaFetcher(),
             ClaudeQuotaFetcher(),
             CodexQuotaFetcher(),
             GLMQuotaFetcher(),
