@@ -236,10 +236,11 @@ struct QuotaFetcherTests {
         }
     }
 
-    @Test func codexExtractsPlanFromIdToken() async throws {
+    @Test(arguments: [("plus", "ChatGPT (Plus)"), ("prolite", "ChatGPT (Pro)")])
+    func codexExtractsPlanFromIdToken(plan: String, displayName: String) async throws {
         try await withTestSerializer {
             let jwt = makeJWT(payload: [
-                "https://api.openai.com/auth": ["chatgpt_plan_type": "plus"] as Any
+                "https://api.openai.com/auth": ["chatgpt_plan_type": plan] as Any
             ])
             let auth = try tempFile(containing: """
             {"auth_mode":"chatgpt","tokens":{"access_token":"abc","id_token":"\(jwt)"}}
@@ -257,7 +258,8 @@ struct QuotaFetcherTests {
             )
             let quota = await fetcher.fetch()
             #expect(quota.success)
-            #expect(quota.credentialMessage == "plus")
+            #expect(quota.credentialMessage == plan)
+            #expect(fetcher.agent.displayName(plan: quota.credentialMessage) == displayName)
         }
     }
 
@@ -280,6 +282,7 @@ struct QuotaFetcherTests {
             let quota = await fetcher.fetch()
             #expect(quota.success)
             #expect(quota.credentialMessage == nil)
+            #expect(fetcher.agent.displayName(plan: quota.credentialMessage) == "ChatGPT")
         }
     }
 
