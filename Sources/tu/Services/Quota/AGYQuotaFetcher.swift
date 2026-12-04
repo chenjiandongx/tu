@@ -4,7 +4,7 @@ enum AGYUsageCommandResult: Sendable {
     case notFound
     case completed(exitCode: Int32, stdout: Data)
     case timedOut
-    case launchFailed(String)
+    case launchFailed
 }
 
 protocol AGYUsageCommandRunning: Sendable {
@@ -132,7 +132,7 @@ struct AGYUsageCommandRunner: AGYUsageCommandRunning {
         do {
             try process.run()
         } catch {
-            return .launchFailed(error.localizedDescription)
+            return .launchFailed
         }
 
         let readHandle = stdoutPipe.fileHandleForReading
@@ -148,7 +148,7 @@ struct AGYUsageCommandRunner: AGYUsageCommandRunning {
             }
             group.addTask {
                 try? await Task.sleep(for: .seconds(timeout))
-                if process.isRunning {
+                if !Task.isCancelled, process.isRunning {
                     process.terminate()
                 }
                 return .timedOut
@@ -188,7 +188,7 @@ final class AGYQuotaFetcher: QuotaFetcher {
         }
     }
 
-    func parseOutput(_ data: Data) -> SubscriptionQuota {
+    private func parseOutput(_ data: Data) -> SubscriptionQuota {
         guard let root = decodeRootObject(from: data) else {
             return Self.error(status: .valid, message: "Failed to parse AGY usage output")
         }
@@ -287,7 +287,7 @@ final class AGYQuotaFetcher: QuotaFetcher {
         let validReset = parsedReset.flatMap { $0.timeIntervalSince1970 > 0 ? $0 : nil }
 
         let remaining: Double
-        if let raw = (bucket["remaining_fraction"] as? NSNumber)?.doubleValue {
+        if let raw = bucket["remaining_fraction"] as? Double {
             remaining = max(0.0, min(1.0, raw))
         } else if validReset != nil {
             // Proto3 JSON omits zero-valued floats; an exhausted bucket with a
