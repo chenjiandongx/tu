@@ -105,7 +105,7 @@ The badge lives on the Activity tab, above the heatmap.
   <tr>
     <td width="50%" align="left" valign="middle">
       <h3>Model</h3>
-      <p>Attribution by model with a donut chart and sortable table. Sort by cost, tokens, or request count.</p>
+      <p>Daily trends by model, with a usage table showing cost, cache hit rate, and token counts.</p>
     </td>
     <td width="50%" align="center">
       <a href="docs/images/model.png"><img src="docs/images/model.png" width="400" alt="Model tab" /></a>
@@ -123,16 +123,38 @@ The badge lives on the Activity tab, above the heatmap.
 
 Requires macOS 14+.
 
+If no packaged download is available, follow the [source build instructions](#development).
+
+Current builds use an ad hoc signature and are not notarized by Apple. If macOS
+blocks a downloaded app you trust, follow Apple's
+[instructions for opening unnotarized apps](https://support.apple.com/en-us/102445).
+
 ## Zero config
 
-Launch the app and you're done. No API keys, no sign-in. tu finds the agent CLIs you already have and reads their local logs. Pricing is bundled, and quota refresh reuses the credentials your CLI already stored.
+tu finds supported agents' local logs without a separate tu account or credential
+entry. Usage statistics work from those logs. Pricing is bundled, and subscription
+quota is available when tu can reuse your existing provider credentials.
 
 ## Privacy
 
-Logs are read from disk and stay on your machine. Nothing is uploaded. The SQLite cache is derived from those logs and is safe to wipe anytime.
-ZCode retains source usage for 30 days, so wiping the cache can only rebuild the ZCode history still present in its local database.
+Session logs are processed locally. tu's quota and pricing requests do not include
+log contents, project paths, or session titles.
 
-The only outbound call is quota refresh, which hits the provider's usage API with credentials your CLI already stored.
+- **Quota refresh:** Runs at startup and when the app refreshes, including manual
+  refresh. Requests go to provider usage APIs using existing local credentials.
+  Depending on the provider, tu reads credential files, Claude Code settings,
+  cc-switch's database, or environment variables. For Claude Code, it first reads
+  the `Claude Code-credentials` Keychain entry, which may prompt for access, then
+  falls back to `~/.claude/.credentials.json`. AGY quota runs `agy usage --json`,
+  using a login shell if needed; the CLI handles its own login and token refresh.
+- **Price refresh:** Clicking **Settings → Pricing → Refresh Now** fetches the
+  model catalog from `https://openrouter.ai/api/v1/models` without credentials.
+
+The local SQLite cache at `~/Library/Application Support/tu/cache.db` contains
+usage metrics, project paths, session IDs, and titles. Clearing it, or upgrading
+to a different cache schema, rebuilds only the source data still on disk.
+ZCode retains source usage for 30 days, so older ZCode history held only in tu's
+cache is lost when the cache is rebuilt.
 
 ## Supported sources
 
@@ -171,7 +193,7 @@ From source:
 ```bash
 git clone https://github.com/chenjiandongx/tu.git
 cd tu
-make install        # build + copy to /Applications
+make install        # build + replace tu.app in /Applications
 ```
 
 Or for day-to-day work:
