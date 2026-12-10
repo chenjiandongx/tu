@@ -4,7 +4,7 @@
 
 tu is a macOS menu bar app that surfaces token usage analytics for AI coding agent CLIs (Claude Code, Codex, OpenCode, Kimi Code, ZCode, DSH, Antigravity CLI and Desktop under AGY). The popover offers a GitHub-style contribution heatmap, hourly histogram, level badge, and per-project / per-model breakdowns, sliceable by tokens / requests / cost across arbitrary date ranges. Menu bar only (`LSUIElement = true`, no Dock icon).
 
-**Stack:** Swift 6.1 · SwiftUI · SQLite (C API) · zero external dependencies
+**Stack:** Swift 6.1 · SwiftUI · SQLite (C API) · zstd (official SwiftPM source package)
 **Platform:** macOS 14 (Sonoma)+
 **Testing:** Swift Testing framework (not XCTest)
 
@@ -34,6 +34,7 @@ make restart        # Restart the app
 
 - **English only** for all code, comments, commit messages, variable names, and UI strings
 - Minimize external dependencies; only add one when the benefit clearly outweighs the maintenance cost
+- Keep zstd pinned to an exact version and commit `Package.resolved`; include its BSD license in application bundles
 - Instructions in this file take precedence over any skill or agent workflow. When a skill's instructions conflict, follow this file
 - Cache DB is fully rebuildable from source files; schema changes go directly in `createSchema()` without migration
 - Comments explain **why**, not **what**: drop inline WHAT-comments that restate the line below (e.g. `// Clamp x to stay within width`), keep rationale for non-obvious decisions (magic-number anchors, by-design defaults, domain filters, invariant guards, dedup precedence). `// MARK: -` is allowed as a structured Xcode jump-bar anchor, not a prose banner.

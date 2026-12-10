@@ -13,7 +13,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License" /></a>
   <img src="https://img.shields.io/badge/platform-macOS%2014%2B-lightgrey.svg" alt="Platform" />
   <img src="https://img.shields.io/badge/swift-6.1-orange.svg" alt="Swift" />
-  <img src="https://img.shields.io/badge/dependencies-0-success.svg" alt="Dependencies" />
+  <img src="https://img.shields.io/badge/source_dependencies-1-blue.svg" alt="Source dependencies: 1" />
 </p>
 
 <p align="center">
@@ -185,6 +185,13 @@ make check      # pre-push gate: lint --strict + tests + build
 
 `make help` lists all targets. Requires Xcode CLI tools, Swift 6.1+, SwiftLint.
 
+SwiftPM downloads the official [zstd](https://github.com/facebook/zstd) source
+package on the first build. Version 1.5.7 is pinned in `Package.swift`, and
+`Package.resolved` records the exact revision. The library is linked into the
+app; users of the packaged app do not need to install zstd separately.
+
 ## License
 
-MIT. See [LICENSE](LICENSE).
+tu's original code is MIT licensed. See [LICENSE](LICENSE) and
+[third-party notices](THIRD_PARTY_NOTICES.md) for the zstd BSD license included
+in application bundles.

@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import tu
 
-// No zstd encoder is vendored, so fixtures are real frames produced once by
-// the zstd CLI and embedded as byte literals. `withSize` records the frame
+// Fixtures are real frames produced once by the zstd CLI and embedded as
+// byte literals. `withSize` records the frame
 // content size (one-shot path); `noSize` omits it (streaming path).
 enum ZstdFixtures {
     static let payload = Data("line one\nline two\n{\"type\":\"assistant/message\",\"seq\":1}\n".utf8)

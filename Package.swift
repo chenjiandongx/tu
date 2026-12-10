@@ -4,17 +4,13 @@ import PackageDescription
 let package = Package(
     name: "tu",
     platforms: [.macOS(.v14)],
+    dependencies: [
+        .package(url: "https://github.com/facebook/zstd.git", exact: "1.5.7")
+    ],
     targets: [
-        // Vendored zstd decompressor (facebook/zstd v1.5.7 single-file decoder,
-        // decode-only) for dsh's session.v4.jsonl.zstd logs. macOS ships no
-        // zstd and the Compression framework has no ZSTD algorithm.
-        .target(
-            name: "Czstd",
-            publicHeadersPath: "include"
-        ),
         .executableTarget(
             name: "tu",
-            dependencies: ["Czstd"],
+            dependencies: [.product(name: "libzstd", package: "zstd")],
             resources: [
                 .copy("Resources/Icons"),
                 .copy("Resources/ModelNameRules.json"),
