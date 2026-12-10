@@ -48,9 +48,15 @@ bundle: generate-info-plist
 	cp -R $(BUILD_DIR)/tu_tu.bundle $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/
 	codesign --force --sign - $(BUILD_DIR)/$(BUNDLE)
 
-install: ## Build and copy to /Applications
+install: ## Build and replace the app in /Applications
 install: build
-	cp -R $(BUILD_DIR)/$(BUNDLE) $(INSTALL_DIR)/
+	@set -e; mkdir -p "$(INSTALL_DIR)"; \
+	stage=$$(mktemp -d "$(INSTALL_DIR)/.tu-install.XXXXXX"); \
+	trap 'rm -rf "$$stage"' EXIT; \
+	ditto "$(BUILD_DIR)/$(BUNDLE)" "$$stage/$(BUNDLE)"; \
+	codesign --verify --strict "$$stage/$(BUNDLE)"; \
+	rm -rf "$(INSTALL_DIR)/$(BUNDLE)"; \
+	mv "$$stage/$(BUNDLE)" "$(INSTALL_DIR)/$(BUNDLE)"
 
 dev: ## Debug build and run
 	swift build && ./.build/debug/$(APP_NAME)
