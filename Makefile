@@ -35,6 +35,7 @@ build: bundle
 
 bundle: generate-info-plist
 	swift build -c release
+	rm -rf "$(BUILD_DIR)/$(BUNDLE)"
 	@mkdir -p $(BUILD_DIR)/$(BUNDLE)/Contents/MacOS
 	@mkdir -p $(BUILD_DIR)/$(BUNDLE)/Contents/Resources
 	cp $(BUILD_DIR)/$(APP_NAME) $(BUILD_DIR)/$(BUNDLE)/Contents/MacOS/$(APP_NAME)
