@@ -40,6 +40,8 @@ bundle: generate-info-plist
 	cp $(BUILD_DIR)/$(APP_NAME) $(BUILD_DIR)/$(BUNDLE)/Contents/MacOS/$(APP_NAME)
 	cp $(RESOURCES)/Info.plist $(BUILD_DIR)/$(BUNDLE)/Contents/Info.plist
 	cp LICENSE $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/LICENSE.txt
+	cp THIRD_PARTY_NOTICES.md $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/
+	cp -R $(RESOURCES)/Licenses $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/
 	@printf 'APPL????' > $(BUILD_DIR)/$(BUNDLE)/Contents/PkgInfo
 	cp $(RESOURCES)/AppIcon/tu.icns $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/tu.icns
 	cp -R $(BUILD_DIR)/tu_tu.bundle $(BUILD_DIR)/$(BUNDLE)/Contents/Resources/
@@ -144,6 +146,8 @@ release-bundles: generate-info-plist ## Build per-arch .app bundles for release
 			-output $$app_dir/Contents/MacOS/$(APP_NAME); \
 		cp $(RESOURCES)/Info.plist $$app_dir/Contents/Info.plist; \
 		cp LICENSE $$app_dir/Contents/Resources/LICENSE.txt; \
+		cp THIRD_PARTY_NOTICES.md $$app_dir/Contents/Resources/; \
+		cp -R $(RESOURCES)/Licenses $$app_dir/Contents/Resources/; \
 		printf 'APPL????' > $$app_dir/Contents/PkgInfo; \
 		cp $(RESOURCES)/AppIcon/tu.icns $$app_dir/Contents/Resources/tu.icns; \
 		cp -R $$BIN_DIR/tu_tu.bundle $$app_dir/Contents/Resources/; \
