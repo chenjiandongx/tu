@@ -1,7 +1,7 @@
 import Foundation
-import Czstd
+import libzstd
 
-// Decode-only wrapper over the vendored zstd decompressor, used for dsh's
+// Decompression wrapper over the upstream zstd library, used for dsh's
 // session.v4.jsonl.zstd logs. Every failure maps to nil rather than throwing:
 // dsh rewrites session files via temp-file rename, so a frame can vanish or
 // read truncated mid-refresh — callers treat that as "no data this cycle".
