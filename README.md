@@ -152,8 +152,7 @@ log contents, project paths, or session titles.
 
 OpenCode Go credentials are tried in this order: OpenCode's `auth.json`,
 `~/.claude/settings.json`, then the app process's `OPENCODE_API_KEY` environment
-variable. A key saved only in a provider switcher's private database must also
-be configured in one of these sources to show quota.
+variable.
 
 The local SQLite cache at `~/Library/Application Support/tu/cache.db` contains
 usage metrics, project paths, session IDs, and titles. Clearing it, or upgrading
