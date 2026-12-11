@@ -143,12 +143,17 @@ log contents, project paths, or session titles.
 - **Quota refresh:** Runs at startup and when the app refreshes, including manual
   refresh. Requests go to provider usage APIs using existing local credentials.
   Depending on the provider, tu reads credential files, Claude Code settings,
-  cc-switch's database, or environment variables. For Claude Code, it first reads
+  or environment variables. For Claude Code, it first reads
   the `Claude Code-credentials` Keychain entry, which may prompt for access, then
   falls back to `~/.claude/.credentials.json`. AGY quota runs `agy usage --json`,
   using a login shell if needed; the CLI handles its own login and token refresh.
 - **Price refresh:** Clicking **Settings → Pricing → Refresh Now** fetches the
   model catalog from `https://openrouter.ai/api/v1/models` without credentials.
+
+OpenCode Go credentials are tried in this order: OpenCode's `auth.json`,
+`~/.claude/settings.json`, then the app process's `OPENCODE_API_KEY` environment
+variable. A key saved only in a provider switcher's private database must also
+be configured in one of these sources to show quota.
 
 The local SQLite cache at `~/Library/Application Support/tu/cache.db` contains
 usage metrics, project paths, session IDs, and titles. Clearing it, or upgrading
