@@ -145,18 +145,19 @@ refresh. Credential sources are listed in priority order:
 
 | Provider | Local credential sources | Request destination |
 | --- | --- | --- |
-| Claude Code | Keychain entry `Claude Code-credentials`, then `~/.claude/.credentials.json` | `api.anthropic.com` |
-| ChatGPT (Codex) | `~/.codex/auth.json` with a ChatGPT login | `chatgpt.com` |
-| GLM | OpenCode `auth.json` entry `zai-coding-plan`, then `ZHIPU_API_KEY` / `ZAI_API_KEY` | `api.z.ai`, with fallback to `open.bigmodel.cn` |
-| Kimi | OpenCode `auth.json` entry `kimi-for-coding`, then `~/.claude/settings.json`, then `MOONSHOT_API_KEY` / `KIMI_API_KEY` | `api.kimi.com` |
-| MiniMax | `MINIMAX_API_KEY` | `api.minimaxi.com` |
-| OpenCode Go | OpenCode `auth.json` entry `opencode`, then `~/.claude/settings.json`, then `OPENCODE_API_KEY` | `opencode.ai` |
-| AGY | The AGY CLI's saved login | Delegated to `agy usage --json` for Gemini quota |
+| Claude Code | 1. Keychain entry `Claude Code-credentials`<br>2. `~/.claude/.credentials.json` | `api.anthropic.com` |
+| ChatGPT (Codex) | 1. `~/.codex/auth.json` with a ChatGPT login | `chatgpt.com` |
+| GLM | 1. OpenCode `auth.json` entry `zai-coding-plan`<br>2. `ZHIPU_API_KEY` / `ZAI_API_KEY` | `api.z.ai`, with fallback to `open.bigmodel.cn` |
+| Kimi | 1. OpenCode `auth.json` entry `kimi-for-coding`<br>2. `~/.claude/settings.json`<br>3. `MOONSHOT_API_KEY` / `KIMI_API_KEY` | `api.kimi.com` |
+| MiniMax | 1. `MINIMAX_API_KEY` | `api.minimaxi.com` |
+| OpenCode Go | 1. OpenCode `auth.json` entry `opencode`<br>2. `~/.claude/settings.json`<br>3. `OPENCODE_API_KEY` | `opencode.ai` |
+| AGY | 1. The AGY CLI's saved login | Delegated to `agy usage --json` for Gemini quota |
 
-Environment variables must be available to the tu process. OpenCode's auth file
-is resolved from `$XDG_DATA_HOME/opencode/auth.json` when set; otherwise tu checks
-`~/Library/Application Support/opencode/auth.json`, then
-`~/.local/share/opencode/auth.json`.
+Environment variables must be available to the tu process. When `XDG_DATA_HOME`
+is set, tu uses `$XDG_DATA_HOME/opencode/auth.json`. Otherwise, it checks:
+
+1. `~/Library/Application Support/opencode/auth.json`
+2. `~/.local/share/opencode/auth.json`
 
 Claude Code Keychain access may prompt for permission. AGY may use a login shell
 to locate its CLI; the CLI handles its own login and token refresh.
