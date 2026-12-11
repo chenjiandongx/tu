@@ -929,7 +929,7 @@ struct QuotaFetcherTests {
 
     // Fixture mirrors the live /zen/go/v1/usage response: per-window percent
     // integers and toISOString() resetsAt (fractional seconds always present).
-    // The auth.json key must win over a set OPENCODE_API_KEY.
+    // The auth.json key must win over settings and process environment keys.
     @Test func openCodeParsesThreeWindows() async throws {
         try await withTestSerializer {
             setenv("OPENCODE_API_KEY", "env-key", 1)
@@ -938,7 +938,10 @@ struct QuotaFetcherTests {
             let auth = try tempFile(containing: """
             {"opencode":{"type":"api","key":"file-key"}}
             """, prefix: "opencode-auth")
-            let fetcher = makeOpenCodeFetcher(auth: auth)
+            let settings = try tempFile(containing: """
+            {"env":{"OPENCODE_API_KEY":"settings-key"}}
+            """, prefix: "claude-settings")
+            let fetcher = makeOpenCodeFetcher(auth: auth, settings: settings)
             MockURLProtocol.handler = { req in
                 #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer file-key")
                 return Self.okResponse(Self.threeWindowBody, for: req)
@@ -960,7 +963,8 @@ struct QuotaFetcherTests {
 
     @Test func openCodeReadsClaudeSettingsKey() async throws {
         try await withTestSerializer {
-            unsetenv("OPENCODE_API_KEY")
+            setenv("OPENCODE_API_KEY", "env-key", 1)
+            defer { unsetenv("OPENCODE_API_KEY") }
             let settings = try tempFile(containing: """
             {"env":{"ANTHROPIC_BASE_URL":"https://opencode.ai/zen/go","ANTHROPIC_API_KEY":"settings-key"}}
             """, prefix: "claude-settings")
@@ -975,7 +979,8 @@ struct QuotaFetcherTests {
     }
 
     // A stale entry in an earlier source must not mask a valid key further down.
-    @Test func openCodeStaleKeyFallsThroughOn401() async throws {
+    @Test(arguments: [401, 403])
+    func openCodeStaleKeyFallsThroughOnAuthFailure(status: Int) async throws {
         try await withTestSerializer {
             unsetenv("OPENCODE_API_KEY")
             let auth = try tempFile(containing: """
@@ -990,7 +995,7 @@ struct QuotaFetcherTests {
                 callCount += 1
                 if callCount == 1 {
                     #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer stale-key")
-                    let resp = HTTPURLResponse(url: req.url!, statusCode: 401, httpVersion: nil, headerFields: nil)!
+                    let resp = HTTPURLResponse(url: req.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
                     return (Data(), resp)
                 }
                 #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer fresh-key")
@@ -999,6 +1004,45 @@ struct QuotaFetcherTests {
             let quota = await fetcher.fetch()
             #expect(quota.success)
             #expect(callCount == 2)
+        }
+    }
+
+    @Test func openCodeReadsEnvironmentKeyWithoutCredentialFiles() async {
+        await withTestSerializer {
+            setenv("OPENCODE_API_KEY", "env-key", 1)
+            defer { unsetenv("OPENCODE_API_KEY") }
+            let fetcher = makeOpenCodeFetcher()
+            MockURLProtocol.handler = { req in
+                #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer env-key")
+                return Self.okResponse(Self.threeWindowBody, for: req)
+            }
+            let quota = await fetcher.fetch()
+            #expect(quota.success)
+        }
+    }
+
+    @Test func openCodeDoesNotRetryDuplicateKeysAcrossSources() async throws {
+        try await withTestSerializer {
+            setenv("OPENCODE_API_KEY", "same-key", 1)
+            defer { unsetenv("OPENCODE_API_KEY") }
+            let auth = try tempFile(containing: """
+            {"opencode":{"type":"api","key":"same-key"}}
+            """, prefix: "opencode-auth")
+            let settings = try tempFile(containing: """
+            {"env":{"OPENCODE_API_KEY":"same-key"}}
+            """, prefix: "claude-settings")
+            let fetcher = makeOpenCodeFetcher(auth: auth, settings: settings)
+            var callCount = 0
+            MockURLProtocol.handler = { req in
+                callCount += 1
+                #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer same-key")
+                let resp = HTTPURLResponse(url: req.url!, statusCode: 401, httpVersion: nil, headerFields: nil)!
+                return (Data(), resp)
+            }
+            let quota = await fetcher.fetch()
+            #expect(!quota.success)
+            #expect(quota.credentialStatus == .expired)
+            #expect(callCount == 1)
         }
     }
 

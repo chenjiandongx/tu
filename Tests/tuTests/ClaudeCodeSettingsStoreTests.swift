@@ -67,9 +67,10 @@ import Testing
         #expect(ClaudeCodeSettingsStore(path: url).openCodeAPIKey() == nil)
     }
 
-    @Test func anthropicHostRejectsOpenCodeToken() throws {
+    @Test(arguments: ["api.anthropic.com", "opencode.ai.evil.example"])
+    func unrelatedHostRejectsOpenCodeToken(host: String) throws {
         let url = try tempFile(containing: """
-        {"env":{"ANTHROPIC_BASE_URL":"https://api.anthropic.com","ANTHROPIC_API_KEY":"anthropic-key"}}
+        {"env":{"ANTHROPIC_BASE_URL":"https://\(host)/zen/go","ANTHROPIC_API_KEY":"anthropic-key"}}
         """, prefix: "claude-settings")
         #expect(ClaudeCodeSettingsStore(path: url).openCodeAPIKey() == nil)
     }
