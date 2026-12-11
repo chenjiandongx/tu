@@ -140,19 +140,29 @@ quota is available when tu can reuse your existing provider credentials.
 Session logs are processed locally. tu's quota and pricing requests do not include
 log contents, project paths, or session titles.
 
-- **Quota refresh:** Runs at startup and when the app refreshes, including manual
-  refresh. Requests go to provider usage APIs using existing local credentials.
-  Depending on the provider, tu reads credential files, Claude Code settings,
-  or environment variables. For Claude Code, it first reads
-  the `Claude Code-credentials` Keychain entry, which may prompt for access, then
-  falls back to `~/.claude/.credentials.json`. AGY quota runs `agy usage --json`,
-  using a login shell if needed; the CLI handles its own login and token refresh.
-- **Price refresh:** Clicking **Settings → Pricing → Refresh Now** fetches the
-  model catalog from `https://openrouter.ai/api/v1/models` without credentials.
+**Quota refresh** runs at startup and when the app refreshes, including manual
+refresh. Credential sources are listed in priority order:
 
-OpenCode Go credentials are tried in this order: OpenCode's `auth.json`,
-`~/.claude/settings.json`, then the app process's `OPENCODE_API_KEY` environment
-variable.
+| Provider | Local credential sources | Request destination |
+| --- | --- | --- |
+| Claude Code | Keychain entry `Claude Code-credentials`, then `~/.claude/.credentials.json` | `api.anthropic.com` |
+| ChatGPT (Codex) | `~/.codex/auth.json` with a ChatGPT login | `chatgpt.com` |
+| GLM | OpenCode `auth.json` entry `zai-coding-plan`, then `ZHIPU_API_KEY` / `ZAI_API_KEY` | `api.z.ai`, with fallback to `open.bigmodel.cn` |
+| Kimi | OpenCode `auth.json` entry `kimi-for-coding`, then `~/.claude/settings.json`, then `MOONSHOT_API_KEY` / `KIMI_API_KEY` | `api.kimi.com` |
+| MiniMax | `MINIMAX_API_KEY` | `api.minimaxi.com` |
+| OpenCode Go | OpenCode `auth.json` entry `opencode`, then `~/.claude/settings.json`, then `OPENCODE_API_KEY` | `opencode.ai` |
+| AGY | The AGY CLI's saved login | Delegated to `agy usage --json` for Gemini quota |
+
+Environment variables must be available to the tu process. OpenCode's auth file
+is resolved from `$XDG_DATA_HOME/opencode/auth.json` when set; otherwise tu checks
+`~/Library/Application Support/opencode/auth.json`, then
+`~/.local/share/opencode/auth.json`.
+
+Claude Code Keychain access may prompt for permission. AGY may use a login shell
+to locate its CLI; the CLI handles its own login and token refresh.
+
+**Price refresh:** Clicking **Settings → Pricing → Refresh Now** fetches the
+model catalog from `https://openrouter.ai/api/v1/models` without credentials.
 
 The local SQLite cache at `~/Library/Application Support/tu/cache.db` contains
 usage metrics, project paths, session IDs, and titles. Clearing it, or upgrading
