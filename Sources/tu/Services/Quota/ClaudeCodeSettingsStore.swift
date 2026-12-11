@@ -35,8 +35,8 @@ final class ClaudeCodeSettingsStore: Sendable {
     // Same contract as kimiAPIKey, gated on the OpenCode Go gateway: the
     // Anthropic key counts only when the base URL actually points at the Go
     // subscription endpoint — never hand an Anthropic credential to a
-    // third-party endpoint. cc-switch's preset uses ANTHROPIC_API_KEY; Claude
-    // Code setups use ANTHROPIC_AUTH_TOKEN.
+    // third-party endpoint. Gateway configurations use either
+    // ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN.
     func openCodeAPIKey() -> String? {
         if let key = env["OPENCODE_API_KEY"], !key.isEmpty {
             return key

@@ -9,18 +9,15 @@ final class OpenCodeQuotaFetcher: QuotaFetcher {
     private static let endpoint = URL(string: "https://opencode.ai/zen/go/v1/usage")!
 
     private let openCode: OpenCodeAuthStore
-    private let ccSwitch: CCSwitchStore
     private let claudeSettings: ClaudeCodeSettingsStore
     private let apiClient: APIClient
 
     init(
         openCode: OpenCodeAuthStore = OpenCodeAuthStore(),
-        ccSwitch: CCSwitchStore = CCSwitchStore(),
         claudeSettings: ClaudeCodeSettingsStore = ClaudeCodeSettingsStore(),
         apiClient: APIClient = APIClient()
     ) {
         self.openCode = openCode
-        self.ccSwitch = ccSwitch
         self.claudeSettings = claudeSettings
         self.apiClient = apiClient
     }
@@ -40,8 +37,8 @@ final class OpenCodeQuotaFetcher: QuotaFetcher {
             ]
             do {
                 let (data, http) = try await apiClient.get(url: Self.endpoint, headers: headers)
-                // A stale entry in an earlier source (e.g. a retired cc-switch
-                // provider) must not mask a valid key further down.
+                // A stale entry in an earlier source must not mask a valid
+                // key further down.
                 let hasNext = index < keys.count - 1
                 if hasNext, http.statusCode == 401 || http.statusCode == 403 { continue }
                 return parseResponse(data: data, status: http.statusCode)
@@ -53,14 +50,13 @@ final class OpenCodeQuotaFetcher: QuotaFetcher {
         return Self.notFound()
     }
 
-    // auth.json → cc-switch DB → Claude Code settings → process env. Deduped:
+    // auth.json → Claude Code settings → process env. Deduped:
     // the same key often lives in several sources.
     private func candidateKeys() -> [String] {
         var keys: [String] = []
         if let key = openCode.key(for: OpenCodePlanID.openCode), !key.isEmpty {
             keys.append(key)
         }
-        keys.append(contentsOf: ccSwitch.goAPIKeys())
         if let key = claudeSettings.openCodeAPIKey(), !key.isEmpty {
             keys.append(key)
         }
