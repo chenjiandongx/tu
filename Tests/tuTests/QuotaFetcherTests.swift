@@ -905,15 +905,13 @@ struct QuotaFetcherTests {
     // MARK: - OpenCode
 
     // All OpenCode tests run against isolated credential stores — the default
-    // CCSwitchStore/ClaudeCodeSettingsStore would read the real user config.
+    // stores would otherwise read the real user config.
     private func makeOpenCodeFetcher(
         auth: URL = URL(fileURLWithPath: "/nonexistent/opencode/auth.json"),
-        ccSwitch: URL = URL(fileURLWithPath: "/nonexistent/cc-switch/cc-switch.db"),
         settings: URL = URL(fileURLWithPath: "/nonexistent/claude/settings.json")
     ) -> OpenCodeQuotaFetcher {
         OpenCodeQuotaFetcher(
             openCode: OpenCodeAuthStore(path: auth),
-            ccSwitch: CCSwitchStore(path: ccSwitch),
             claudeSettings: ClaudeCodeSettingsStore(path: settings),
             apiClient: APIClient(session: makeStubbedSession())
         )
@@ -960,18 +958,15 @@ struct QuotaFetcherTests {
         }
     }
 
-    // The common cc-switch setup: the Go key lives in cc-switch's provider DB,
-    // never in OpenCode's own auth.json.
-    @Test func openCodeReadsCCSwitchDBKey() async throws {
+    @Test func openCodeReadsClaudeSettingsKey() async throws {
         try await withTestSerializer {
             unsetenv("OPENCODE_API_KEY")
-            let db = try makeCCSwitchDB(rows: [
-                ("{\"env\":{\"ANTHROPIC_BASE_URL\":\"https://open.bigmodel.cn/api/anthropic\",\"ANTHROPIC_AUTH_TOKEN\":\"glm-key\"}}", 1),
-                ("{\"env\":{\"ANTHROPIC_BASE_URL\":\"https://opencode.ai/zen/go\",\"ANTHROPIC_API_KEY\":\"cc-key\"}}", 0)
-            ])
-            let fetcher = makeOpenCodeFetcher(ccSwitch: db)
+            let settings = try tempFile(containing: """
+            {"env":{"ANTHROPIC_BASE_URL":"https://opencode.ai/zen/go","ANTHROPIC_API_KEY":"settings-key"}}
+            """, prefix: "claude-settings")
+            let fetcher = makeOpenCodeFetcher(settings: settings)
             MockURLProtocol.handler = { req in
-                #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer cc-key")
+                #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer settings-key")
                 return Self.okResponse(Self.threeWindowBody, for: req)
             }
             let quota = await fetcher.fetch()
@@ -986,10 +981,10 @@ struct QuotaFetcherTests {
             let auth = try tempFile(containing: """
             {"opencode":{"type":"api","key":"stale-key"}}
             """, prefix: "opencode-auth")
-            let db = try makeCCSwitchDB(rows: [
-                ("{\"env\":{\"ANTHROPIC_BASE_URL\":\"https://opencode.ai/zen/go\",\"ANTHROPIC_API_KEY\":\"fresh-key\"}}", 0)
-            ])
-            let fetcher = makeOpenCodeFetcher(auth: auth, ccSwitch: db)
+            let settings = try tempFile(containing: """
+            {"env":{"ANTHROPIC_BASE_URL":"https://opencode.ai/zen/go","ANTHROPIC_API_KEY":"fresh-key"}}
+            """, prefix: "claude-settings")
+            let fetcher = makeOpenCodeFetcher(auth: auth, settings: settings)
             var callCount = 0
             MockURLProtocol.handler = { req in
                 callCount += 1
