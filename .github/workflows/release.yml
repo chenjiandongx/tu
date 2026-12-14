@@ -41,7 +41,7 @@ jobs:
             echo "$arch: tag=$TAG stamped=$stamped sha=$sha"
             test "$stamped" = "${TAG#v}"
             test "${#sha}" -eq 8
-            test "$(lipo -info -arch "$arch" "${plist%Info.plist}MacOS/tu")" = "$arch"
+            test "$(lipo -archs "${plist%Info.plist}MacOS/tu")" = "$arch"
           done
 
       - name: Package per-arch zips
